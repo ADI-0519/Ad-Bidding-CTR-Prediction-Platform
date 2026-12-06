@@ -13,6 +13,14 @@ checks single-candidate responses against offline predictions under the existing
 100 ms client budget. The [larger ML comparison](docs/ML_FOLLOWUP.md) is predeclared,
 not yet trained; serving results remain tied to the original immutable bundle.
 
+**Latest checkpoint:** 321 tests plus 484 subtests pass (90.35% combined coverage),
+with real Kafka faults and a separate locked-checkout smoke. The
+[instrumented streaming diagnostics](docs/results/INSTRUMENTED_DIAGNOSTIC.md)
+meet service deadlines on their sent cohorts but fail source-fidelity controls.
+The [HTTP sweep](docs/results/HTTP_EXPLORATORY.md) and
+[failed experimental capture variants](docs/results/QUEUED_CAPTURE_FAILURES.md)
+are retained without capacity claims. Shared foreground audit capture remains default.
+
 The [instrumented diagnostic](docs/results/INSTRUMENTED_DIAGNOSTIC.md) scored all
 299,999 sent measured events on time (p99 62.99 ms), but remains **control-invalid**:
 one missed source start and catch-up bursts failed the new fidelity gates.

@@ -1,5 +1,55 @@
 # Development progress
 
+## 2026-12-06: current tested checkpoint — specs 023–031
+
+Current production fingerprint:
+`dfb6d05a310856a9830f7606b8a7da8b72403a26a1b1c1cc80a2bb61e7a60532`.
+The complete local suite passed **321 tests plus 484 subtests**, including real
+Kafka integration, with **90.35% combined line/branch coverage**. Ruff lint/format
+passed across all 54 Python source/test/script files. Remote CI has not run here;
+the latest editor-wide diagnostics RPC did not complete, so no new IDE/type-check
+certification is implied.
+
+Implemented: stage/native telemetry, strict source/observer controls, independent
+failure-cohort and worker analysis, genuine HTTP open-loop load tooling, immutable
+manifest-driven sampling and bounded experimental audit capture. Shared feature
+conversion/scoring/wire/delivery logic remains single-sourced. No follow-up data
+or future test labels were acquired; no expanded-model training/evaluation ran.
+
+Executed evidence:
+
+- [Instrumented diagnostic](results/INSTRUMENTED_DIAGNOSTIC.md): all 299,999 sent
+  measured events timely, p99 62.9892 ms, but source control failed.
+- [Randomized writer pair](results/AUDIT_WRITER_COMPARISON.md): both arms sent and
+  scored 300,000 measured events timely; neither passed constant-arrival controls.
+  This is a single exploratory pair, not a causal speedup estimate.
+- [Ten-point HTTP sweep](results/HTTP_EXPLORATORY.md): actual single-candidate
+  client outcomes, retained overloads and one missing source slot. Its 20 s
+  points are not sustained or resource-certified capacity.
+- [Queued capture failures](results/QUEUED_CAPTURE_FAILURES.md): v4 and v5 aborted
+  with sticky capacity failures. All admitted trace frames drained, but rejected
+  capture remains invalid. The foreground mode remains default.
+
+Independent review found and regressed fatal-exception masking by reporting,
+actor restart after failed startup, missing telemetry fields, and k6 scenario
+boundary overscheduling. Lifecycle doubles now stub host metadata: globally
+mocking subprocess creation could otherwise intercept CPython's cold Windows
+platform probes. The cold real-broker smoke now uses a generous 5 s functional
+TTL/drain; timed research profiles still use 250 ms. These functional fixture
+changes do not relax production or benchmark gates.
+
+A clean local Git clone was installed into its own Python 3.12.7 environment using
+the locked **offline** dependency cache. Initial checkout checks passed 34 tests
+and 34 subtests, with one sandbox-only pytest cache-rename warning. After a clean
+fast-forward to `278c767`, 37 selected end-to-end/sampling/audit/HTTP tests and 43
+subtests passed with cache disabled; tracked files stayed clean and the source
+fingerprint matched the current tree byte-for-byte. This proves a local Windows
+checkout/environment path, not GitHub CI, a Linux benchmark or a new data result.
+
+**Current blocker:** source/capture fidelity. Do not run a long certification or
+expand model scope merely because some short cohorts meet the service deadline.
+The next reference should also isolate broker state from accumulated test topics.
+
 ## 2026-12-06: instrumented controls and HTTP load milestone
 
 The new code fingerprint is `00a62f2199dd260b9f9e7938a854af17c6ecd6b7cd9bd0c9a357ac7f8964a710`.
