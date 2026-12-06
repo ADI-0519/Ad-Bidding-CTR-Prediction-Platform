@@ -227,6 +227,7 @@ def _read_run(root: Path, entry: dict, case: dict) -> dict:
             "batch_wait_ms",
             "scoring_mode",
             "audit_writer_mode",
+            "audit_buffer_bytes",
         ):
             if name in case and requested.get(name) != case[name]:
                 result["valid"] = False

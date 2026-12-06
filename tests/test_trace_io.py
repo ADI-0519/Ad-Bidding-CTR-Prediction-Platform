@@ -372,5 +372,70 @@ class QueuedAuditTests(unittest.TestCase):
         self.assertEqual(list(self.root.iterdir()), [])
 
 
+class AuditBufferTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+
+    def test_capture_streams_receive_exact_buffer_size_and_report_additional_memory(self):
+        original_open = Path.open
+        for mode in AUDIT_WRITER_MODES:
+            with self.subTest(mode=mode):
+                opened = []
+                directory = self.root / mode
+                capture_names = (
+                    {"observations.jsonl"}
+                    if mode == "shared"
+                    else {"source-observations.jsonl", "collector-observations.jsonl"}
+                )
+
+                def traced_open(path, *args, capture_names=capture_names, opened=opened, **kwargs):
+                    if path.name in capture_names and args and args[0] == "xb":
+                        opened.append(kwargs.get("buffering"))
+                    return original_open(path, *args, **kwargs)
+
+                with patch(
+                    "ctr_platform.trace_io.Path.open", autospec=True, side_effect=traced_open
+                ):
+                    with AuditTrace(directory, mode=mode, buffer_bytes=1_048_576) as audit:
+                        audit.write("source", "source", {"index": 1})
+                        audit.write("collector", "result", {"index": 1})
+                streams = 1 if mode == "shared" else 2
+                self.assertEqual(opened, [1_048_576] * streams)
+                report = audit.summary()
+                self.assertEqual(report["per_stream_buffer_bytes"], 1_048_576)
+                self.assertEqual(report["number_streams"], streams)
+                self.assertEqual(report["maximum_total_buffer_bytes"], streams * 1_048_576)
+                self.assertTrue(report["capture_complete"])
+
+    def test_fully_closed_raw_capture_is_identical_for_explicit_small_and_large_buffers(self):
+        captured = []
+        for size in (8192, 1_048_576):
+            directory = self.root / str(size)
+            with AuditTrace(directory, mode="queued", buffer_bytes=size) as audit:
+                for index in range(100):
+                    audit.write("source", "source", {"index": index, "text": "unicode λ"})
+                    audit.write("collector", "result", {"index": index})
+            self.assertTrue(audit.summary()["capture_complete"])
+            captured.append((directory / "observations.jsonl").read_bytes())
+        self.assertEqual(captured[0], captured[1])
+
+    def test_invalid_buffers_fail_before_files_or_actor_creation(self):
+        from ctr_platform.trace_io import validate_audit_buffer_bytes
+
+        for valid in (4096, 8192, 1_048_576):
+            self.assertEqual(validate_audit_buffer_bytes(valid), valid)
+        for invalid in (None, True, 8192.0, "8192", 4095, 1_048_577):
+            with (
+                self.subTest(invalid=invalid),
+                patch("ctr_platform.trace_io.threading.Thread") as actor,
+            ):
+                with self.assertRaises(ValueError):
+                    AuditTrace(self.root / "untouched", mode="queued", buffer_bytes=invalid)
+                actor.assert_not_called()
+                self.assertFalse((self.root / "untouched").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -107,6 +107,8 @@ class StreamingCliTests(unittest.TestCase):
                     "2500",
                     "--audit-writer-mode",
                     "queued",
+                    "--audit-buffer-bytes",
+                    "1048576",
                 ]
             )
         self.assertEqual(run.call_args.kwargs["worker_cpu_ids"], [0, 2, 4, 6])
@@ -114,6 +116,7 @@ class StreamingCliTests(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["measure_seconds"], 20)
         self.assertEqual(run.call_args.kwargs["rate"], 2500)
         self.assertEqual(run.call_args.kwargs["audit_writer_mode"], "queued")
+        self.assertEqual(run.call_args.kwargs["audit_buffer_bytes"], 1048576)
 
     def test_invalid_names_fail_before_broker_provisioning(self):
         with (

@@ -21,7 +21,7 @@ from confluent_kafka.admin import AdminClient, OffsetSpec
 from ctr_platform.artifacts import canonical_json, file_sha256, write_json
 from ctr_platform.benchmark import run_benchmark, validate_limits
 from ctr_platform.kafka import TopicSet, connection_settings, consumer_settings, create_topics
-from ctr_platform.trace_io import validate_writer_mode
+from ctr_platform.trace_io import validate_audit_buffer_bytes, validate_writer_mode
 from ctr_platform.worker import WorkerConfig
 
 READINESS_TIMEOUT_S = 30
@@ -594,6 +594,7 @@ def run_experiment(
     source_cpu_ids: list[int] | None = None,
     max_records: int = 1_000_000,
     audit_writer_mode: str = "shared",
+    audit_buffer_bytes: int = 8192,
 ) -> dict:
     """Run separate real worker processes with reproducible local evidence."""
     data, bundle_path, output_dir = (
@@ -609,6 +610,7 @@ def run_experiment(
         raise ValueError("workers must be an integer within [1, 12]")
     validate_limits(rate, warmup_seconds, measure_seconds, drain_seconds, ttl_ms, max_records)
     validate_writer_mode(audit_writer_mode)
+    validate_audit_buffer_bytes(audit_buffer_bytes)
     prefix = f"experiment-{uuid4().hex[:16]}"
     topics = TopicSet.named(prefix)
     group = f"{prefix}-workers"
@@ -656,6 +658,7 @@ def run_experiment(
             "ttl_ms": ttl_ms,
             "max_records": max_records,
             "audit_writer_mode": audit_writer_mode,
+            "audit_buffer_bytes": audit_buffer_bytes,
             "worker_cpu_ids": worker_mask,
             "source_cpu_ids": source_mask,
         },
@@ -802,6 +805,7 @@ def run_experiment(
             ttl_ms=ttl_ms,
             max_records=max_records,
             audit_writer_mode=audit_writer_mode,
+            audit_buffer_bytes=audit_buffer_bytes,
         )
     except BaseException as error:
         failure = error

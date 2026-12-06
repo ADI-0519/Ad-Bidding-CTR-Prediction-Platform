@@ -239,9 +239,14 @@ class ExperimentTests(unittest.TestCase):
 
     def test_shared_worker_mask_and_source_affinity_are_recorded_and_restored(self):
         result = self.experiment(
-            workers=2, worker_cpu_ids=[0, 1], source_cpu_ids=[2, 3], audit_writer_mode="split"
+            workers=2,
+            worker_cpu_ids=[0, 1],
+            source_cpu_ids=[2, 3],
+            audit_writer_mode="split",
+            audit_buffer_bytes=1048576,
         )
         self.assertEqual(self.benchmark.call_args.kwargs["audit_writer_mode"], "split")
+        self.assertEqual(self.benchmark.call_args.kwargs["audit_buffer_bytes"], 1048576)
         self.assertEqual(result["experiment"]["requested"]["audit_writer_mode"], "split")
         self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
         self.assertEqual(
@@ -261,6 +266,13 @@ class ExperimentTests(unittest.TestCase):
     def test_invalid_writer_mode_refuses_topic_creation_or_process_launch(self):
         with self.assertRaisesRegex(ValueError, "audit_writer_mode"):
             self.experiment(audit_writer_mode="untracked")
+        self.provision.assert_not_called()
+        self.spawn.assert_not_called()
+
+    def test_invalid_buffer_size_refuses_topic_creation_or_process_launch(self):
+        for size in (True, 4095, 1048577):
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                self.experiment(audit_buffer_bytes=size)
         self.provision.assert_not_called()
         self.spawn.assert_not_called()
 

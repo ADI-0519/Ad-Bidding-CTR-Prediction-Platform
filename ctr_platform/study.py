@@ -10,7 +10,7 @@ from ctr_platform.artifacts import file_sha256, write_json
 from ctr_platform.benchmark import validate_limits
 from ctr_platform.experiment import run_experiment
 from ctr_platform.kafka import TopicSet, delete_topics
-from ctr_platform.trace_io import validate_writer_mode
+from ctr_platform.trace_io import validate_audit_buffer_bytes, validate_writer_mode
 from ctr_platform.worker import WorkerConfig
 
 _CASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")
@@ -86,7 +86,11 @@ def _configuration(path: Path) -> tuple[dict, list[dict]]:
         if (
             not isinstance(case, dict)
             or not required <= case.keys()
-            or set(case) - (required | {"batch_wait_ms", "scoring_mode", "audit_writer_mode"})
+            or set(case)
+            - (
+                required
+                | {"batch_wait_ms", "scoring_mode", "audit_writer_mode", "audit_buffer_bytes"}
+            )
         ):
             raise ValueError("case has missing or unknown controls")
         if type(case["workers"]) is not int or not 1 <= case["workers"] <= 12:
@@ -103,6 +107,7 @@ def _configuration(path: Path) -> tuple[dict, list[dict]]:
         )
         validate_limits(case["rate"], **config["common"])
         validate_writer_mode(case.get("audit_writer_mode", "shared"))
+        validate_audit_buffer_bytes(case.get("audit_buffer_bytes", 8192))
     schedule = build_schedule(
         [case["case_id"] for case in cases], repeats=config["repeats"], seed=config["random_seed"]
     )
@@ -155,6 +160,7 @@ def run_study(config_path: Path | str, output_dir: Path | str) -> dict:
                     batch_wait_ms=case.get("batch_wait_ms", 5),
                     scoring_mode=case.get("scoring_mode", "vectorized"),
                     audit_writer_mode=case.get("audit_writer_mode", "shared"),
+                    audit_buffer_bytes=case.get("audit_buffer_bytes", 8192),
                     rate=case["rate"],
                     worker_cpu_ids=config["worker_cpu_ids"],
                     source_cpu_ids=config["source_cpu_ids"],

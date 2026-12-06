@@ -109,6 +109,7 @@ class StudyTests(unittest.TestCase):
                 ("workers", 0),
                 ("rate", 10000000),
                 ("audit_writer_mode", "untracked"),
+                ("audit_buffer_bytes", 4095),
             ):
                 changed = json.loads(json.dumps(config))
                 changed["cases"][0][field] = value

@@ -22,6 +22,12 @@ def validate_writer_mode(value: str) -> str:
     return value
 
 
+def validate_audit_buffer_bytes(value: int) -> int:
+    if type(value) is not int or not 4096 <= value <= 1_048_576:
+        raise ValueError("audit_buffer_bytes must be an integer within [4096,1048576]")
+    return value
+
+
 def _serialize_record(kind: str, payload: dict) -> bytes:
     if not isinstance(kind, str) or not kind or not isinstance(payload, dict) or "kind" in payload:
         raise ValueError("audit kind and an untagged payload object are required")
@@ -91,9 +97,11 @@ class AuditTrace:
         max_pending_records: int = 8192,
         max_frame_bytes: int = 2_097_152,
         drain_timeout_s: float = 10,
+        buffer_bytes: int = 8192,
     ):
         self.directory = Path(directory)
         self.mode = validate_writer_mode(mode)
+        self.buffer_bytes = validate_audit_buffer_bytes(buffer_bytes)
         for name, value, upper in (
             ("max_pending_bytes", max_pending_bytes, 8_388_608),
             ("max_pending_records", max_pending_records, 8192),
@@ -171,11 +179,13 @@ class AuditTrace:
 
     def _open_streams(self):
         if self.mode == "shared":
-            stream = (self.directory / "observations.jsonl").open("xb")
+            stream = (self.directory / "observations.jsonl").open("xb", buffering=self.buffer_bytes)
             self._streams = {"source": stream, "collector": stream}
         else:
             for role in self._locks:
-                self._streams[role] = (self.directory / f"{role}-observations.jsonl").open("xb")
+                self._streams[role] = (self.directory / f"{role}-observations.jsonl").open(
+                    "xb", buffering=self.buffer_bytes
+                )
 
     def __enter__(self):
         if self._enter_attempted:
@@ -371,6 +381,10 @@ class AuditTrace:
                 }
         report = {
             "mode": self.mode,
+            "per_stream_buffer_bytes": self.buffer_bytes,
+            "number_streams": 1 if self.mode == "shared" else 2,
+            "maximum_total_buffer_bytes": self.buffer_bytes * (1 if self.mode == "shared" else 2),
+            "buffer_memory_scope": "configured binary I/O buffer capacity, additional to queue payload limits, foreground encoding temporaries and bounded container overhead; not fsync durability",
             "capture_complete": self._capture_complete,
             "errors": list(self._errors),
             "roles": roles,

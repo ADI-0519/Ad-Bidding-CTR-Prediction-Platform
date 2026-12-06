@@ -92,6 +92,7 @@ def _parser() -> argparse.ArgumentParser:
                 "--source-cpu-ids", type=lambda value: [int(item) for item in value.split(",")]
             )
         if name in ("replay", "experiment"):
+            command.add_argument("--audit-buffer-bytes", type=int, default=8192)
             command.add_argument(
                 "--audit-writer-mode", choices=AUDIT_WRITER_MODES, default="shared"
             )
@@ -254,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
                 "ttl_ms": args.ttl_ms,
                 "max_records": args.max_records,
                 "audit_writer_mode": args.audit_writer_mode,
+                "audit_buffer_bytes": args.audit_buffer_bytes,
             }
             if args.command == "replay":
                 topics = TopicSet.named(args.topic_prefix)

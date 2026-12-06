@@ -24,7 +24,7 @@ from ctr_platform.arrival import summarize_arrivals
 from ctr_platform.artifacts import write_json
 from ctr_platform.data import parse_record
 from ctr_platform.model import load_bundle
-from ctr_platform.trace_io import AuditTrace, validate_writer_mode
+from ctr_platform.trace_io import AuditTrace, validate_audit_buffer_bytes, validate_writer_mode
 from ctr_platform.wire import ScoreJob, ScoreResult, SourcePosition, decode_result, encode_job
 
 
@@ -444,6 +444,7 @@ def run_benchmark(
     ttl_ms: float = 250,
     max_records: int = 1_000_000,
     audit_writer_mode: str = "shared",
+    audit_buffer_bytes: int = 8192,
 ) -> dict:
     """Replay canonical real feature rows through Kafka; caller starts workers."""
     from confluent_kafka import Consumer, Producer
@@ -451,6 +452,7 @@ def run_benchmark(
     from ctr_platform.kafka import consumer_settings, producer_settings
 
     audit_writer_mode = validate_writer_mode(audit_writer_mode)
+    audit_buffer_bytes = validate_audit_buffer_bytes(audit_buffer_bytes)
     warm_count, measure_count = validate_limits(
         rate,
         warmup_seconds,
@@ -502,7 +504,9 @@ def run_benchmark(
 
     with ExitStack() as capture_stack:
         try:
-            trace = capture_stack.enter_context(AuditTrace(output_dir, mode=audit_writer_mode))
+            trace = capture_stack.enter_context(
+                AuditTrace(output_dir, mode=audit_writer_mode, buffer_bytes=audit_buffer_bytes)
+            )
         except BaseException as error:
             # No collector thread or source publication exists yet. Preserve a
             # fatal writer-startup type while closing the unstarted consumer.
@@ -707,6 +711,7 @@ def run_benchmark(
                 "ttl_ms": ttl_ms,
                 "max_records": max_records,
                 "audit_writer_mode": audit_writer_mode,
+                "audit_buffer_bytes": audit_buffer_bytes,
                 "input_topic": input_topic,
                 "output_topic": output_topic,
                 "producer": p_settings,
