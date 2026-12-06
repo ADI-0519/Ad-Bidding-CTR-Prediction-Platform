@@ -1,0 +1,207 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import ctr_platform.kafka as kafka
+from ctr_platform.kafka import TopicSet
+from ctr_platform.study import build_schedule, run_study
+
+
+class StudyTests(unittest.TestCase):
+    def config(self, root):
+        (root / "data.jsonl").write_text("fixture", encoding="utf-8")
+        (root / "bundle").mkdir()
+        return {
+            "data": str(root / "data.jsonl"),
+            "bundle_path": str(root / "bundle"),
+            "repeats": 2,
+            "random_seed": 42,
+            "baseline_case": "baseline",
+            "common": {
+                "warmup_seconds": 1,
+                "measure_seconds": 2,
+                "drain_seconds": 1,
+                "ttl_ms": 250,
+                "max_records": 1000,
+            },
+            "worker_cpu_ids": [0],
+            "source_cpu_ids": [1],
+            "cases": [
+                {"case_id": "baseline", "workers": 1, "batch_size": 1, "rate": 100},
+                {"case_id": "batched", "workers": 2, "batch_size": 64, "rate": 100},
+            ],
+        }
+
+    def test_schedule_is_deterministic_and_randomized_within_repeat_blocks(self):
+        first = build_schedule(["baseline", "batched", "parallel"], repeats=5, seed=42)
+        self.assertEqual(
+            first, build_schedule(["baseline", "batched", "parallel"], repeats=5, seed=42)
+        )
+        for repeat in range(5):
+            block = first[repeat * 3 : (repeat + 1) * 3]
+            self.assertEqual(
+                {item["case_id"] for item in block}, {"baseline", "batched", "parallel"}
+            )
+            self.assertEqual({item["repeat"] for item in block}, {repeat})
+        self.assertEqual(len({item["relative_output"] for item in first}), 15)
+
+    def test_failed_runs_remain_in_schedule_and_do_not_hide_later_cases(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            path = root / "config.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            with patch(
+                "ctr_platform.study.run_experiment",
+                side_effect=[
+                    {"claim_valid": True},
+                    RuntimeError("injected failure"),
+                    {"claim_valid": False},
+                    {"claim_valid": True},
+                ],
+            ) as experiment:
+                status = run_study(path, root / "study")
+            self.assertEqual(len(status["runs"]), 4)
+            self.assertEqual(status["failed"], 1)
+            self.assertFalse(status["all_evidence_valid"])
+            self.assertEqual(experiment.call_count, 4)
+            self.assertEqual(experiment.call_args.kwargs["worker_cpu_ids"], [0])
+            self.assertEqual(experiment.call_args.kwargs["measure_seconds"], 2)
+            self.assertTrue((root / "study" / "plan.json").exists())
+
+    def test_invalid_case_or_budget_fails_before_any_experiment(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            path = root / "config.json"
+            for field, value in (("case_id", "../escape"), ("workers", 0), ("rate", 10000000)):
+                changed = json.loads(json.dumps(config))
+                changed["cases"][0][field] = value
+                path.write_text(json.dumps(changed), encoding="utf-8")
+                with (
+                    patch("ctr_platform.study.run_experiment") as experiment,
+                    self.assertRaises(ValueError),
+                ):
+                    run_study(path, root / "study")
+                self.assertFalse((root / "study").exists())
+                experiment.assert_not_called()
+
+    def test_existing_study_cannot_be_overwritten(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "config.json"
+            path.write_text(json.dumps(self.config(root)), encoding="utf-8")
+            (root / "study").mkdir()
+            with self.assertRaises(FileExistsError):
+                run_study(path, root / "study")
+
+    def test_study_deletes_only_each_returned_exact_namespace_after_run_returns(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            config.update({"repeats": 1, "cleanup_topics_after_run": True})
+            path = root / "config.json"
+            path.write_text(json.dumps(config))
+            prefixes = ["experiment-0123456789abcdef", "experiment-fedcba9876543210"]
+            events = []
+
+            def experiment(*args, **kwargs):
+                prefix = prefixes[len([kind for kind, _value in events if kind == "returned"])]
+                events.append(("returned", prefix))
+                return {"claim_valid": True, "experiment": {"topic_prefix": prefix}}
+
+            def deleted(bootstrap, topics):
+                self.assertEqual(bootstrap, "127.0.0.1:9092")
+                events.append(("deleted", topics))
+
+            with (
+                patch("ctr_platform.study.run_experiment", side_effect=experiment),
+                patch(
+                    "ctr_platform.study.delete_topics", side_effect=deleted, create=True
+                ) as cleanup,
+            ):
+                status = run_study(path, root / "study")
+            self.assertTrue(status["all_evidence_valid"])
+            self.assertEqual(cleanup.call_count, 2)
+            self.assertEqual(
+                events,
+                [
+                    ("returned", prefixes[0]),
+                    ("deleted", TopicSet.named(prefixes[0])),
+                    ("returned", prefixes[1]),
+                    ("deleted", TopicSet.named(prefixes[1])),
+                ],
+            )
+            self.assertTrue(
+                all(record["topic_cleanup"]["status"] == "deleted" for record in status["runs"])
+            )
+
+    def test_cleanup_failure_is_retained_and_later_case_still_runs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            config.update({"repeats": 1, "cleanup_topics_after_run": True})
+            path = root / "config.json"
+            path.write_text(json.dumps(config))
+            prefixes = ["experiment-1111111111111111", "experiment-2222222222222222"]
+            summaries = [
+                {"claim_valid": True, "experiment": {"topic_prefix": prefix}} for prefix in prefixes
+            ]
+            with (
+                patch("ctr_platform.study.run_experiment", side_effect=summaries) as experiment,
+                patch(
+                    "ctr_platform.study.delete_topics",
+                    side_effect=[RuntimeError("injected deletion failure"), None],
+                    create=True,
+                ) as cleanup,
+            ):
+                status = run_study(path, root / "study")
+            self.assertEqual(experiment.call_count, 2)
+            self.assertEqual(status["failed"], 1)
+            self.assertFalse(status["all_evidence_valid"])
+            self.assertEqual(status["runs"][0]["status"], "failed")
+            self.assertFalse(status["runs"][0]["claim_valid"])
+            self.assertEqual(status["runs"][0]["topic_cleanup"]["status"], "failed")
+            self.assertEqual(status["runs"][1]["status"], "completed")
+            self.assertEqual(
+                [call.args[1] for call in cleanup.call_args_list],
+                [TopicSet.named(prefix) for prefix in prefixes],
+            )
+
+    def test_unsafe_prefix_is_not_permission_to_delete_another_namespace(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            config.update({"repeats": 1, "cleanup_topics_after_run": True})
+            path = root / "config.json"
+            path.write_text(json.dumps(config))
+            good = "experiment-3333333333333333"
+            with (
+                patch(
+                    "ctr_platform.study.run_experiment",
+                    side_effect=[
+                        {"claim_valid": True, "experiment": {"topic_prefix": "production"}},
+                        {"claim_valid": True, "experiment": {"topic_prefix": good}},
+                    ],
+                ),
+                patch("ctr_platform.study.delete_topics", create=True) as cleanup,
+            ):
+                status = run_study(path, root / "study")
+            self.assertEqual(status["failed"], 1)
+            cleanup.assert_called_once_with("127.0.0.1:9092", TopicSet.named(good))
+
+    def test_admin_deletion_uses_exact_names_and_waits_every_future(self):
+        topics = TopicSet.named("experiment-4444444444444444")
+        names = [topics.input, topics.output, topics.dlq]
+        futures = {name: Mock() for name in names}
+        with patch("ctr_platform.kafka.AdminClient") as admin:
+            admin.return_value.delete_topics.return_value = futures
+            kafka.delete_topics("127.0.0.1:9092", topics)
+        admin.return_value.delete_topics.assert_called_once_with(
+            names, operation_timeout=30, request_timeout=30
+        )
+        admin.return_value.list_topics.assert_not_called()
+        for future in futures.values():
+            future.result.assert_called_once_with(timeout=30)

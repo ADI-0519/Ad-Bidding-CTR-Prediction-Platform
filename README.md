@@ -1,27 +1,101 @@
-# Ad-Bidding-CTR-Prediction-Platform
+﻿# Ad Bidding & CTR Prediction Platform
 
-An end-to-end machine learning and engineering project simulating a real-time ad bidding system. This platform predicts Click-Through Rates (CTR) using ML models, processes ad requests, and provides a live analytics dashboard. 
+A reproducible CPU CTR modelling and serving project using **Kafka, XGBoost, logistic regression and FastAPI**, with bounded inference and simulated value-based bidding.
 
-## Features
+**Implemented:** pinned real-data acquisition, chronological audit, baseline training/calibration, versioned inference bundles, prediction/bidding APIs, batched Kafka workers, deadline/result accounting, a durable SQLite result collector, process/resource supervision, repeated-study analysis and automated tests.
 
-ML Model: Logistic Regression or XGBoost pipeline for CTR prediction.
+**Evidence status:** all twenty comparison trials and a ten-minute, 1.5-million-request run are complete. The latter observed **2,305.89 timely predictions/s**, but **92.237% deadline success and 305.48 ms scored-result p99 failed the declared 99% / 250 ms SLO**; monitoring also recorded timeouts. This is not clean capacity certification. See the [full streaming report](docs/results/KAFKA_STUDY.md). No 12% reliability gain, real exchange integration, distributed budget guarantee or commercial uplift is claimed.
 
-Real-Time API: FastAPI backend serving predictions.
+## Architecture
 
-Event Engine: Simulates ad requests, computes bids, logs impressions.
+```text
+Pinned Criteo shards -> canonical records + provenance -> chronological audit
+    -> fit / tune / calibrate / test -> native + numeric model bundle
+    -> shared feature transform and inference
+        -> CLI predictions
+        -> FastAPI /predict and /bid (one bounded executor/admission pool)
+        -> Kafka requests -> batched scoring workers -> Kafka results
+            -> benchmark observation / optional durable SQLite collector
+```
 
-Dashboard: Live Plotly Dash visualization of CTR, win rates, and revenue.
+Both serving paths use the same bundle and feature transform. Kafka scoring is asynchronous; its output-observation throughput is not synchronous HTTP bidding capacity or SQLite write throughput.
 
-Scalable Architecture: Quickstart mode (SQLite) or Kafka + PostgreSQL for streaming at scale.
+## Quickstart
 
-A/B Test Ready: Metrics and logging designed for experimentation.
+Requires Python 3.12 and uv. Dependency versions are locked in [uv.lock](uv.lock). Commands below run from the repository root.
 
-Fully Containerized: Optional Docker deployment for all services.
+```shell
+uv --system-certs sync --locked --group dev
+uv run --no-sync pytest -q
+```
 
-## Demo / Visuals
+Download a bounded real-data pilot (about **180 MiB** of four official Criteo Parquet shards, then 10,000 selected rows per day):
 
-CTR by Hour – visualizes click-through performance.
+```shell
+uv run --no-sync ctr-platform acquire --output data/criteo-pilot --rows-per-day 10000
+uv run --no-sync ctr-platform audit --data data/criteo-pilot/records.jsonl --splits configs/criteo-pilot-splits.json --output artifacts/criteo-audit.json
+uv run --no-sync ctr-platform train --data data/criteo-pilot/records.jsonl --splits configs/criteo-pilot-splits.json --output artifacts/criteo-model
+uv run --no-sync ctr-platform predict --bundle artifacts/criteo-model --input examples/features.json
+uv run --no-sync ctr-platform serve --bundle artifacts/criteo-model --port 8000
+```
 
-Win Rate – monitors bidding success.
+Browse `http://127.0.0.1:8000/docs` for the API. Use a new output path for a new experiment; training/audit commands refuse to overwrite existing results. Acquisition reuses a completed generation only after verifying configuration and checksums. Downloaded data/models are ignored by Git.
 
-Cumulative Revenue – tracks simulated ad revenue.
+The official source data is **CC-BY-NC-SA-4.0**, separate from this repository's code. Source revision, shard hashes, selection rule and limitations are captured in provenance. This convenience pilot is day-separated, not a representative full-dataset evaluation; actual within-day arrival timing is unknown.
+
+## Kafka streaming
+
+Follow the [streaming guide](docs/STREAMING.md) for the pinned local broker, manual worker/replay/collector commands, supervised experiments and study plots. The local broker is RF=1: it demonstrates replay and process-failure handling, not replicated host/AZ resilience.
+
+For a short supervised smoke run after broker startup and model training:
+
+```shell
+uv run --no-sync ctr-platform experiment --data data/criteo-pilot/records.jsonl --bundle artifacts/criteo-model --output artifacts/kafka-smoke-001 --workers 2 --batch-size 64 --rate 500 --measure-seconds 10
+```
+
+Here `500` is the requested source rate, not an achieved result. The harness starts separate workers, checks actual scoring PIDs/readiness, records CPU/RSS/lag and retains exact source/result audit data. `claim_valid` concerns evidence integrity and controls; it is not a statement that a latency/throughput target passed.
+
+## API
+
+- `GET /health`: readiness and loaded bundle ID.
+- `POST /predict`: one to 256 feature dictionaries; returns ordered CTR probabilities and prediction count.
+- `POST /bid`: one feature dictionary, assumed click value, CPM cap and floor; returns CTR and a simulated USD bid/no-bid.
+
+Example prediction:
+
+```json
+{
+  "request_id": "example-1",
+  "features": [{"I1": 1.0, "C1": "example-category"}]
+}
+```
+
+Example simulated bid:
+
+```json
+{
+  "request_id": "example-bid",
+  "features": {"I1": 1.0, "C1": "example-category"},
+  "value_per_click_micros": 1000000,
+  "max_bid_cpm_micros": 5000000,
+  "floor_cpm_micros": 1000000,
+  "currency": "USD"
+}
+```
+
+Missing declared fields use explicit missing indicators. Unknown fields, type drift, booleans and non-finite values fail validation. The tiny synthetic examples are not representative traffic or auction observations.
+
+Each process loads/warms once. Saturation returns 503; local inference-budget expiry returns 504. Timed-out native work retains its capacity slot until it actually finishes. The server budget excludes parsing/network/response-delivery time and is **not** a client-observed latency SLO. The current API is a local research service, not an authenticated Internet-facing production deployment.
+
+## Evidence and development
+
+The first 40,000-record pilot found LR ahead of XGBoost on held-out log loss. Both results are retained: no test-driven search for a favourable percentage. See the [pilot report](docs/results/CRITEO_PILOT.md) for actual values and boundaries.
+
+- [Development progress](docs/DEVELOPMENT.md) and [spec-driven workflow](CONTRIBUTING.md).
+- [Streaming operations and evidence boundaries](docs/STREAMING.md).
+- [Streaming results, failed controls and reproducibility](docs/results/KAFKA_STUDY.md), with [machine-readable evidence](docs/results/KAFKA_STUDY.json).
+- [Specifications](docs/specs/001-result-accounting.md): explicit contracts before implementation, with acceptance tests and review.
+- [Research plan](docs/RESEARCH_PLAN.md), [benchmark protocol](docs/BENCHMARK_PROTOCOL.md), and [primary-source register](docs/RESEARCH_SOURCES.md).
+- [Programme/portfolio fit](docs/ADMISSIONS_FIT.md): scope alongside the existing KCL AI portfolio, for Imperial Computing AI/ML and UCL ML.
+
+No broker intake, synthetic test throughput or functional API check is presented as measured XGBoost requests per second. Real auction revenue and causal business uplift are outside the current evidence.

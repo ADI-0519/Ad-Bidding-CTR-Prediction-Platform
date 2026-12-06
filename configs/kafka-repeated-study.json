@@ -1,0 +1,24 @@
+{
+  "data": "data/criteo-pilot/records.jsonl",
+  "bundle_path": "artifacts/criteo-pilot-v2",
+  "bootstrap_servers": "127.0.0.1:9092",
+  "repeats": 5,
+  "random_seed": 20261206,
+  "baseline_case": "consume64-scalar-worker1",
+  "cleanup_topics_after_run": true,
+  "worker_cpu_ids": [0, 2, 4, 6],
+  "source_cpu_ids": [8, 10, 12, 14],
+  "common": {
+    "warmup_seconds": 5,
+    "measure_seconds": 20,
+    "drain_seconds": 10,
+    "ttl_ms": 250,
+    "max_records": 1000000
+  },
+  "cases": [
+    {"case_id": "consume1-vector-worker1", "workers": 1, "batch_size": 1, "batch_wait_ms": 5, "scoring_mode": "vectorized", "rate": 2500},
+    {"case_id": "consume64-scalar-worker1", "workers": 1, "batch_size": 64, "batch_wait_ms": 5, "scoring_mode": "per_record", "rate": 2500},
+    {"case_id": "consume64-vector-worker1", "workers": 1, "batch_size": 64, "batch_wait_ms": 5, "scoring_mode": "vectorized", "rate": 2500},
+    {"case_id": "consume64-vector-worker4", "workers": 4, "batch_size": 64, "batch_wait_ms": 5, "scoring_mode": "vectorized", "rate": 2500}
+  ]
+}
