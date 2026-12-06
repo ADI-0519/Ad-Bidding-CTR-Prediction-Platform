@@ -10,7 +10,7 @@ services:
   kafka:
     image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
     ports:
-      - "127.0.0.1:9092:9092"
+      - "127.0.0.1:${CTR_KAFKA_PORT:-9092}:${CTR_KAFKA_PORT:-9092}"
     cpus: 2
     mem_limit: 2g
     depends_on:
@@ -22,8 +22,8 @@ services:
       CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:9092
+      KAFKA_LISTENERS: PLAINTEXT://:${CTR_KAFKA_PORT:-9092},CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:${CTR_KAFKA_PORT:-9092}
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
@@ -37,7 +37,7 @@ services:
       KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 5000
       KAFKA_HEAP_OPTS: -Xms512m -Xmx1024m
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:${CTR_KAFKA_PORT:-9092} >/dev/null 2>&1"]
       interval: 5s
       timeout: 5s
       retries: 20
