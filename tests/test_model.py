@@ -5,8 +5,10 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
+from scipy.sparse import csr_matrix
 
 from ctr_platform.artifacts import canonical_json, file_sha256
 from ctr_platform.features import FeatureEncoder
@@ -16,6 +18,21 @@ from tests.support import fixture_splits
 
 
 class FeatureTests(unittest.TestCase):
+    def test_fit_validates_rows_without_building_an_unused_sparse_matrix(self):
+        with patch(
+            "ctr_platform.features.FeatureHasher.transform",
+            side_effect=AssertionError("unused hashing"),
+        ):
+            encoder = FeatureEncoder.fit([{"count": 1.0}, {"count": None}], n_features=128)
+            self.assertEqual(
+                encoder.feature_schema
+                if hasattr(encoder, "feature_schema")
+                else dict(encoder.schema),
+                {"count": "numeric"},
+            )
+            with self.assertRaises(ValueError):
+                FeatureEncoder.fit([{"count": float("inf")}], n_features=128)
+
     def setUp(self) -> None:
         self.rows = [{"site": "news", "count": 0.0}, {"site": "shop", "count": None}]
         self.encoder = FeatureEncoder.fit(self.rows, n_features=128)
@@ -97,6 +114,32 @@ class BundleTests(unittest.TestCase):
             set(self.report["test_metrics"]),
             {"constant", "logistic_regression", "xgboost_raw", "xgboost"},
         )
+
+    def test_encoded_and_raw_rows_share_all_prediction_paths_without_rehashing(self) -> None:
+        from unittest.mock import patch
+
+        bundle = load_bundle(self.bundle_path)
+        rows = [record.features for record in self.splits["test"][:4]]
+        encoded = bundle.encoder.transform(rows)
+        for predictor in ("xgboost", "xgboost_raw", "logistic_regression"):
+            expected = bundle.predict(rows, predictor=predictor)
+            with (
+                patch.object(FeatureEncoder, "transform", side_effect=AssertionError("rehash")),
+                patch(
+                    "ctr_platform.model.time.perf_counter_ns",
+                    side_effect=AssertionError("extra clock"),
+                ),
+            ):
+                actual = bundle.predict_encoded(encoded, predictor=predictor)
+            np.testing.assert_array_equal(actual, expected)
+        for invalid in (
+            csr_matrix((0, 128)),
+            csr_matrix((1, 127)),
+            np.zeros((1, 128)),
+            csr_matrix(([np.inf], ([0], [0])), shape=(1, 128)),
+        ):
+            with self.subTest(shape=invalid.shape), self.assertRaises(ValueError):
+                bundle.predict_encoded(invalid)
 
     def test_optional_prediction_timing_keeps_outputs_and_executes_model_once(self) -> None:
         from unittest.mock import patch

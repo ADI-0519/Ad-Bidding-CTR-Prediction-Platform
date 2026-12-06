@@ -15,6 +15,16 @@ from ctr_platform.training import TrainingConfig, train
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    for name in ("ml-prepare", "ml-fit", "ml-evaluate"):
+        command = commands.add_parser(name, help="sealed chronological ML evaluation stage")
+        command.add_argument("--output", type=Path, required=True)
+        if name == "ml-prepare":
+            command.add_argument("--data", type=Path, required=True)
+            command.add_argument("--protocol", type=Path, required=True)
+        else:
+            command.add_argument("--prepared", type=Path, required=True)
+        if name == "ml-evaluate":
+            command.add_argument("--development", type=Path, required=True)
     diagnose = commands.add_parser(
         "diagnose", help="attribute coarse failure stages in an audited trace"
     )
@@ -110,7 +120,21 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        if args.command == "diagnose":
+        if args.command.startswith("ml-"):
+            from ctr_platform.ml_experiment import (
+                evaluate_experiment,
+                fit_experiment,
+                prepare_experiment,
+            )
+
+            if args.command == "ml-prepare":
+                prepare_experiment(args.data, args.protocol, args.output)
+            elif args.command == "ml-fit":
+                fit_experiment(args.prepared, args.output)
+            else:
+                evaluate_experiment(args.prepared, args.development, args.output)
+            print(json.dumps({"stage": args.command, "output": str(args.output)}))
+        elif args.command == "diagnose":
             from ctr_platform.trace_diagnostics import diagnose_trace
 
             write_json(args.output, diagnose_trace(args.trace, args.summary))

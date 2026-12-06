@@ -166,11 +166,20 @@ def validate_splits(splits: dict[str, list[Record]]) -> None:
 
     Class support is a model-training requirement, not a data-audit requirement.
     """
-    if not isinstance(splits, dict) or set(splits) != set(_SPLITS):
-        raise ValueError("exactly fit/tune/calibrate/test splits are required")
+    _validate_roles(splits, _SPLITS)
+
+
+def validate_development_splits(splits: dict[str, list[Record]]) -> None:
+    """Use the same chronology/identity guards without admitting a test period."""
+    _validate_roles(splits, _SPLITS[:3])
+
+
+def _validate_roles(splits: dict[str, list[Record]], roles: tuple[str, ...]) -> None:
+    if not isinstance(splits, dict) or set(splits) != set(roles):
+        raise ValueError(f"exactly {'/'.join(roles)} splits are required")
     seen_ids: set[str] = set()
     previous_split_end: datetime | None = None
-    for name in _SPLITS:
+    for name in roles:
         records = splits[name]
         if not isinstance(records, list) or not records:
             raise ValueError(f"split {name!r} must be a nonempty list")

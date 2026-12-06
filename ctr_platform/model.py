@@ -10,6 +10,7 @@ from typing import Literal
 
 import numpy as np
 import xgboost as xgb
+from scipy.sparse import csr_matrix
 from scipy.special import expit
 
 from ctr_platform.artifacts import canonical_json, file_sha256
@@ -46,6 +47,45 @@ class ModelBundle:
         transform_started = time.perf_counter_ns() if timing_callback is not None else 0
         matrix = self.encoder.transform(rows)
         transform_finished = time.perf_counter_ns() if timing_callback is not None else 0
+        return self._score_matrix(
+            matrix,
+            predictor=predictor,
+            timing_callback=timing_callback,
+            transform_started=transform_started,
+            transform_finished=transform_finished,
+        )
+
+    def predict_encoded(
+        self,
+        matrix: csr_matrix,
+        *,
+        predictor: Literal["xgboost", "xgboost_raw", "logistic_regression"] = "xgboost",
+    ) -> np.ndarray:
+        """Score shared-encoder CSR rows offline without another feature transform.
+
+        The caller owns encoded feature-contract identity. This is not a network
+        endpoint accepting arbitrary encoded requests.
+        """
+        if (
+            not isinstance(matrix, csr_matrix)
+            or matrix.shape[0] < 1
+            or matrix.shape[1] != self.encoder.n_features
+        ):
+            raise ValueError("encoded rows must be nonempty CSR with the bundle feature dimension")
+        if not np.isfinite(matrix.data).all():
+            raise ValueError("encoded feature values must be finite")
+        return self._score_matrix(matrix, predictor=predictor)
+
+    def _score_matrix(
+        self,
+        matrix: csr_matrix,
+        *,
+        predictor: str,
+        timing_callback: Callable[[PredictionTiming], None] | None = None,
+        transform_started: int = 0,
+        transform_finished: int = 0,
+    ) -> np.ndarray:
+        """The only LR/tree/calibration inference implementation."""
         if predictor == "logistic_regression":
             margins = matrix @ self.coefficients + self.intercept
         elif predictor in ("xgboost", "xgboost_raw"):
@@ -59,12 +99,12 @@ class ModelBundle:
             )
         probabilities = expit(margins)
         probabilities = np.asarray(probabilities, dtype=np.float64)
-        if probabilities.shape != (len(rows),) or not np.isfinite(probabilities).all():
+        if probabilities.shape != (matrix.shape[0],) or not np.isfinite(probabilities).all():
             raise ValueError("model produced invalid probabilities")
         if timing_callback is not None:
             timing_callback(
                 PredictionTiming(
-                    len(rows),
+                    matrix.shape[0],
                     transform_started,
                     transform_finished,
                     transform_finished,
