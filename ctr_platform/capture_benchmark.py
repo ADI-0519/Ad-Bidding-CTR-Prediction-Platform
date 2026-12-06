@@ -13,7 +13,12 @@ import psutil
 
 from ctr_platform.arrival import summarize_arrivals
 from ctr_platform.artifacts import canonical_json, write_json
-from ctr_platform.benchmark import GCPauseTrace, _snapshot_reproducibility, validate_limits
+from ctr_platform.benchmark import (
+    GCPauseTrace,
+    _snapshot_reproducibility,
+    _wait_until,
+    validate_limits,
+)
 from ctr_platform.experiment import _runtime, _source_snapshot
 from ctr_platform.sampling import _json
 from ctr_platform.trace_io import (
@@ -263,8 +268,7 @@ def run_capture_benchmark(
         ):
             for local in range(count):
                 index, scheduled = offset + local, origin + local * 1_000_000_000 // physical_rate
-                while not stop.is_set() and (remaining := scheduled - time.perf_counter_ns()) > 0:
-                    stop.wait(min(remaining / 1e9, 0.01))
+                _wait_until(scheduled, stop)
                 if stop.is_set():
                     return
                 if time.perf_counter_ns() >= end:
@@ -332,8 +336,7 @@ def run_capture_benchmark(
             end_ns = measure_start + int(measure_seconds * 1e9)
             go.set()
             _join_paced(threads, stop, end_ns + int(THREAD_JOIN_TIMEOUT_S * 1e9))
-            while not stop.is_set() and (remaining := end_ns - time.perf_counter_ns()) > 0:
-                stop.wait(min(remaining / 1e9, 0.01))
+            _wait_until(end_ns, stop)
             before_close = {"observed_ns": time.perf_counter_ns(), "audit_io": trace.summary()}
         except BaseException as error:
             stop.set()

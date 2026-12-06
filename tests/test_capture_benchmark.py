@@ -80,6 +80,18 @@ def test_real_capture_modes_preserve_physical_triplets_and_cpu_evidence(tmp_path
         run_small(tmp_path, audit_writer_mode=mode)
 
 
+def test_component_reuses_shared_absolute_pacer_for_frames_and_final_boundary(tmp_path):
+    from ctr_platform.benchmark import _wait_until
+
+    with patch("ctr_platform.capture_benchmark._wait_until", wraps=_wait_until) as pacer:
+        report = run_small(tmp_path)
+    assert report["capture_valid"]
+    targets = [call.args[0] for call in pacer.call_args_list]
+    assert len(targets) == sum(role["scheduled"] for role in report["roles"].values()) + 1
+    assert targets[-1] == report["measurement"]["measure_end_ns"]
+    assert all(len(call.args) == 2 for call in pacer.call_args_list)
+
+
 @pytest.mark.parametrize(
     "kwargs",
     [

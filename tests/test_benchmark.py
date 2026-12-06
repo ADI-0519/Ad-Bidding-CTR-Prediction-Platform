@@ -356,6 +356,57 @@ class BenchmarkTests(unittest.TestCase):
         self.assertGreaterEqual(stamps[0], 1_000_000)
         self.assertEqual(polls, [0])
 
+    def test_pacer_without_producer_rechecks_absolute_target_after_early_sleep(self):
+        from ctr_platform.benchmark import _wait_until
+
+        now, sleeps = [0], []
+        target = 25_000_000
+
+        def early_once(seconds):
+            sleeps.append(seconds)
+            requested = round(seconds * 1e9)
+            now[0] += requested // 2 if len(sleeps) == 1 else requested
+
+        self.assertTrue(_wait_until(target, Event(), clock=lambda: now[0], sleep=early_once))
+        self.assertGreaterEqual(now[0], target)
+        self.assertGreater(len(sleeps), 1)
+        self.assertTrue(all(0 < seconds <= 0.01 for seconds in sleeps))
+
+    def test_pacer_without_producer_cancels_between_bounded_sleeps(self):
+        from ctr_platform.benchmark import _wait_until
+
+        stop, now, sleeps = Event(), [0], []
+
+        def cancel(seconds):
+            sleeps.append(seconds)
+            now[0] += round(seconds * 1e9)
+            stop.set()
+
+        self.assertFalse(_wait_until(1_000_000_000, stop, clock=lambda: now[0], sleep=cancel))
+        self.assertEqual(len(sleeps), 1)
+        self.assertLessEqual(now[0], 10_000_000)
+
+    def test_producer_poll_crossing_target_does_not_add_a_sleep(self):
+        from ctr_platform.benchmark import _wait_until
+
+        now, polls = [0], []
+
+        class Producer:
+            def poll(self, timeout):
+                polls.append(timeout)
+                now[0] += 2_000_000
+
+        self.assertTrue(
+            _wait_until(
+                1_000_000,
+                Event(),
+                Producer(),
+                clock=lambda: now[0],
+                sleep=lambda _seconds: self.fail("target already reached"),
+            )
+        )
+        self.assertEqual(polls, [0])
+
     def test_bounded_source_gc_policy_restores_enabled_disabled_and_exception_states(self):
         from ctr_platform.benchmark import GCPauseTrace
 
