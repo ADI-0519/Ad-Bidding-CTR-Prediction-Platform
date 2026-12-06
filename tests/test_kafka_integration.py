@@ -385,12 +385,14 @@ class KafkaIntegrationTests(unittest.TestCase):
             rate=20,
             warmup_seconds=1,
             measure_seconds=1,
-            drain_seconds=2,
-            ttl_ms=1000,
+            # This cold-start functional fixture is not a capacity trial.
+            # Production profiles retain their independent 250 ms deadline.
+            drain_seconds=5,
+            ttl_ms=5000,
         )
         self.assertEqual(report["counts"]["scheduled"], 20)
         self.assertEqual(report["counts"]["sent"], 20)
-        self.assertEqual(report["counts"]["completed"], 20)
+        self.assertEqual(report["counts"]["completed"], 20, report["counts"])
         self.assertEqual(report["missing_acknowledged_ids"], [])
         # This is a functional transport test, not a scheduler capacity test.
         # The prospective 10 ms source-fidelity gate is evaluated in pure tests

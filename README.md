@@ -13,6 +13,11 @@ checks single-candidate responses against offline predictions under the existing
 100 ms client budget. The [larger ML comparison](docs/ML_FOLLOWUP.md) is predeclared,
 not yet trained; serving results remain tied to the original immutable bundle.
 
+The [instrumented diagnostic](docs/results/INSTRUMENTED_DIAGNOSTIC.md) scored all
+299,999 sent measured events on time (p99 62.99 ms), but remains **control-invalid**:
+one missed source start and catch-up bursts failed the new fidelity gates.
+It is not a sustained-capacity certificate or a controlled speedup over the older soak.
+
 ## Architecture
 
 ```text

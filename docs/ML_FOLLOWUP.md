@@ -49,9 +49,22 @@ revenue. See the [official source description](https://ailab.criteo.com/download
 ## Execution dependency
 
 First establish trustworthy serving and a stable reference configuration using
-the current immutable 25-tree bundle. The expanded sampler/trial controller and
-final evaluation are **not implemented or executed by this manifest**. Implement
-them in a separate tested increment; keep final outcomes inaccessible to tuning.
+the current immutable 25-tree bundle. The [manifest sampler](../ctr_platform/sampling.py)
+and [Spec 029](specs/029-manifest-sampling.md) are now implemented and tested on
+tiny local Parquet fixtures. They reuse source downloading/checksums/canonical
+conversion, select original row indices before Python row conversion and seal
+immutable provenance. **The real follow-up corpus has not been acquired**; the
+development trial controller and final evaluation remain unimplemented.
+
+After the serving prerequisite, the executable acquisition command is:
+
+```shell
+python -m ctr_platform sample --manifest configs/ml-followup-protocol.json --output data/criteo-followup-v1 --max-source-bytes 1000000000
+```
+
+Use the configured locked interpreter. This command performs the declared network
+download when invoked; it is not part of the default tests. Keep final outcomes
+inaccessible to tuning and implement the trial controller separately.
 Every changed bundle needs offline/API/Kafka parity and new serving measurements.
 Old throughput must not be transferred to a larger model. An optional small
 development-selected quality–latency frontier follows, not a broad model sweep.

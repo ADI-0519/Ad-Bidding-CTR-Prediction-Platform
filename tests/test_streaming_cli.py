@@ -106,14 +106,14 @@ class StreamingCliTests(unittest.TestCase):
                     "--rate",
                     "2500",
                     "--audit-writer-mode",
-                    "split",
+                    "queued",
                 ]
             )
         self.assertEqual(run.call_args.kwargs["worker_cpu_ids"], [0, 2, 4, 6])
         self.assertEqual(run.call_args.kwargs["source_cpu_ids"], [8, 10])
         self.assertEqual(run.call_args.kwargs["measure_seconds"], 20)
         self.assertEqual(run.call_args.kwargs["rate"], 2500)
-        self.assertEqual(run.call_args.kwargs["audit_writer_mode"], "split")
+        self.assertEqual(run.call_args.kwargs["audit_writer_mode"], "queued")
 
     def test_invalid_names_fail_before_broker_provisioning(self):
         with (

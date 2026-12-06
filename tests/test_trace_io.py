@@ -11,6 +11,7 @@ from unittest.mock import patch
 from ctr_platform.trace_io import (
     AUDIT_WRITER_MODES,
     AuditTrace,
+    _serialize_record,
     merge_audit_spools,
     validate_writer_mode,
 )
@@ -202,6 +203,173 @@ class TraceIOTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             with AuditTrace(self.root, mode="shared"):
                 pass
+
+
+class QueuedAuditTests(unittest.TestCase):
+    """Blocked I/O is a deterministic fault fixture, not a disk benchmark."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+
+    def block_source(self, audit):
+        entered, release, closed = threading.Event(), threading.Event(), threading.Event()
+        stream = audit._streams["source"]
+
+        class Blocked:
+            def write(self, payload):
+                entered.set()
+                if not release.wait(timeout=3):
+                    raise RuntimeError("test watchdog: blocked writer not released")
+                return stream.write(payload)
+
+            def close(self):
+                closed.set()
+                stream.close()
+
+        audit._streams["source"] = Blocked()
+        return entered, release, closed
+
+    def test_queue_successful_drain_preserves_every_frame(self):
+        with AuditTrace(self.root, mode="queued") as audit:
+            for index in range(100):
+                audit.write("source", "source", {"index": index})
+                audit.write("collector", "result", {"index": index})
+        rows = [
+            json.loads(line) for line in (self.root / "observations.jsonl").read_text().splitlines()
+        ]
+        self.assertEqual(len(rows), 200)
+        self.assertTrue(audit.summary()["capture_complete"])
+        queue = audit.summary()["queue"]
+        self.assertEqual(queue["accepted_records"], 200)
+        self.assertEqual(queue["written_records"], 200)
+        self.assertEqual(queue["pending_records"], 0)
+        self.assertEqual(queue["rejected_records"], 0)
+        self.assertLessEqual(queue["peak_pending_bytes"], 8_388_608)
+
+    def test_queue_inflight_record_keeps_capacity_and_second_record_fails_fast(self):
+        with self.assertRaisesRegex(RuntimeError, "capacity|incomplete"):
+            with AuditTrace(self.root, mode="queued", max_pending_records=1) as audit:
+                entered, release, _closed = self.block_source(audit)
+                try:
+                    audit.write("source", "source", {"index": 1})
+                    self.assertTrue(entered.wait(timeout=2))
+                    self.assertEqual(audit.summary()["queue"]["pending_records"], 1)
+                    with self.assertRaisesRegex(RuntimeError, "capacity"):
+                        audit.write("source", "source", {"index": 2})
+                finally:
+                    release.set()
+        self.assertFalse(audit.summary()["capture_complete"])
+        self.assertEqual(audit.summary()["queue"]["rejected_records"], 1)
+        self.assertFalse(audit._writer_thread.is_alive())
+
+    def test_queue_byte_cap_includes_inflight_not_just_waiting_deque(self):
+        frame_bytes = len(_serialize_record("source", {"index": 1}))
+        with self.assertRaisesRegex(RuntimeError, "capacity|incomplete"):
+            with AuditTrace(
+                self.root,
+                mode="queued",
+                max_pending_bytes=2 * frame_bytes - 1,
+                max_frame_bytes=frame_bytes,
+                max_pending_records=10,
+            ) as audit:
+                entered, release, _closed = self.block_source(audit)
+                try:
+                    audit.write("source", "source", {"index": 1})
+                    self.assertTrue(entered.wait(timeout=2))
+                    with self.assertRaisesRegex(RuntimeError, "capacity"):
+                        audit.write("source", "source", {"index": 2})
+                finally:
+                    release.set()
+        self.assertLessEqual(audit.summary()["queue"]["peak_pending_bytes"], 2 * frame_bytes - 1)
+
+    def test_queue_unjoinable_actor_is_fatal_and_foreground_does_not_close_stream(self):
+        from ctr_platform.trace_io import FatalAuditCleanupError
+
+        audit = AuditTrace(self.root, mode="queued", drain_timeout_s=0.02)
+        release = None
+        try:
+            with self.assertRaises(FatalAuditCleanupError):
+                with audit:
+                    entered, release, closed = self.block_source(audit)
+                    audit.write("source", "source", {"index": 1})
+                    self.assertTrue(entered.wait(timeout=2))
+            self.assertFalse(closed.is_set())
+            self.assertFalse(audit.summary()["capture_complete"])
+        finally:
+            if release is not None:
+                release.set()
+            audit._writer_thread.join(timeout=2)
+            self.assertFalse(audit._writer_thread.is_alive())
+
+    def test_queue_writer_failure_is_sticky_and_unwritten_frames_are_not_zeroed(self):
+        with self.assertRaisesRegex(RuntimeError, "audit capture incomplete"):
+            with AuditTrace(self.root, mode="queued") as audit:
+                stream = audit._streams["source"]
+
+                class Broken:
+                    def write(self, _payload):
+                        raise OSError("controlled queued writer failure")
+
+                    def close(self):
+                        stream.close()
+
+                audit._streams["source"] = Broken()
+                audit.write("source", "source", {"index": 1})
+                self.assertTrue(audit._writer_done.wait(timeout=2))
+                with self.assertRaisesRegex(RuntimeError, "sticky"):
+                    audit.write("source", "source", {"index": 2})
+        queue = audit.summary()["queue"]
+        self.assertEqual(queue["accepted_records"], 1)
+        self.assertEqual(queue["written_records"], 0)
+        self.assertEqual(queue["pending_records"], 1)
+        self.assertEqual(queue["rejected_records"], 1)
+        self.assertFalse(audit.summary()["capture_complete"])
+
+    def test_queue_frame_limit_fails_visibly_without_accepting_the_record(self):
+        with self.assertRaisesRegex(RuntimeError, "audit capture incomplete"):
+            with AuditTrace(self.root, mode="queued", max_frame_bytes=64) as audit:
+                with self.assertRaisesRegex(RuntimeError, "frame.*capacity"):
+                    audit.write("source", "source", {"large": "x" * 128})
+        queue = audit.summary()["queue"]
+        self.assertEqual(queue["accepted_records"], 0)
+        self.assertEqual(queue["rejected_records"], 1)
+        self.assertFalse(audit.summary()["capture_complete"])
+
+    def test_queue_startup_failure_cannot_launch_a_second_actor_on_the_same_object(self):
+        audit = AuditTrace(self.root, mode="queued")
+        with (
+            patch.object(
+                audit, "_open_streams", side_effect=OSError("controlled startup failure")
+            ) as opened,
+            patch.object(audit, "_publish_metadata"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "startup failed"):
+                audit.__enter__()
+            first_actor = audit._writer_thread
+            self.assertFalse(first_actor.is_alive())
+            with self.assertRaises(FileExistsError):
+                audit.__enter__()
+        self.assertIs(audit._writer_thread, first_actor)
+        self.assertEqual(opened.call_count, 1)
+        self.assertFalse(audit.summary()["capture_complete"])
+
+    def test_queue_hard_limits_cannot_be_disabled_or_widened_before_actor_start(self):
+        for options in (
+            {"max_pending_bytes": 0},
+            {"max_pending_bytes": 8_388_609},
+            {"max_pending_records": True},
+            {"max_pending_records": 8193},
+            {"max_frame_bytes": 2_097_153},
+            {"max_pending_bytes": 64, "max_frame_bytes": 128},
+            {"drain_timeout_s": 0},
+            {"drain_timeout_s": float("nan")},
+            {"drain_timeout_s": 11},
+        ):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                AuditTrace(self.root, mode="queued", **options)
+        self.assertEqual(list(self.root.iterdir()), [])
 
 
 if __name__ == "__main__":

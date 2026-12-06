@@ -8,6 +8,7 @@ from pathlib import Path
 from ctr_platform.artifacts import write_json
 from ctr_platform.data import SplitPlan, load_dataset
 from ctr_platform.model import load_bundle
+from ctr_platform.trace_io import AUDIT_WRITER_MODES
 from ctr_platform.training import TrainingConfig, train
 
 
@@ -92,7 +93,7 @@ def _parser() -> argparse.ArgumentParser:
             )
         if name in ("replay", "experiment"):
             command.add_argument(
-                "--audit-writer-mode", choices=("shared", "split"), default="shared"
+                "--audit-writer-mode", choices=AUDIT_WRITER_MODES, default="shared"
             )
             command.add_argument("--data", type=Path, required=True)
             command.add_argument("--output", type=Path, required=True)

@@ -138,6 +138,7 @@ def run_study(config_path: Path | str, output_dir: Path | str) -> dict:
     cases = {case["case_id"]: case for case in config["cases"]}
     results = []
     interrupted = False
+    interruption = None
     try:
         for index, planned in enumerate(schedule):
             case = cases[planned["case_id"]]
@@ -202,8 +203,9 @@ def run_study(config_path: Path | str, output_dir: Path | str) -> dict:
             record["finished_at_ns"] = time.time_ns()
             results.append(record)
             write_json(output / f"progress-{index:03d}.json", record)
-    except BaseException:
+    except BaseException as error:
         interrupted = True
+        interruption = {"error_type": type(error).__name__, "message": str(error)[:1024]}
         raise
     finally:
         status = {
@@ -212,6 +214,7 @@ def run_study(config_path: Path | str, output_dir: Path | str) -> dict:
             "runs": results,
             "failed": sum(record["status"] == "failed" for record in results),
             "interrupted": interrupted,
+            "interruption": interruption,
             "incomplete": len(schedule) - len(results),
             "all_evidence_valid": len(results) == len(schedule)
             and all(record["claim_valid"] for record in results),

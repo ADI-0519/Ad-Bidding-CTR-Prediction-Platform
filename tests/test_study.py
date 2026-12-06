@@ -10,6 +10,26 @@ from ctr_platform.study import build_schedule, run_study
 
 
 class StudyTests(unittest.TestCase):
+    def test_unjoinable_audit_writer_aborts_before_another_case_and_journals_incomplete_work(self):
+        from ctr_platform.trace_io import FatalAuditCleanupError
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "config.json"
+            path.write_text(json.dumps(self.config(root)), encoding="utf-8")
+            with patch(
+                "ctr_platform.study.run_experiment",
+                side_effect=FatalAuditCleanupError("writer still alive"),
+            ) as run:
+                with self.assertRaises(FatalAuditCleanupError):
+                    run_study(path, root / "study")
+            run.assert_called_once()
+            status = json.loads((root / "study/study_status.json").read_text())
+            self.assertTrue(status["interrupted"])
+            self.assertEqual(status["incomplete"], 4)
+            self.assertFalse(status["all_evidence_valid"])
+            self.assertEqual(status["interruption"]["error_type"], "FatalAuditCleanupError")
+
     def config(self, root):
         (root / "data.jsonl").write_text("fixture", encoding="utf-8")
         (root / "bundle").mkdir()

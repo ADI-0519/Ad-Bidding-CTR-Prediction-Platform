@@ -67,6 +67,16 @@ message queue p99 was 8, maximum 24; consumer fetch queue p99 was 21, maximum 27
 Native RTT window maxima approached 54–56 ms. Callback-filtered snapshots can
 straddle boundaries and are not pooled request latency distributions.
 
+Reproduce the worker analysis with a new destination:
+
+```shell
+node scripts/analyze-worker-diagnostics.mjs --experiment artifacts/kafka-instrumented-diagnostic-v2/runs/instrumented-worker4/repeat-00 --output artifacts/worker-diagnostic-v2-analysis-reproduced.json
+```
+
+The [analysis CLI](../../scripts/analyze-worker-diagnostics.mjs) validates safe
+forward timing, resolves archived local telemetry paths and refuses overwrite.
+Its five acceptance tests include malformed clocks and empty cohorts.
+
 ## Next experiment, not an inferred cause
 
 The trace lacks source log-lock/format/write spans, so it cannot prove the

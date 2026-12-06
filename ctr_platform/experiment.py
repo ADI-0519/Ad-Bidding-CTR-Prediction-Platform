@@ -827,6 +827,26 @@ def run_experiment(
                 parent.cpu_affinity(original_affinity)
             except Exception as error:
                 cleanup_errors.append(f"source affinity restore: {error}")
+    if failure is not None and not isinstance(failure, Exception):
+        # An unjoinable audit actor (or process interruption) must reach the
+        # controller unchanged. Fallible reporting must not turn it into an
+        # ordinary failed case that a study would recover from and continue.
+        metadata["cleanup_errors"] = cleanup_errors
+        try:
+            write_json(
+                output_dir / "failure.json",
+                {
+                    "error": f"{type(failure).__name__}: {failure}",
+                    "phase": "fatal_after_cleanup_before_optional_inspection",
+                    "experiment": metadata,
+                },
+            )
+        except BaseException as reporting_error:
+            try:
+                failure.add_note(f"Failure reporting also failed: {type(reporting_error).__name__}")
+            except BaseException:
+                pass  # The original process-fatal exception remains authoritative.
+        raise failure
     metadata["worker_exits"] = []
     for child in children:
         actual = actual_workers.get(child.pid)

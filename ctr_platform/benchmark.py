@@ -13,6 +13,7 @@ import threading
 import time
 import uuid
 from collections import defaultdict
+from contextlib import ExitStack
 from dataclasses import dataclass
 from hashlib import sha256
 from importlib.metadata import PackageNotFoundError, version
@@ -499,7 +500,17 @@ def run_benchmark(
     events: list[SourceEvent] = []
     gc_diagnostics = GCPauseTrace(suspend_cyclic_gc=True)
 
-    with AuditTrace(output_dir, mode=audit_writer_mode) as trace:
+    with ExitStack() as capture_stack:
+        try:
+            trace = capture_stack.enter_context(AuditTrace(output_dir, mode=audit_writer_mode))
+        except BaseException as error:
+            # No collector thread or source publication exists yet. Preserve a
+            # fatal writer-startup type while closing the unstarted consumer.
+            try:
+                consumer.close()
+            except Exception as cleanup_error:
+                error.add_note(f"unstarted consumer cleanup failed: {cleanup_error}")
+            raise
 
         def log(kind: str, payload: dict) -> None:
             trace.write("collector" if kind == "result" else "source", kind, payload)

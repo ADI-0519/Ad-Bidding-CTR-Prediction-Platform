@@ -632,6 +632,17 @@ class BenchmarkHarnessTests(unittest.TestCase):
         self.assertEqual(split["audit_io"]["mode"], "split")
         self.assertTrue((self.root / "split" / "observations.jsonl").exists())
 
+    def test_audit_startup_failure_closes_unstarted_kafka_consumer_without_publishing(self):
+        backend = _LifecycleBackend(self.bundle)
+        with patch(
+            "ctr_platform.benchmark.AuditTrace.__enter__",
+            side_effect=OSError("controlled audit startup failure"),
+        ):
+            with self.assertRaisesRegex(OSError, "audit startup failure"):
+                self.run_controlled(backend)
+        self.assertTrue(backend.closed.is_set())
+        self.assertEqual(backend.inputs, [])
+
     def test_malformed_results_and_collector_transport_failure_invalidate_not_succeed(self):
         for mode in ("malformed_result", "consumer_failure"):
             with self.subTest(mode=mode):

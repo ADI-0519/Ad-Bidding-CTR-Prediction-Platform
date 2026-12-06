@@ -189,6 +189,9 @@ class ExperimentTests(unittest.TestCase):
             return self.handles[pid]
 
         self.spawn = self._patch("ctr_platform.experiment.subprocess.Popen", side_effect=spawn)
+        # Lifecycle doubles must not intercept platform.py's cold Windows
+        # subprocess probes and mistake them for owned inference workers.
+        self._patch("ctr_platform.experiment._runtime", return_value={"scope": "lifecycle_double"})
         self.provision = self._patch("ctr_platform.experiment.create_topics")
         self.readiness = self._patch(
             "ctr_platform.experiment._wait_for_ready",
@@ -260,6 +263,50 @@ class ExperimentTests(unittest.TestCase):
             self.experiment(audit_writer_mode="untracked")
         self.provision.assert_not_called()
         self.spawn.assert_not_called()
+
+    def test_fatal_audit_cleanup_still_reaps_owned_workers_and_restores_affinity(self):
+        from ctr_platform.trace_io import FatalAuditCleanupError
+
+        self.benchmark.side_effect = FatalAuditCleanupError("writer still alive")
+        with self.assertRaises(FatalAuditCleanupError):
+            self.experiment(source_cpu_ids=[2])
+        self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
+        self.assertTrue(all(child.waited for child in self.children), repr(self.commands))
+        failure = json.loads((self.root / "experiment/failure.json").read_text())
+        self.assertIn("FatalAuditCleanupError", failure["error"])
+
+    def test_fatal_cleanup_cannot_be_downgraded_by_failure_reporting(self):
+        from ctr_platform.artifacts import write_json
+        from ctr_platform.trace_io import FatalAuditCleanupError
+
+        fatal = FatalAuditCleanupError("writer still alive")
+        self.benchmark.side_effect = fatal
+
+        def report(path, data):
+            if path.name == "failure.json":
+                raise OSError("failure volume unavailable")
+            return write_json(path, data)
+
+        with patch("ctr_platform.experiment.write_json", side_effect=report):
+            with self.assertRaises(FatalAuditCleanupError) as raised:
+                self.experiment(source_cpu_ids=[2])
+        self.assertIs(raised.exception, fatal)
+        self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
+        self.assertTrue(all(child.waited for child in self.children))
+
+    def test_fatal_cleanup_does_not_depend_on_post_cleanup_source_inspection(self):
+        from ctr_platform.trace_io import FatalAuditCleanupError
+
+        fatal = FatalAuditCleanupError("writer still alive")
+        self.benchmark.side_effect = fatal
+        with patch(
+            "ctr_platform.experiment._source_snapshot",
+            side_effect=[{"files": {}, "sha256": "test-code"}, OSError("inspection unavailable")],
+        ) as inspect:
+            with self.assertRaises(FatalAuditCleanupError) as raised:
+                self.experiment()
+        self.assertIs(raised.exception, fatal)
+        self.assertEqual(inspect.call_count, 1)
 
     def test_source_failure_stops_workers_and_restores_parent(self):
         self.benchmark.side_effect = RuntimeError("source failed")
