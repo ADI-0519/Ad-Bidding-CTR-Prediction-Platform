@@ -220,7 +220,14 @@ def _read_run(root: Path, entry: dict, case: dict) -> dict:
         if not _controls_known(result):
             result["valid"] = False
             result["errors"].append("model, source or code identity is missing or invalid")
-        for name in ("rate", "workers", "batch_size", "batch_wait_ms", "scoring_mode"):
+        for name in (
+            "rate",
+            "workers",
+            "batch_size",
+            "batch_wait_ms",
+            "scoring_mode",
+            "audit_writer_mode",
+        ):
             if name in case and requested.get(name) != case[name]:
                 result["valid"] = False
                 result["errors"].append(f"requested {name} differs from planned case")

@@ -1,0 +1,541 @@
+{
+  "format_version": 1,
+  "provenance": {
+    "created_at_utc": "2026-12-06T17:12:12.123Z",
+    "node_version": "v24.22.3",
+    "analysis_script_path": "scripts/analyze-worker-diagnostics.mjs",
+    "analysis_script_sha256": "3ed6dbede4cecdee813dc238c15f5e97264b414c52845b4d89720347dd263b03",
+    "experiment_summary_path": "artifacts/kafka-instrumented-diagnostic-v2/runs/instrumented-worker4/repeat-00/experiment.json",
+    "experiment_summary_sha256": "9537651404f3c901aa1dd74d188145aab1eae9630ef1fd77cda107aa8466f8ab",
+    "worker_telemetry_files": [
+      {
+        "pid": 39976,
+        "path": "artifacts/kafka-instrumented-diagnostic-v2/runs/instrumented-worker4/repeat-00/worker-0-telemetry.jsonl",
+        "sha256": "c130abd8ecfb8b3196d65a8b77f4dcb397cff7fac709f5a48c1b316281f0b227"
+      },
+      {
+        "pid": 38808,
+        "path": "artifacts/kafka-instrumented-diagnostic-v2/runs/instrumented-worker4/repeat-00/worker-1-telemetry.jsonl",
+        "sha256": "3aa12e9b18cd4dfc219174d4a01bfa25ae3e6e014426871373a320202b629424"
+      },
+      {
+        "pid": 47108,
+        "path": "artifacts/kafka-instrumented-diagnostic-v2/runs/instrumented-worker4/repeat-00/worker-2-telemetry.jsonl",
+        "sha256": "4863655dedde73f9740515d3e2ea681953fba5a7e6fa63b372e744f067f44625"
+      },
+      {
+        "pid": 3504,
+        "path": "artifacts/kafka-instrumented-diagnostic-v2/runs/instrumented-worker4/repeat-00/worker-3-telemetry.jsonl",
+        "sha256": "77f1978315a60bbbe48fbf164991c448378e47a167cb976aa36edeba6cde7a3c"
+      }
+    ],
+    "recorded_production_source_tree_sha256": "00a62f2199dd260b9f9e7938a854af17c6ecd6b7cd9bd0c9a357ac7f8964a710",
+    "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+    "data_sha256": "9398361a3454c19852515b5c8e605f02bf0c28eeaf026bb5cd0a70ff0a511d6e"
+  },
+  "population": {
+    "measurement_start_monotonic_ns": 10199563911100,
+    "measurement_end_monotonic_ns": 10319563911100,
+    "duration_seconds": 120,
+    "batch_rule": "consume_start >= measurement_start and commit_end < measurement_end; complete batches only",
+    "weighting": "one observation per selected consumed batch, not record weighted",
+    "source_cohort_note": "Temporal worker population, not a join on measured-source IDs; boundary spillover can differ from source-cohort counts",
+    "native_rule": "callback_observed_ns inside the half-open measurement window",
+    "native_window_note": "Native histogram windows and callback lag can overlap measurement boundaries; not exact isolated request populations",
+    "native_broker_note": "All native broker handles, including coordinator handles; not deduplicated by physical broker"
+  },
+  "selected": {
+    "full_batches": 41275,
+    "consumed": 299967,
+    "scored": 299967,
+    "boundary_batches_excluded": 4
+  },
+  "realized_batch_size_unweighted": {
+    "n": 41275,
+    "mean": 7.267522713506965,
+    "p50": 7,
+    "p95": 12,
+    "p99": 32,
+    "max": 64
+  },
+  "stage_ms_unweighted_batches": {
+    "consume": {
+      "n": 41275,
+      "mean": 6.532730725620816,
+      "p50": 6.0586,
+      "p95": 9.3681,
+      "p99": 15.5411,
+      "max": 21.5757
+    },
+    "validation": {
+      "n": 41275,
+      "mean": 0.2228675033313134,
+      "p50": 0.1896,
+      "p95": 0.4087,
+      "p99": 0.8654,
+      "max": 2.656
+    },
+    "transform": {
+      "n": 41275,
+      "mean": 0.6336062677165336,
+      "p50": 0.5606,
+      "p95": 1.0602,
+      "p99": 2.6532,
+      "max": 6.0866
+    },
+    "model_wrapper": {
+      "n": 41275,
+      "mean": 0.2804741150817634,
+      "p50": 0.2279,
+      "p95": 0.5122,
+      "p99": 1.4315,
+      "max": 3.9439
+    },
+    "postprocess": {
+      "n": 41275,
+      "mean": 0.009883777104784474,
+      "p50": 0.0093,
+      "p95": 0.0124,
+      "p99": 0.0175,
+      "max": 0.2117
+    },
+    "result_encoding": {
+      "n": 41275,
+      "mean": 0.08583830163537239,
+      "p50": 0.0765,
+      "p95": 0.15,
+      "p99": 0.3181,
+      "max": 0.964
+    },
+    "enqueue": {
+      "n": 41275,
+      "mean": 0.021415803755299355,
+      "p50": 0.0173,
+      "p95": 0.0467,
+      "p99": 0.0891,
+      "max": 0.4957
+    },
+    "delivery_poll": {
+      "n": 41275,
+      "mean": 0.002624159903089125,
+      "p50": 0.0012,
+      "p95": 0.0018,
+      "p99": 0.0152,
+      "max": 0.3433
+    },
+    "flush": {
+      "n": 41275,
+      "mean": 2.536660288310121,
+      "p50": 1.7172,
+      "p95": 3.4943,
+      "p99": 34.6357,
+      "max": 54.4269
+    },
+    "commit": {
+      "n": 41275,
+      "mean": 1.0974833119321656,
+      "p50": 0.9373,
+      "p95": 1.3448,
+      "p99": 1.9926,
+      "max": 54.1812
+    },
+    "whole_batch": {
+      "n": 41275,
+      "mean": 11.497113317989141,
+      "p50": 10.1405,
+      "p95": 16.7868,
+      "p99": 49.7988,
+      "max": 65.6652
+    },
+    "post_commit_to_next_nonempty_consume": {
+      "n": 41275,
+      "mean": 0.1310648649303467,
+      "p50": 0.0663,
+      "p95": 0.1458,
+      "p99": 0.2051,
+      "max": 51.6386
+    }
+  },
+  "coverage": {
+    "3504": {
+      "full_batches": 10320,
+      "consumed": 74896,
+      "native": {
+        "producer": {
+          "frames": 119,
+          "first_callback_offset_seconds": 0.9114266,
+          "last_callback_offset_seconds": 119.6248483,
+          "inter_callback_seconds": {
+            "n": 118,
+            "mean": 1.0060459466101694,
+            "p50": 1.0058346,
+            "p95": 1.0145729,
+            "p99": 1.0154735,
+            "max": 1.0159812
+          }
+        },
+        "consumer": {
+          "frames": 119,
+          "first_callback_offset_seconds": 0.6214131,
+          "last_callback_offset_seconds": 119.1181471,
+          "inter_callback_seconds": {
+            "n": 118,
+            "mean": 1.0042096101694915,
+            "p50": 1.0034142,
+            "p95": 1.0161367,
+            "p99": 1.0458285,
+            "max": 1.0460097
+          }
+        }
+      }
+    },
+    "38808": {
+      "full_batches": 10322,
+      "consumed": 74800,
+      "native": {
+        "producer": {
+          "frames": 119,
+          "first_callback_offset_seconds": 0.9513242,
+          "last_callback_offset_seconds": 119.6676476,
+          "inter_callback_seconds": {
+            "n": 118,
+            "mean": 1.0060705372881356,
+            "p50": 1.0059117,
+            "p95": 1.0213101,
+            "p99": 1.0356155,
+            "max": 1.0377209
+          }
+        },
+        "consumer": {
+          "frames": 119,
+          "first_callback_offset_seconds": 0.686792,
+          "last_callback_offset_seconds": 119.287131,
+          "inter_callback_seconds": {
+            "n": 118,
+            "mean": 1.0050876186440676,
+            "p50": 1.0041406,
+            "p95": 1.0178472,
+            "p99": 1.0344184,
+            "max": 1.0573631
+          }
+        }
+      }
+    },
+    "39976": {
+      "full_batches": 10324,
+      "consumed": 75186,
+      "native": {
+        "producer": {
+          "frames": 119,
+          "first_callback_offset_seconds": 0.9141409,
+          "last_callback_offset_seconds": 119.6211837,
+          "inter_callback_seconds": {
+            "n": 118,
+            "mean": 1.0059918881355934,
+            "p50": 1.0062144,
+            "p95": 1.014662,
+            "p99": 1.0206413,
+            "max": 1.0478202
+          }
+        },
+        "consumer": {
+          "frames": 119,
+          "first_callback_offset_seconds": 0.6747441,
+          "last_callback_offset_seconds": 119.2331346,
+          "inter_callback_seconds": {
+            "n": 118,
+            "mean": 1.0047321228813562,
+            "p50": 1.0044473,
+            "p95": 1.013223,
+            "p99": 1.043998,
+            "max": 1.0463923
+          }
+        }
+      }
+    },
+    "47108": {
+      "full_batches": 10309,
+      "consumed": 75085,
+      "native": {
+        "producer": {
+          "frames": 119,
+          "first_callback_offset_seconds": 0.9668237,
+          "last_callback_offset_seconds": 119.6819018,
+          "inter_callback_seconds": {
+            "n": 118,
+            "mean": 1.0060599838983055,
+            "p50": 1.0064605,
+            "p95": 1.013775,
+            "p99": 1.0151406,
+            "max": 1.0200524
+          }
+        },
+        "consumer": {
+          "frames": 119,
+          "first_callback_offset_seconds": 0.6445317,
+          "last_callback_offset_seconds": 119.2317493,
+          "inter_callback_seconds": {
+            "n": 118,
+            "mean": 1.004976420338983,
+            "p50": 1.0042224,
+            "p95": 1.0169506,
+            "p99": 1.036319,
+            "max": 1.0457833
+          }
+        }
+      }
+    }
+  },
+  "native": {
+    "producer": {
+      "callback_frames": 476,
+      "replyq": {
+        "n": 476,
+        "mean": 0.0063025210084033615,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 1
+      },
+      "msg_cnt": {
+        "n": 476,
+        "mean": 1.0777310924369747,
+        "p50": 0,
+        "p95": 7,
+        "p99": 8,
+        "max": 24
+      },
+      "msg_size": {
+        "n": 476,
+        "mean": 568.0693277310925,
+        "p50": 0,
+        "p95": 3685,
+        "p99": 4229,
+        "max": 12690
+      },
+      "fetchq_cnt": {
+        "n": 476,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "outbuf_cnt": {
+        "n": 476,
+        "mean": 0.07142857142857142,
+        "p50": 0,
+        "p95": 1,
+        "p99": 1,
+        "max": 1
+      },
+      "waitresp_cnt": {
+        "n": 476,
+        "mean": 0.6638655462184874,
+        "p50": 0,
+        "p95": 5,
+        "p99": 5,
+        "max": 5
+      },
+      "outbuf_msg_cnt": {
+        "n": 476,
+        "mean": 0.08823529411764706,
+        "p50": 0,
+        "p95": 1,
+        "p99": 2,
+        "max": 2
+      },
+      "waitresp_msg_cnt": {
+        "n": 476,
+        "mean": 0.8445378151260504,
+        "p50": 0,
+        "p95": 6,
+        "p99": 8,
+        "max": 11
+      },
+      "int_latency": {
+        "native_windows": 476,
+        "native_samples": 299304,
+        "sample_weighted_mean_us": 339.1889650656189,
+        "distribution_of_window_p99_us": {
+          "n": 476,
+          "mean": 2084.5378151260506,
+          "p50": 1407,
+          "p95": 4479,
+          "p99": 18687,
+          "max": 27263
+        },
+        "observed_window_max_us": 49688
+      },
+      "outbuf_latency": {
+        "native_windows": 476,
+        "native_samples": 227145,
+        "sample_weighted_mean_us": 149.67023267076098,
+        "distribution_of_window_p99_us": {
+          "n": 476,
+          "mean": 1172.4285714285713,
+          "p50": 823,
+          "p95": 1295,
+          "p99": 7167,
+          "max": 41471
+        },
+        "observed_window_max_us": 49358
+      },
+      "rtt": {
+        "native_windows": 476,
+        "native_samples": 227145,
+        "sample_weighted_mean_us": 1502.5851064298135,
+        "distribution_of_window_p99_us": {
+          "n": 476,
+          "mean": 13589.436974789916,
+          "p50": 3423,
+          "p95": 47871,
+          "p99": 49663,
+          "max": 52223
+        },
+        "observed_window_max_us": 53986
+      },
+      "cumulative_counter_deltas": {
+        "req_timeouts": 0,
+        "txerrs": 0,
+        "txretries": 0,
+        "rxerrs": 0,
+        "disconnects": 0
+      },
+      "counter_deltas_available": true,
+      "counter_coverage_note": "First/last selected frames available for every worker"
+    },
+    "consumer": {
+      "callback_frames": 476,
+      "replyq": {
+        "n": 476,
+        "mean": 1.4390756302521008,
+        "p50": 1,
+        "p95": 4,
+        "p99": 6,
+        "max": 9
+      },
+      "msg_cnt": {
+        "n": 476,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "msg_size": {
+        "n": 476,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "fetchq_cnt": {
+        "n": 476,
+        "mean": 5.665966386554622,
+        "p50": 6,
+        "p95": 15,
+        "p99": 21,
+        "max": 27
+      },
+      "outbuf_cnt": {
+        "n": 952,
+        "mean": 0.0430672268907563,
+        "p50": 0,
+        "p95": 0,
+        "p99": 1,
+        "max": 1
+      },
+      "waitresp_cnt": {
+        "n": 952,
+        "mean": 0.7489495798319328,
+        "p50": 1,
+        "p95": 1,
+        "p99": 1,
+        "max": 1
+      },
+      "outbuf_msg_cnt": {
+        "n": 952,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "waitresp_msg_cnt": {
+        "n": 952,
+        "mean": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "int_latency": {
+        "native_windows": 0,
+        "native_samples": 0,
+        "sample_weighted_mean_us": null,
+        "distribution_of_window_p99_us": {
+          "n": 0,
+          "mean": null,
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "max": null
+        },
+        "observed_window_max_us": null
+      },
+      "outbuf_latency": {
+        "native_windows": 952,
+        "native_samples": 271882,
+        "sample_weighted_mean_us": 38.144228010681104,
+        "distribution_of_window_p99_us": {
+          "n": 952,
+          "mean": 72.83298319327731,
+          "p50": 68,
+          "p95": 104,
+          "p99": 143,
+          "max": 189
+        },
+        "observed_window_max_us": 608
+      },
+      "rtt": {
+        "native_windows": 952,
+        "native_samples": 271878,
+        "sample_weighted_mean_us": 1853.1256445905885,
+        "distribution_of_window_p99_us": {
+          "n": 952,
+          "mean": 8570.394957983193,
+          "p50": 5695,
+          "p95": 43007,
+          "p99": 46079,
+          "max": 49151
+        },
+        "observed_window_max_us": 56156
+      },
+      "cumulative_counter_deltas": {
+        "req_timeouts": 0,
+        "txerrs": 0,
+        "txretries": 0,
+        "rxerrs": 0,
+        "disconnects": 0
+      },
+      "counter_deltas_available": true,
+      "counter_coverage_note": "First/last selected frames available for every worker"
+    }
+  },
+  "negative_post_commit_gaps": 0,
+  "interpretation": {
+    "post_commit_gap": "Includes diagnostic record flush, loop bookkeeping, stop checks and possible empty consume calls; not pure diagnostic I/O",
+    "model_span": "Feature transform, model wrapper and postprocess are separate; wrapper is not pure native C execution",
+    "native_statistics": "Sampled queue gauges and native window latency summaries; window p99 values are not pooled RPC p99s",
+    "counters": "Cumulative-counter deltas between first/last selected native callbacks; not a claim about all time outside those boundaries",
+    "quantiles": "Do not add component quantiles; callback observations can overlap client-call spans",
+    "validity": "Descriptive diagnostic analysis only; empty or valid telemetry populations do not establish capacity or source fidelity"
+  },
+  "source_evidence": {
+    "experiment_claim_valid": false,
+    "delivery_accounting_valid": false,
+    "arrival_fidelity_valid": false
+  }
+}

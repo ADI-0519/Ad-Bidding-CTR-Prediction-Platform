@@ -40,6 +40,10 @@ const busyResponses = new Counter('http_503');
 const timeoutResponses = new Counter('http_504');
 const lateResponses = new Counter('http_late');
 const clockErrors = new Counter('http_clock_errors');
+const schedulerExtras = new Counter('http_extra_scheduler_invocations');
+const suppressedLate = new Counter('http_suppressed_late');
+const suppressedOvercap = new Counter('http_suppressed_overcap');
+const warmupSuppressed = new Counter('http_warmup_suppressed');
 const clientLatency = new Trend('http_client_ms', true);
 
 const scenario = (fn, duration, startTime) => ({ executor: 'constant-arrival-rate', exec: fn,
@@ -51,6 +55,8 @@ if (plan.warmup_seconds) scenarios.warmup = scenario('warmup', plan.warmup_secon
 export const options = {
   scenarios, discardResponseBodies: false, summaryTrendStats: ['count', 'avg', 'min', 'med', 'p(95)', 'p(99)', 'max'],
   thresholds: {
+    'http_started': [`count==${plan.rate * plan.measure_seconds}`],
+    'http_completed': [`count==${plan.rate * plan.measure_seconds}`],
     'http_client_ms': [`p(99)<=${plan.deadline_ms}`],
     'http_useful_timely': [`count>=${Math.ceil(0.99 * plan.rate * plan.measure_seconds)}`],
     'http_clock_errors': ['count==0'],
@@ -73,16 +79,38 @@ export function validateResponse(body, requestId, row, endpoint, bundleId) {
   return endpoint === '/predict';
 }
 
+function sourceAdmitted(measured) {
+  const index = exec.scenario.iterationInTest;
+  const progress = exec.scenario.progress;
+  const limit = plan.rate * (measured ? plan.measure_seconds : plan.warmup_seconds);
+  const badClock = !Number.isFinite(progress) || progress < 0 || progress > 1;
+  const badIndex = !Number.isSafeInteger(index) || index < 0;
+  if (!badClock && !badIndex && progress < 1 && index < limit) return true;
+  if (measured) {
+    schedulerExtras.add(1);
+    if (badClock || badIndex) clockErrors.add(1);
+    if (badClock || progress >= 1) suppressedLate.add(1);
+    else suppressedOvercap.add(1);
+  } else warmupSuppressed.add(1);
+  return false;
+}
+
 function request(measured) {
+  // k6's timer/cancellation boundary can invoke JS at progress==1. Such an
+  // invocation must not create an (N+1)th request in the half-open source window.
+  if (!sourceAdmitted(measured)) return;
   const begin = exec.instance.currentTestRunDuration;
-  if (measured) started.add(1);
   const row = fixture[exec.scenario.iterationInTest % fixture.length];
   const requestId = `${plan.run_id}-${exec.scenario.name}-${exec.scenario.iterationInTest}`;
   const payload = plan.endpoint === '/predict' ? { request_id: requestId, features: [row.features] } :
     { request_id: requestId, features: row.features, ...plan.bid_policy };
+  const serialized = JSON.stringify(payload);
+  // Construction itself can cross the window end; do not POST after it.
+  if (!sourceAdmitted(measured)) return;
+  if (measured) started.add(1);
   let response, valid = false;
   try {
-    response = http.post(`${plan.base_url}${plan.endpoint}`, JSON.stringify(payload), {
+    response = http.post(`${plan.base_url}${plan.endpoint}`, serialized, {
       headers: { 'Content-Type': 'application/json' }, redirects: 0,
       timeout: `${plan.request_timeout_ms}ms`, tags: { name: plan.endpoint },
     });
@@ -121,7 +149,10 @@ export function summarizeMetrics(data, config) {
   const failureCounts = { transport_failures: count('http_transport_failures'),
     semantic_failures: count('http_semantic_failures'), responses_503: count('http_503'),
     responses_504: count('http_504'), late_responses: count('http_late'),
-    clock_errors: count('http_clock_errors') };
+    clock_errors: count('http_clock_errors'),
+    extra_scheduler_invocations: count('http_extra_scheduler_invocations'),
+    suppressed_late: count('http_suppressed_late'), suppressed_overcap: count('http_suppressed_overcap'),
+    warmup_suppressed: count('http_warmup_suppressed') };
   if (failureCounts.clock_errors) errors.push('invalid full-client execution clock delta');
   const unfinished = Math.max(0, starts - finishes), unaccounted = intended - starts - drops;
   if (unaccounted !== 0) errors.push('scheduled arrivals are not fully accounted');
@@ -143,7 +174,8 @@ export function summarizeMetrics(data, config) {
 export function handleSummary(data) {
   const summary = { format_version: 1, ...summarizeMetrics(data, plan),
     metadata: { ...plan, plan_sha256: crypto.sha256(planRaw, 'hex'),
-      execution: 'one local k6 process; single candidate; warm-up excluded; bounded grace is not offered-load duration' },
+      execution: 'one local k6 process; single candidate; warm-up excluded; bounded grace is not offered-load duration',
+      source_window: 'scenario.progress in [0,1), rechecked before POST; actual local iteration ID capped below rate*duration; dropped schedule slots are not reconstructed from iteration IDs' },
     raw_k6_summary: data };
   return { [summaryPath]: JSON.stringify(summary, null, 2),
     stdout: JSON.stringify({ output: summaryPath, ...summarizeMetrics(data, plan) }) + '\n' };

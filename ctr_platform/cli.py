@@ -32,6 +32,10 @@ def _parser() -> argparse.ArgumentParser:
     acquire = commands.add_parser("acquire", help="download pinned official Criteo day shards")
     acquire.add_argument("--output", type=Path, required=True)
     acquire.add_argument("--rows-per-day", type=int, default=10_000)
+    sample = commands.add_parser("sample", help="acquire a frozen label-independent shard sample")
+    sample.add_argument("--manifest", type=Path, required=True)
+    sample.add_argument("--output", type=Path, required=True)
+    sample.add_argument("--max-source-bytes", type=int, default=1_000_000_000)
     for name in ("audit", "train"):
         command = commands.add_parser(name)
         command.add_argument("--data", type=Path, required=True)
@@ -87,6 +91,9 @@ def _parser() -> argparse.ArgumentParser:
                 "--source-cpu-ids", type=lambda value: [int(item) for item in value.split(",")]
             )
         if name in ("replay", "experiment"):
+            command.add_argument(
+                "--audit-writer-mode", choices=("shared", "split"), default="shared"
+            )
             command.add_argument("--data", type=Path, required=True)
             command.add_argument("--output", type=Path, required=True)
             command.add_argument("--rate", type=int, default=2000)
@@ -129,6 +136,12 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             return 1 if status["failed"] else 0
+        elif args.command == "sample":
+            from ctr_platform.sampling import sample_manifest
+
+            print(
+                sample_manifest(args.manifest, args.output, max_source_bytes=args.max_source_bytes)
+            )
         elif args.command == "acquire":
             from ctr_platform.acquire import acquire_criteo
 
@@ -239,6 +252,7 @@ def main(argv: list[str] | None = None) -> int:
                 "drain_seconds": args.drain_seconds,
                 "ttl_ms": args.ttl_ms,
                 "max_records": args.max_records,
+                "audit_writer_mode": args.audit_writer_mode,
             }
             if args.command == "replay":
                 topics = TopicSet.named(args.topic_prefix)

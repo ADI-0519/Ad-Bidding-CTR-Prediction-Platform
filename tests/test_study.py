@@ -51,6 +51,7 @@ class StudyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             config = self.config(root)
+            config["cases"][0]["audit_writer_mode"] = "split"
             path = root / "config.json"
             path.write_text(json.dumps(config), encoding="utf-8")
             with patch(
@@ -69,6 +70,13 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(experiment.call_count, 4)
             self.assertEqual(experiment.call_args.kwargs["worker_cpu_ids"], [0])
             self.assertEqual(experiment.call_args.kwargs["measure_seconds"], 2)
+            self.assertTrue(
+                all(
+                    call.kwargs["audit_writer_mode"]
+                    == ("split" if call.kwargs["workers"] == 1 else "shared")
+                    for call in experiment.call_args_list
+                )
+            )
             self.assertTrue((root / "study" / "plan.json").exists())
 
     def test_invalid_case_or_budget_fails_before_any_experiment(self):
@@ -76,7 +84,12 @@ class StudyTests(unittest.TestCase):
             root = Path(temporary)
             config = self.config(root)
             path = root / "config.json"
-            for field, value in (("case_id", "../escape"), ("workers", 0), ("rate", 10000000)):
+            for field, value in (
+                ("case_id", "../escape"),
+                ("workers", 0),
+                ("rate", 10000000),
+                ("audit_writer_mode", "untracked"),
+            ):
                 changed = json.loads(json.dumps(config))
                 changed["cases"][0][field] = value
                 path.write_text(json.dumps(changed), encoding="utf-8")

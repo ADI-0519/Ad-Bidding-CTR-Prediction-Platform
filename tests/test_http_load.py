@@ -115,13 +115,14 @@ const context = vm.createContext({__ENV:{HTTP_PLAN:'plan',HTTP_SUMMARY:'summary'
 const module = new vm.SourceTextModule(script,{context});
 const fake = exports => new vm.SyntheticModule(Object.keys(exports),function(){
  for(const [key,value] of Object.entries(exports)) this.setExport(key,value);},{context});
-const execution = {scenario:{name:'measure',iterationInTest:0},instance:{currentTestRunDuration:0}};
-const state = {calls:[],elapsed:10,interruptMetric:null,execution};
+const execution = {scenario:{name:'measure',iterationInTest:0,progress:0},instance:{currentTestRunDuration:0}};
+const state = {calls:[],posts:0,elapsed:10,interruptMetric:null,execution};
 context.testState = state;
 const metrics = class {constructor(name){this.name=name;} add(value){
  if(state.interruptMetric===this.name) throw Error('injected iteration interruption');
  state.calls.push({name:this.name,value});}};
 const modules = {'k6/http':fake({default:{post(url,payload){
+ state.posts++;
  execution.instance.currentTestRunDuration=state.elapsed;
  return {status:200,json(){return {request_id:JSON.parse(payload).request_id,bundle_id:'bundle',
   prediction_count:1,probabilities:[0.2]};}};}}}),
@@ -225,6 +226,27 @@ const modules = {'k6/http':fake({default:{post(url,payload){
         self.assertFalse(result["summary"]["audit_complete"])
         self.assertFalse(result["summary"]["capacity_claim_eligible"])
         self.assertTrue(result["summary"]["audit_errors"])
+
+    def test_half_open_source_window_and_slot_cap_suppress_extra_posts(self):
+        result = self.evaluate("""api => {
+ testState.execution.scenario.progress=1;api.measure();
+ testState.execution.scenario.progress=0.5;testState.execution.scenario.iterationInTest=4;api.measure();
+ testState.execution.scenario.progress=0.99;testState.execution.scenario.iterationInTest=3;api.measure();
+ testState.execution.scenario.name='warmup';testState.execution.scenario.iterationInTest=2;
+ testState.execution.instance.currentTestRunDuration=0;api.warmup();
+ const counts={};for(const row of testState.calls)counts[row.name]=(counts[row.name]||0)+row.value;
+ return {posts:testState.posts,counts,thresholds:api.options.thresholds};
+}""")
+        self.assertEqual(1, result["posts"])
+        self.assertEqual(1, result["counts"]["http_started"])
+        self.assertEqual(1, result["counts"]["http_completed"])
+        self.assertEqual(1, result["counts"]["http_useful_timely"])
+        self.assertEqual(2, result["counts"]["http_extra_scheduler_invocations"])
+        self.assertEqual(1, result["counts"]["http_suppressed_late"])
+        self.assertEqual(1, result["counts"]["http_suppressed_overcap"])
+        self.assertEqual(1, result["counts"]["http_warmup_suppressed"])
+        self.assertEqual(["count==4"], result["thresholds"]["http_started"])
+        self.assertEqual(["count==4"], result["thresholds"]["http_completed"])
 
 
 if __name__ == "__main__":

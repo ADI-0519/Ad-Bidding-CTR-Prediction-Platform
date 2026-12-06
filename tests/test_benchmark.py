@@ -119,6 +119,8 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(report["counts"]["unsent"], 1)
         self.assertEqual(report["service_deadline_success"], 1)
         self.assertEqual(report["workload_fulfillment"], 0.5)
+        self.assertTrue(report["delivery_accounting_valid"])
+        self.assertFalse(report["arrival_fidelity"]["valid"])
         self.assertFalse(report["claim_valid"])
 
     def test_unknown_identity_bundle_deadline_and_conflicting_probability_fail_claim(self):
@@ -529,7 +531,9 @@ class BenchmarkHarnessTests(unittest.TestCase):
         }
         self.data.write_text(json.dumps(self.row) + "\n", encoding="utf-8")
 
-    def run_controlled(self, backend, *, name="measurement", encode_failure=False):
+    def run_controlled(
+        self, backend, *, name="measurement", encode_failure=False, audit_writer_mode="shared"
+    ):
         # The fake clock controls scheduling. Thread Events/Queue establish
         # completion order; watchdog timeouts detect deadlocks, not performance.
         from types import SimpleNamespace
@@ -592,6 +596,7 @@ class BenchmarkHarnessTests(unittest.TestCase):
                 warmup_seconds=0,
                 measure_seconds=1,
                 drain_seconds=0.1,
+                audit_writer_mode=audit_writer_mode,
             )
 
     def test_real_bundle_and_controlled_transport_reconcile_without_sending_labels(self):
@@ -607,6 +612,25 @@ class BenchmarkHarnessTests(unittest.TestCase):
                 self.root / "measurement" / "source_snapshot" / "ctr_platform" / "benchmark.py"
             ).is_file()
         )
+
+    def test_split_audit_capture_preserves_controlled_source_and_result_accounting(self):
+        shared = self.run_controlled(
+            _LifecycleBackend(self.bundle), name="shared", audit_writer_mode="shared"
+        )
+        split = self.run_controlled(
+            _LifecycleBackend(self.bundle), name="split", audit_writer_mode="split"
+        )
+        for field in (
+            "counts",
+            "latency_ms",
+            "rates_per_second",
+            "delivery_accounting_valid",
+            "arrival_fidelity",
+        ):
+            self.assertEqual(shared[field], split[field])
+        self.assertTrue(split["audit_io"]["capture_complete"])
+        self.assertEqual(split["audit_io"]["mode"], "split")
+        self.assertTrue((self.root / "split" / "observations.jsonl").exists())
 
     def test_malformed_results_and_collector_transport_failure_invalidate_not_succeed(self):
         for mode in ("malformed_result", "consumer_failure"):

@@ -105,12 +105,15 @@ class StreamingCliTests(unittest.TestCase):
                     "20",
                     "--rate",
                     "2500",
+                    "--audit-writer-mode",
+                    "split",
                 ]
             )
         self.assertEqual(run.call_args.kwargs["worker_cpu_ids"], [0, 2, 4, 6])
         self.assertEqual(run.call_args.kwargs["source_cpu_ids"], [8, 10])
         self.assertEqual(run.call_args.kwargs["measure_seconds"], 20)
         self.assertEqual(run.call_args.kwargs["rate"], 2500)
+        self.assertEqual(run.call_args.kwargs["audit_writer_mode"], "split")
 
     def test_invalid_names_fail_before_broker_provisioning(self):
         with (
@@ -141,6 +144,29 @@ class StreamingCliTests(unittest.TestCase):
                     main(["acquire", "--output", "sample", "--rows-per-day", "200"]), 0
                 )
         acquire.assert_called_once_with(Path("sample"), 200)
+        self.assertEqual(Path(output.getvalue().strip()), Path("sample/records.jsonl"))
+
+    def test_manifest_sampling_passes_the_pinned_manifest_and_explicit_byte_budget(self):
+        with patch(
+            "ctr_platform.sampling.sample_manifest", return_value=Path("sample/records.jsonl")
+        ) as sample:
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(
+                    main(
+                        [
+                            "sample",
+                            "--manifest",
+                            "plan.json",
+                            "--output",
+                            "sample",
+                            "--max-source-bytes",
+                            "1000",
+                        ]
+                    ),
+                    0,
+                )
+        sample.assert_called_once_with(Path("plan.json"), Path("sample"), max_source_bytes=1000)
         self.assertEqual(Path(output.getvalue().strip()), Path("sample/records.jsonl"))
 
     def test_prediction_file_shape_is_rejected_before_any_inference(self):

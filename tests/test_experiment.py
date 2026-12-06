@@ -235,7 +235,11 @@ class ExperimentTests(unittest.TestCase):
         self.spawn.assert_not_called()
 
     def test_shared_worker_mask_and_source_affinity_are_recorded_and_restored(self):
-        result = self.experiment(workers=2, worker_cpu_ids=[0, 1], source_cpu_ids=[2, 3])
+        result = self.experiment(
+            workers=2, worker_cpu_ids=[0, 1], source_cpu_ids=[2, 3], audit_writer_mode="split"
+        )
+        self.assertEqual(self.benchmark.call_args.kwargs["audit_writer_mode"], "split")
+        self.assertEqual(result["experiment"]["requested"]["audit_writer_mode"], "split")
         self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
         self.assertEqual(
             [self.handles[child.pid].affinity for child in self.children], [[0, 1], [0, 1]]
@@ -250,6 +254,12 @@ class ExperimentTests(unittest.TestCase):
             self.assertEqual(kwargs["env"]["OPENBLAS_NUM_THREADS"], "1")
             self.assertFalse(kwargs.get("shell", False))
         self.assertTrue((self.root / "experiment" / "stop").exists())
+
+    def test_invalid_writer_mode_refuses_topic_creation_or_process_launch(self):
+        with self.assertRaisesRegex(ValueError, "audit_writer_mode"):
+            self.experiment(audit_writer_mode="untracked")
+        self.provision.assert_not_called()
+        self.spawn.assert_not_called()
 
     def test_source_failure_stops_workers_and_restores_parent(self):
         self.benchmark.side_effect = RuntimeError("source failed")

@@ -24,6 +24,11 @@ Implementation: [preparer](../scripts/prepare-http-load.py),
 - `constant-arrival-rate` starts independently of prior responses. k6 can drop
   arrivals when no VU is free; those remain in the denominator. The script never
   sleeps, retries application requests or follows redirects.
+  Before construction and again immediately before POST, admission checks k6's
+  elapsed scenario progress is in [0,1) and the local actual-iteration ID is below
+  rate times duration. This prevents a timer/cancellation boundary invocation
+  from creating an extra request. Suppressed late/overcap invocations are visible
+  counters, not extra intended arrivals or silently ignored HTTP responses.
 - Warm-up and measurement are distinct scenarios, separated by one second of
   bounded warm-up grace. Warm-up cannot enter measured custom counters/quantiles.
   Measured grace does not increase the rate denominator. Requests time out after
@@ -90,8 +95,9 @@ audit, useful-timely/intended >=99% and full-client p99 <=100 ms.
 `capacity_claim_eligible` additionally requires **zero dropped iterations**;
 achieving a ratio with a generator shortfall is not full offered-rate evidence.
 
-k6 thresholds also make failed runs exit nonzero; retain their directory and
-log. Missing initialization/summary artifacts are explicit failed attempts, not
+k6 thresholds require started and completed counts to equal intended, in addition
+to the deadline, useful-outcome, clock and zero-drop checks. Retain every failed
+run directory and log. Missing initialization/summary artifacts are explicit failed attempts, not
 zero-load successes. Counter bounds or interrupted iterations cannot be repaired
 by deleting failures or replacing the denominator with successful starts.
 

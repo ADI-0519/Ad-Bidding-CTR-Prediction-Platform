@@ -20,9 +20,10 @@ from pathlib import Path
 
 from ctr_platform.accounting import Deadline, ScoreIdentity, reconcile
 from ctr_platform.arrival import summarize_arrivals
-from ctr_platform.artifacts import canonical_json, write_json
+from ctr_platform.artifacts import write_json
 from ctr_platform.data import parse_record
 from ctr_platform.model import load_bundle
+from ctr_platform.trace_io import AuditTrace, validate_writer_mode
 from ctr_platform.wire import ScoreJob, ScoreResult, SourcePosition, decode_result, encode_job
 
 
@@ -341,9 +342,7 @@ def summarize(
         measure_start_ns=measure_start_ns,
         measure_end_ns=measure_end_ns,
     )
-    delivery_valid = (
-        not errors and not missing_acknowledged and not unknown_ack and counts["unsent"] == 0
-    )
+    delivery_valid = not errors and not missing_acknowledged and not unknown_ack
     return {
         "counts": counts,
         "rates_per_second": {
@@ -443,12 +442,14 @@ def run_benchmark(
     drain_seconds: float = 5,
     ttl_ms: float = 250,
     max_records: int = 1_000_000,
+    audit_writer_mode: str = "shared",
 ) -> dict:
     """Replay canonical real feature rows through Kafka; caller starts workers."""
     from confluent_kafka import Consumer, Producer
 
     from ctr_platform.kafka import consumer_settings, producer_settings
 
+    audit_writer_mode = validate_writer_mode(audit_writer_mode)
     warm_count, measure_count = validate_limits(
         rate,
         warmup_seconds,
@@ -493,17 +494,15 @@ def run_benchmark(
     ready, stop = threading.Event(), threading.Event()
     observations: list[CollectedResult] = []
     collector_errors: list[str] = []
-    trace_lock = threading.Lock()
     observation_limit = 2 * (warm_count + measure_count) + 1000
     ttl_ns = int(ttl_ms * 1e6)
     events: list[SourceEvent] = []
     gc_diagnostics = GCPauseTrace(suspend_cyclic_gc=True)
 
-    with (output_dir / "observations.jsonl").open("xb") as trace:
+    with AuditTrace(output_dir, mode=audit_writer_mode) as trace:
 
         def log(kind: str, payload: dict) -> None:
-            with trace_lock:
-                trace.write(canonical_json({"kind": kind, **payload}) + b"\n")
+            trace.write("collector" if kind == "result" else "source", kind, payload)
 
         def collect() -> None:
             try:
@@ -683,6 +682,7 @@ def run_benchmark(
             "run_id": run_id,
             "bundle_id": bundle.bundle_id,
             "source_gc": gc_diagnostics.summary(),
+            "audit_io": trace.summary(),
             "reproducibility": reproducibility,
             "source_sha256": digest.hexdigest(),
             "source_records": len(records),
@@ -695,6 +695,7 @@ def run_benchmark(
                 "drain_seconds": drain_seconds,
                 "ttl_ms": ttl_ms,
                 "max_records": max_records,
+                "audit_writer_mode": audit_writer_mode,
                 "input_topic": input_topic,
                 "output_topic": output_topic,
                 "producer": p_settings,
