@@ -6,7 +6,8 @@ import signal
 import threading
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from contextlib import nullcontext
+from dataclasses import asdict, dataclass
 from math import isfinite
 from pathlib import Path
 from typing import Literal
@@ -22,6 +23,7 @@ from ctr_platform.kafka import (
     producer_settings,
 )
 from ctr_platform.model import ModelBundle, load_bundle
+from ctr_platform.telemetry import BatchDiagnostics, WorkerDiagnostics
 from ctr_platform.wire import ScoreJob, ScoreResult, decode_job, make_dlq
 
 
@@ -90,6 +92,7 @@ def process_batch(
     *,
     clock_ns: Callable[[], int] = time.time_ns,
     after_outputs_acked: Callable[[], None] | None = None,
+    diagnostics: BatchDiagnostics | None = None,
 ) -> BatchStats:
     """Publish every disposition before synchronously advancing input offsets.
 
@@ -101,7 +104,13 @@ def process_batch(
     if len(messages) > config.batch_size:
         raise ValueError("delivered batch exceeds configured maximum")
 
+    positions_started = time.perf_counter_ns() if diagnostics is not None else 0
     positions, next_offsets = message_positions(messages, config.input_topic)
+    if diagnostics is not None:
+        diagnostics.add_span("position_validation", positions_started, time.perf_counter_ns())
+        diagnostics.set_source_positions(
+            [(item.topic, item.partition, item.offset) for item in positions]
+        )
 
     received_at_ns = clock_ns()
     outputs: list[tuple[str, bytes, bytes] | None] = [None] * len(messages)
@@ -118,6 +127,7 @@ def process_batch(
         scoring_ns: int = 0,
         batch_size: int = 1,
     ) -> None:
+        encoding_started = time.perf_counter_ns() if diagnostics is not None else 0
         result = ScoreResult(
             identity=job.identity,
             deadline=job.deadline,
@@ -134,9 +144,12 @@ def process_batch(
             [job.identity.run_id, job.identity.event_id, job.identity.bundle_version]
         )
         outputs[index] = (config.output_topic, key, result.to_bytes())
+        if diagnostics is not None:
+            diagnostics.add_span("result_encoding", encoding_started, time.perf_counter_ns())
 
     for index, message in enumerate(messages):
         payload = message.value()
+        validation_started = time.perf_counter_ns() if diagnostics is not None else 0
         try:
             if payload is None:
                 raise ValueError("tombstone is not a scoring job")
@@ -144,6 +157,9 @@ def process_batch(
             if received_at_ns < job.deadline.emitted_at_ns:
                 raise ValueError("worker clock precedes original emission")
         except (ValueError, TypeError, UnicodeError, OverflowError):
+            if diagnostics is not None:
+                diagnostics.add_span("validation", validation_started, time.perf_counter_ns())
+            encoding_started = time.perf_counter_ns() if diagnostics is not None else 0
             source = positions[index]
             key = canonical_json([source.topic, source.partition, source.offset])
             outputs[index] = (
@@ -152,13 +168,19 @@ def process_batch(
                 make_dlq(payload, source, "invalid_envelope"),
             )
             dead_lettered += 1
+            if diagnostics is not None:
+                diagnostics.add_span("result_encoding", encoding_started, time.perf_counter_ns())
             continue
         try:
             bundle.validate_row(job.features)
         except (ValueError, TypeError, OverflowError):
+            if diagnostics is not None:
+                diagnostics.add_span("validation", validation_started, time.perf_counter_ns())
             result_output(index, job, "invalid", reason="feature_contract")
             invalid += 1
             continue
+        if diagnostics is not None:
+            diagnostics.add_span("validation", validation_started, time.perf_counter_ns())
         jobs.append((index, job))
 
     ready: list[tuple[int, ScoreJob]] = []
@@ -172,9 +194,13 @@ def process_batch(
     if ready:
         groups = [ready] if config.scoring_mode == "vectorized" else [[item] for item in ready]
         for group in groups:
+            prediction_options = (
+                {} if diagnostics is None else {"timing_callback": diagnostics.record_prediction}
+            )
             started = time.perf_counter_ns()
             probabilities = np.asarray(
-                bundle.predict([job.features for _, job in group]), dtype=float
+                bundle.predict([job.features for _, job in group], **prediction_options),
+                dtype=float,
             )
             scoring_ns = time.perf_counter_ns() - started
             if (
@@ -202,8 +228,11 @@ def process_batch(
         delivery_count += 1
         if error is not None:
             delivery_errors.append(error)
+        if diagnostics is not None:
+            diagnostics.observe_delivery(error)
 
     acknowledgement_deadline = time.monotonic() + config.ack_timeout_s
+    enqueue_started = time.perf_counter_ns() if diagnostics is not None else 0
     for output in outputs:
         if output is None:
             raise RuntimeError("missing disposition for a consumed input")
@@ -216,8 +245,16 @@ def process_batch(
                 break
             except BufferError:
                 producer.poll(min(0.01, max(0, acknowledgement_deadline - time.monotonic())))
+    if diagnostics is not None:
+        diagnostics.add_span("enqueue", enqueue_started, time.perf_counter_ns())
+    poll_started = time.perf_counter_ns() if diagnostics is not None else 0
     producer.poll(0)
+    if diagnostics is not None:
+        diagnostics.add_span("delivery_poll", poll_started, time.perf_counter_ns())
+    flush_started = time.perf_counter_ns() if diagnostics is not None else 0
     remaining = producer.flush(max(0, acknowledgement_deadline - time.monotonic()))
+    if diagnostics is not None:
+        diagnostics.add_span("flush", flush_started, time.perf_counter_ns())
     if delivery_errors:
         raise RuntimeError(f"output delivery failed: {delivery_errors[0]}")
     if remaining or delivery_count != len(outputs) or time.monotonic() > acknowledgement_deadline:
@@ -225,7 +262,10 @@ def process_batch(
 
     if after_outputs_acked is not None:
         after_outputs_acked()
+    commit_started = time.perf_counter_ns() if diagnostics is not None else 0
     commit_processed(consumer, next_offsets)
+    if diagnostics is not None:
+        diagnostics.add_span("commit", commit_started, time.perf_counter_ns())
     return BatchStats(len(messages), scored, expired, invalid, dead_lettered)
 
 
@@ -237,6 +277,7 @@ def run_worker(
     ready_file: Path | None = None,
     stop_file: Path | None = None,
     after_outputs_acked: Callable[[], None] | None = None,
+    diagnostics_path: Path | None = None,
 ) -> BatchStats:
     """Run serial batches; separate processes in the group provide parallelism."""
     if max_records is not None and (type(max_records) is not int or max_records <= 0):
@@ -245,12 +286,48 @@ def run_worker(
         raise FileExistsError(f"readiness destination already exists: {ready_file}")
     bundle = load_bundle(bundle_path)
     bundle.predict([{name: None for name in bundle.feature_schema}])
+    manager = (
+        WorkerDiagnostics(diagnostics_path, bundle_id=bundle.bundle_id)
+        if diagnostics_path is not None
+        else nullcontext(None)
+    )
+    with manager as diagnostics:
+        return _run_loaded_worker(
+            bundle,
+            config,
+            max_records=max_records,
+            ready_file=ready_file,
+            stop_file=stop_file,
+            after_outputs_acked=after_outputs_acked,
+            diagnostics=diagnostics,
+        )
+
+
+def _run_loaded_worker(
+    bundle: ModelBundle,
+    config: WorkerConfig,
+    *,
+    max_records: int | None,
+    ready_file: Path | None,
+    stop_file: Path | None,
+    after_outputs_acked: Callable[[], None] | None,
+    diagnostics: WorkerDiagnostics | None,
+) -> BatchStats:
     consumer_config = consumer_settings(config.bootstrap_servers, config.group_id)
+    if diagnostics is not None:
+        consumer_config.update(
+            {"statistics.interval.ms": 1000, "stats_cb": diagnostics.stats_callback("consumer")}
+        )
     consumer = Consumer(consumer_config)
     try:
-        producer = Producer(
-            producer_settings(config.bootstrap_servers, f"{config.group_id}-{os.getpid()}")
+        producer_config = producer_settings(
+            config.bootstrap_servers, f"{config.group_id}-{os.getpid()}"
         )
+        if diagnostics is not None:
+            producer_config.update(
+                {"statistics.interval.ms": 1000, "stats_cb": diagnostics.stats_callback("producer")}
+            )
+        producer = Producer(producer_config)
     except BaseException:
         consumer.close()
         raise
@@ -297,18 +374,30 @@ def run_worker(
             count = config.batch_size
             if max_records is not None:
                 count = min(count, max_records - totals.consumed)
+            consume_started = time.perf_counter_ns() if diagnostics is not None else 0
             messages = consumer.consume(num_messages=count, timeout=config.batch_wait_ms / 1000)
+            consume_returned = time.perf_counter_ns() if diagnostics is not None else 0
             if not messages:
                 producer.poll(0)
                 continue
-            totals += process_batch(
-                messages,
-                bundle,
-                consumer,
-                producer,
-                config,
-                after_outputs_acked=after_outputs_acked,
+            batch_context = (
+                diagnostics.batch(len(messages), consume_started, consume_returned)
+                if diagnostics is not None
+                else nullcontext(None)
             )
+            with batch_context as batch_diagnostics:
+                stats = process_batch(
+                    messages,
+                    bundle,
+                    consumer,
+                    producer,
+                    config,
+                    after_outputs_acked=after_outputs_acked,
+                    diagnostics=batch_diagnostics,
+                )
+                if batch_diagnostics is not None:
+                    batch_diagnostics.set_outcomes(asdict(stats))
+            totals += stats
     finally:
         for signum, previous in old_handlers.items():
             signal.signal(signum, previous)

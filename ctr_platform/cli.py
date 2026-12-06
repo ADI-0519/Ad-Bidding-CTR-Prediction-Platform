@@ -14,6 +14,12 @@ from ctr_platform.training import TrainingConfig, train
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    diagnose = commands.add_parser(
+        "diagnose", help="attribute coarse failure stages in an audited trace"
+    )
+    diagnose.add_argument("--trace", type=Path, required=True)
+    diagnose.add_argument("--summary", type=Path, required=True)
+    diagnose.add_argument("--output", type=Path, required=True)
     study = commands.add_parser("study", help="execute a predeclared repeated experiment schedule")
     study.add_argument("--config", type=Path, required=True)
     study.add_argument("--output", type=Path, required=True)
@@ -43,6 +49,7 @@ def _parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=int, default=8000)
     serve.add_argument("--max-in-flight", type=int, default=2)
     serve.add_argument("--timeout-ms", type=float, default=100)
+    serve.add_argument("--access-log", action=argparse.BooleanOptionalAction, default=True)
     for name in ("kafka-init", "worker", "replay", "collect", "experiment"):
         command = commands.add_parser(name)
         command.add_argument("--bootstrap", default="127.0.0.1:9092")
@@ -64,6 +71,7 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--max-records", type=int)
             command.add_argument("--ready-file", type=Path)
             command.add_argument("--stop-file", type=Path)
+            command.add_argument("--diagnostics-file", type=Path)
         if name == "collect":
             command.add_argument("--database", type=Path, required=True)
             command.add_argument("--group-id", required=True)
@@ -93,7 +101,12 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        if args.command == "analyze":
+        if args.command == "diagnose":
+            from ctr_platform.trace_diagnostics import diagnose_trace
+
+            write_json(args.output, diagnose_trace(args.trace, args.summary))
+            print(json.dumps({"output": str(args.output)}))
+        elif args.command == "analyze":
             from ctr_platform.analysis import analyze_study, render_study
 
             report = analyze_study(args.study, args.output)
@@ -197,6 +210,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_records=args.max_records,
                 ready_file=args.ready_file,
                 stop_file=args.stop_file,
+                diagnostics_path=args.diagnostics_file,
             )
             print(json.dumps(asdict(stats)))
         elif args.command == "collect":
@@ -270,7 +284,7 @@ def main(argv: list[str] | None = None) -> int:
             app = create_app(
                 args.bundle, max_in_flight=args.max_in_flight, timeout_ms=args.timeout_ms
             )
-            uvicorn.run(app, host=args.host, port=args.port)
+            uvicorn.run(app, host=args.host, port=args.port, access_log=args.access_log)
     except (ValueError, TypeError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

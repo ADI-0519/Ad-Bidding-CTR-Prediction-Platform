@@ -2,6 +2,7 @@
 
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -98,12 +99,17 @@ class Bundle:
         ):
             raise ValueError("model feature contract")
 
-    def predict(self, rows):
+    def predict(self, rows, *, timing_callback=None):
         self.calls.append(rows)
         if self.failure:
             raise self.failure
         if self.invalid_output:
             return np.asarray([float("nan")] * len(rows))
+        if timing_callback is not None:
+            from ctr_platform.telemetry import PredictionTiming
+
+            stamp = time.perf_counter_ns()
+            timing_callback(PredictionTiming(len(rows), stamp, stamp, stamp, stamp, stamp))
         return np.asarray([0.5 if row["number"] is None else row["number"] / 10 for row in rows])
 
 
@@ -391,6 +397,110 @@ class WorkerTests(unittest.TestCase):
         effective = consumer_factory.call_args.args[0]
         self.assertFalse(effective["enable.auto.commit"])
         self.assertFalse(effective["enable.auto.offset.store"])
+
+    def test_enabled_diagnostics_preserve_batch_grouping_ack_and_commit_order(self):
+        from ctr_platform.telemetry import WorkerDiagnostics
+
+        for mode, expected_calls in (("vectorized", 1), ("per_record", 2)):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temporary:
+                self.setUp()
+                self.config = WorkerConfig(
+                    "localhost:9092", "workers", "requests", "results", "dlq", scoring_mode=mode
+                )
+                path = Path(temporary) / "stages.jsonl"
+                stamp = time.perf_counter_ns()
+                with WorkerDiagnostics(path, pid=987, bundle_id="bundle-1") as writer:
+                    with writer.batch(2, stamp, stamp) as diagnostic:
+                        stats = self.process(
+                            [Message(self.job("one")), Message(self.job("two"), offset=1)],
+                            diagnostics=diagnostic,
+                        )
+                        diagnostic.set_outcomes(
+                            {"consumed": stats.consumed, "scored": stats.scored}
+                        )
+                rows = [json.loads(line) for line in path.read_text().splitlines()]
+                self.assertEqual(len(rows), 1)
+                row = rows[0]
+                self.assertEqual(row["batch_id"], "987:1")
+                self.assertEqual(row["consumed_count"], 2)
+                self.assertEqual(row["prediction"]["call_count"], expected_calls)
+                self.assertEqual(row["prediction"]["row_count"], 2)
+                self.assertEqual(row["stages"]["result_encoding"]["count"], 2)
+                self.assertEqual(row["delivery_callbacks"]["count"], 2)
+                self.assertEqual(row["status"], "committed")
+                self.assertEqual(self.events[-1], "commit")
+                self.assertEqual(len(self.consumer.commits), 1)
+
+    def test_diagnostic_failure_record_does_not_turn_unacknowledged_outputs_into_commit(self):
+        from ctr_platform.telemetry import WorkerDiagnostics
+
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "stages.jsonl"
+            self.producer.flush_remaining = 1
+            stamp = time.perf_counter_ns()
+            with WorkerDiagnostics(path) as writer:
+                with self.assertRaises(TimeoutError):
+                    with writer.batch(1, stamp, stamp) as diagnostic:
+                        self.process([Message(self.job("pending"))], diagnostics=diagnostic)
+            row = json.loads(path.read_text())
+            self.assertEqual(row["status"], "failed")
+            self.assertEqual(row["error_type"], "TimeoutError")
+            self.assertNotIn("commit", row["stages"])
+            self.assertEqual(self.consumer.commits, [])
+
+    def test_native_statistics_are_opt_in_and_diagnostic_file_closes_on_worker_exit(self):
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled), tempfile.TemporaryDirectory() as temporary:
+                self.setUp()
+                closed = []
+                self.consumer.subscribe = lambda topics, on_assign: None
+                self.consumer.consume = lambda **kwargs: [Message(self.job("single"))]
+                self.consumer.close = lambda target=closed: target.append(True)
+                path = Path(temporary) / "worker.jsonl"
+                with (
+                    patch("ctr_platform.worker.load_bundle", return_value=self.bundle),
+                    patch(
+                        "ctr_platform.worker.Consumer", return_value=self.consumer
+                    ) as consumer_factory,
+                    patch(
+                        "ctr_platform.worker.Producer", return_value=self.producer
+                    ) as producer_factory,
+                ):
+                    stats = run_worker(
+                        "unused-model",
+                        self.config,
+                        max_records=1,
+                        diagnostics_path=path if enabled else None,
+                    )
+                self.assertEqual(stats.consumed, 1)
+                self.assertEqual(closed, [True])
+                for factory in (consumer_factory, producer_factory):
+                    settings = factory.call_args.args[0]
+                    self.assertEqual("stats_cb" in settings, enabled)
+                    self.assertEqual(
+                        settings.get("statistics.interval.ms"), 1000 if enabled else None
+                    )
+                self.assertEqual(path.exists(), enabled)
+                if enabled:
+                    row = json.loads(path.read_text())
+                    self.assertEqual(row["consumed_count"], 1)
+
+    def test_diagnostic_write_failure_after_commit_is_visible_without_undoing_durable_outputs(self):
+        from ctr_platform.telemetry import WorkerDiagnostics
+
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "stages.jsonl"
+            stamp = time.perf_counter_ns()
+            with WorkerDiagnostics(path) as writer:
+                with patch.object(
+                    writer, "write", side_effect=OSError("controlled diagnostic disk failure")
+                ):
+                    with self.assertRaisesRegex(OSError, "diagnostic disk"):
+                        with writer.batch(1, stamp, stamp) as diagnostic:
+                            self.process([Message(self.job("durable"))], diagnostics=diagnostic)
+            self.assertEqual(self.events.count("ack"), 1)
+            self.assertEqual(len(self.consumer.commits), 1)
+            self.assertEqual(self.events[-1], "commit")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,46 @@
 # Development progress
 
+## 2026-12-06: instrumented controls and HTTP load milestone
+
+The new code fingerprint is `00a62f2199dd260b9f9e7938a854af17c6ecd6b7cd9bd0c9a357ac7f8964a710`.
+Root's complete Windows/Python 3.12.7 suite passed **281 tests plus 441 subtests**,
+including the actual Kafka fault/replay suite, at **90.55% combined line/branch
+coverage**. Ruff lint/format and editor diagnostics passed. Remote CI is still
+not claimed to have run.
+
+- [Spec 023](specs/023-worker-stage-diagnostics.md): optional shared-model timing,
+  per-consumed-batch spans, bounded native statistics and visible diagnostic I/O
+  failures. Real-model prediction parity and ACK-before-commit invariants remain.
+- [Spec 024](specs/024-arrival-and-observer-controls.md): prospective scheduling
+  and burst controls; fresh bounded batched Admin lag queries; closed worker
+  diagnostics gate verified against PID/bundle/conservation and minimum native
+  role presence. Collector overhead histograms remain deferred.
+- [Spec 025](specs/025-http-open-loop.md): separate single-candidate HTTP k6
+  harness, offline semantic parity, all-intended denominator, dropped/interrupted
+  work and invalid clocks exposed. HTTP remains 100 ms; Kafka remains 250 ms.
+- [Spec 026](specs/026-coarse-trace-diagnostics.md): exact-integer retrospective
+  attribution executed on the complete original soak; see the
+  [diagnosis](results/FAILURE_ATTRIBUTION.md), not a new capacity result.
+- A [metadata-only ML manifest](ML_FOLLOWUP.md) freezes a bounded 800k-row future
+  comparison. New data acquisition/trial orchestration and final test evaluation
+  remain pending stable serving, not falsely reported as completed research.
+
+Missing-module/CLI red phases were observed for worker telemetry, arrival rules,
+coarse attribution and diagnostics flag propagation. Independent review added
+regressions for malformed evidence, clock/callback ordering and HTTP interrupted
+metric emission. The HTTP agent's first recorded red run was a misconfigured
+Node mock, not a claimed preimplementation execution. During integration a
+functional API fixture timed out on the shared host at the production 100 ms
+default: functional fixtures now explicitly allow 2 s, while controlled timeout
+tests keep their explicit 20 ms budgets. A Kafka functional test now checks
+delivery accounting without requiring the host to pass a performance gate.
+**No production deadline or benchmark acceptance threshold was loosened.**
+
+The initial implementation/evidence baseline is locally committed. LF checkout
+rules preserve source-byte fingerprints across fresh Windows/Linux checkouts.
+New diagnostic and HTTP executions are recorded separately after code freeze;
+twenty-second HTTP points are exploratory, not sustained-capacity certificates.
+
 ## 2026-12-06: streaming implementation and experimental package completed
 
 The frozen production-source fingerprint is `4980b1de0bbf071d2316bdbc5a4552a0ffca6c17c72215db4cbe83915a4e305c`. The last full local suite passed **218 tests plus 380 subtests**, including real Kafka acceptance/fault tests, at **90.19% combined line/branch coverage**. Lint and formatting checks passed. The configured remote Windows/Linux CI jobs are not claimed to have executed.

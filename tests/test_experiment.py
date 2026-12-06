@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 
 import psutil
 from confluent_kafka import ConsumerGroupState, TopicPartition
+from confluent_kafka.admin import OffsetSpec
 
 from ctr_platform.experiment import (
     _ResourceMonitor,
@@ -21,6 +22,7 @@ from ctr_platform.experiment import (
     _wait_for_ready,
     run_experiment,
 )
+from ctr_platform.telemetry import PredictionTiming, WorkerDiagnostics
 
 
 class Process:
@@ -105,6 +107,29 @@ class Child:
 
 
 class ExperimentTests(unittest.TestCase):
+    @staticmethod
+    def write_diagnostics(path, pid, bundle_id):
+        with WorkerDiagnostics(path, pid=pid, bundle_id=bundle_id) as writer:
+            with writer.batch(1, 10, 20) as batch:
+                batch.record_prediction(PredictionTiming(1, 20, 30, 30, 40, 50))
+                batch.observe_delivery(None, observed_ns=60)
+                batch.add_span("commit", 70, 80)
+                batch.set_outcomes(
+                    {"consumed": 1, "scored": 1, "expired": 0, "invalid": 0, "dead_lettered": 0}
+                )
+            for role in ("producer", "consumer"):
+                writer.stats_callback(role)(
+                    json.dumps(
+                        {
+                            "name": "same-native-client",
+                            "type": role,
+                            "ts": 1,
+                            "brokers": {},
+                            "topics": {},
+                        }
+                    )
+                )
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -153,6 +178,8 @@ class ExperimentTests(unittest.TestCase):
                     }
                 )
             )
+            diagnostics = Path(command[command.index("--diagnostics-file") + 1])
+            self.write_diagnostics(diagnostics, actual_pid, self.bundle_id)
             return child
 
         def process(pid=None):
@@ -218,6 +245,7 @@ class ExperimentTests(unittest.TestCase):
         self.assertTrue(result["claim_valid"])
         for command, kwargs in self.commands:
             self.assertIn("--stop-file", command)
+            self.assertIn("--diagnostics-file", command)
             self.assertEqual(kwargs["env"]["OMP_NUM_THREADS"], "1")
             self.assertEqual(kwargs["env"]["OPENBLAS_NUM_THREADS"], "1")
             self.assertFalse(kwargs.get("shell", False))
@@ -540,17 +568,30 @@ class ExperimentTests(unittest.TestCase):
             for part in range(12)
         ]
 
-        def highwater(*_args, **_kwargs):
-            monitor._stop.set()
-            return 0, 10
+        def offsets(request, **_kwargs):
+            high = next(iter(request.values())) is OffsetSpec.latest()
+            result = {}
+            for position in request:
+                if high and position.partition == 11:
+                    continue
+                future = Future()
+                future.set_result(SimpleNamespace(offset=10 if high else 0))
+                result[position] = future
+            if high:
+                monitor._stop.set()
+            return result
 
-        observer.get_watermark_offsets.side_effect = highwater
-        with patch("ctr_platform.experiment.Consumer", return_value=observer):
+        with (
+            patch("ctr_platform.experiment.Consumer", return_value=observer),
+            patch("ctr_platform.experiment.AdminClient") as admin,
+        ):
+            admin.return_value.list_offsets.side_effect = offsets
             monitor._run()
         self.assertEqual(monitor.sample_count, 1)
         self.assertEqual(monitor.complete_lag_samples, 0)
         sample = json.loads(monitor.path.read_text())
         self.assertFalse(sample["lag_sample_complete"])
+        self.assertIn("partition coordinates", sample["error"])
         self.assertEqual(sample["workers"][0]["pid"], 102)
         for method in (observer.subscribe, observer.assign, observer.poll):
             method.assert_not_called()
@@ -572,7 +613,10 @@ class ExperimentTests(unittest.TestCase):
             raise RuntimeError("offset RPC failed")
 
         observer.committed.side_effect = failed
-        with patch("ctr_platform.experiment.Consumer", return_value=observer):
+        with (
+            patch("ctr_platform.experiment.Consumer", return_value=observer),
+            patch("ctr_platform.experiment.AdminClient"),
+        ):
             monitor._run()
         self.assertEqual(monitor.sample_count, 1)
         self.assertEqual(monitor.complete_lag_samples, 0)
@@ -596,6 +640,217 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(monitor.sample_count, 0)
         self.assertEqual(monitor.complete_lag_samples, 0)
         self.assertIn("client unavailable", monitor.errors[0])
+
+
+class DiagnosticCoverageTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.path = Path(self.temporary.name) / "worker-telemetry.jsonl"
+        ExperimentTests.write_diagnostics(self.path, 123, "bundle")
+        self.records = [json.loads(line) for line in self.path.read_text().splitlines()]
+
+    def inspect(self):
+        from ctr_platform.experiment import _inspect_worker_diagnostics
+
+        return _inspect_worker_diagnostics(
+            self.path, pid=123, bundle_id="bundle", require_native_stats=True
+        )
+
+    def test_committed_batches_and_both_native_roles_are_required_not_just_a_file(self):
+        result = self.inspect()
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["committed_batches"], 1)
+        self.assertEqual(result["consumed_count"], 1)
+        self.assertEqual(result["native_counts"], {"producer": 1, "consumer": 1})
+        self.path.write_text("")
+        result = self.inspect()
+        self.assertFalse(result["valid"])
+        self.assertTrue(result["errors"])
+
+    def test_missing_roles_bad_identity_sequences_counts_and_omissions_invalidate_coverage(self):
+        for defect in (
+            "role",
+            "pid",
+            "bundle",
+            "sequence",
+            "duplicate_sequence",
+            "outcomes",
+            "callbacks",
+            "failed",
+            "omitted",
+            "consumed_bool",
+            "consume_missing",
+            "consume_backward",
+            "consume_duration",
+            "callback_time",
+            "prediction_time",
+            "native_fields",
+            "native_inf",
+        ):
+            with self.subTest(defect=defect):
+                records = json.loads(json.dumps(self.records))
+                if defect == "role":
+                    records.pop()
+                elif defect == "pid":
+                    records[0]["pid"] = 999
+                elif defect == "bundle":
+                    records[0]["bundle_id"] = "wrong"
+                elif defect == "sequence":
+                    records[0]["batch_sequence"] = 2
+                elif defect == "duplicate_sequence":
+                    records.append(records[0])
+                elif defect == "outcomes":
+                    records[0]["outcomes"]["scored"] = 0
+                elif defect == "callbacks":
+                    records[0]["delivery_callbacks"]["error_count"] = 1
+                elif defect == "failed":
+                    records[0]["status"] = "failed"
+                elif defect == "omitted":
+                    records[1]["brokers_omitted"] = 1
+                elif defect == "consumed_bool":
+                    records[0]["outcomes"]["consumed"] = True
+                elif defect == "consume_missing":
+                    del records[0]["consume_return_ns"]
+                elif defect == "consume_backward":
+                    records[0]["consume_start_ns"] = 21
+                elif defect == "consume_duration":
+                    records[0]["consume_duration_ns"] = 11
+                elif defect == "callback_time":
+                    records[0]["delivery_callbacks"]["last_observed_ns"] = 100
+                elif defect == "prediction_time":
+                    records[0]["prediction"]["transform_total_ns"] = -1
+                elif defect == "native_fields":
+                    del records[1]["client"]["type"]
+                else:
+                    records[1]["client"]["replyq"] = float("inf")
+                self.path.write_text("".join(json.dumps(record) + "\n" for record in records))
+                result = self.inspect()
+                self.assertFalse(result["valid"])
+                self.assertTrue(result["errors"])
+                if defect == "sequence":
+                    self.assertTrue(result["errors"][0].startswith("line 1:"))
+
+    def test_missing_oversized_or_malformed_tail_cannot_pass_structural_coverage(self):
+        self.path.unlink()
+        self.assertFalse(self.inspect()["valid"])
+        self.path.write_bytes(b"x" * 1_048_577 + b"\n")
+        self.assertFalse(self.inspect()["valid"])
+        self.path.write_text(
+            "".join(json.dumps(record) + "\n" for record in self.records) + "{broken\n"
+        )
+        result = self.inspect()
+        self.assertFalse(result["valid"])
+        self.assertTrue(result["errors"])
+
+
+class LagSnapshotTests(unittest.TestCase):
+    def clients(self):
+        observer, admin = Mock(), Mock()
+        observer.committed.return_value = [
+            TopicPartition("requests", part, 5) for part in range(12)
+        ]
+        maps = []
+        for offset in (2, 20):
+            mapping = {}
+            for part in range(12):
+                future = Future()
+                future.set_result(SimpleNamespace(offset=offset))
+                mapping[TopicPartition("requests", part)] = future
+            maps.append(mapping)
+        admin.list_offsets.side_effect = maps
+        return observer, admin, maps
+
+    def test_two_fresh_admin_maps_cover_every_partition_without_observer_join(self):
+        from ctr_platform.experiment import _fresh_lag_snapshot
+
+        observer, admin, _maps = self.clients()
+        report = _fresh_lag_snapshot(observer, admin, "requests")
+        self.assertTrue(report["lag_sample_complete"])
+        self.assertEqual(len(report["partitions"]), 12)
+        self.assertEqual(report["total_committed_lag"], 180)
+        self.assertLessEqual(report["lag_query_span_ns"], 2_000_000_000)
+        self.assertEqual(admin.list_offsets.call_count, 2)
+        for call, spec in zip(
+            admin.list_offsets.call_args_list,
+            (OffsetSpec.earliest(), OffsetSpec.latest()),
+            strict=True,
+        ):
+            self.assertEqual(
+                {(part.topic, part.partition) for part in call.args[0]},
+                {("requests", part) for part in range(12)},
+            )
+            self.assertTrue(all(value is spec for value in call.args[0].values()))
+            self.assertLessEqual(call.kwargs["request_timeout"], 2)
+        for method in (
+            observer.get_watermark_offsets,
+            observer.subscribe,
+            observer.assign,
+            observer.poll,
+        ):
+            method.assert_not_called()
+
+    def test_missing_foreign_or_duplicate_partition_coordinates_are_not_partial_success(self):
+        from ctr_platform.experiment import _fresh_lag_snapshot
+
+        for defect in ("missing", "foreign", "duplicate_commit"):
+            with self.subTest(defect=defect):
+                observer, admin, maps = self.clients()
+                if defect == "missing":
+                    del maps[1][next(iter(maps[1]))]
+                elif defect == "foreign":
+                    future = maps[0].pop(next(iter(maps[0])))
+                    maps[0][TopicPartition("production", 0)] = future
+                else:
+                    observer.committed.return_value[-1] = observer.committed.return_value[0]
+                with self.assertRaisesRegex((ValueError, RuntimeError), "partition|coordinate"):
+                    _fresh_lag_snapshot(observer, admin, "requests")
+
+    def test_per_partition_failure_and_inconsistent_offsets_are_not_zero_lag(self):
+        from ctr_platform.experiment import _fresh_lag_snapshot
+
+        for defect in ("future_failure", "low_above_high", "committed_above_high"):
+            with self.subTest(defect=defect):
+                observer, admin, maps = self.clients()
+                if defect == "future_failure":
+                    failed = Future()
+                    failed.set_exception(RuntimeError("partition unavailable"))
+                    maps[1][next(iter(maps[1]))] = failed
+                elif defect == "low_above_high":
+                    failed = Future()
+                    failed.set_result(SimpleNamespace(offset=21))
+                    maps[0][next(iter(maps[0]))] = failed
+                else:
+                    observer.committed.return_value[0] = TopicPartition("requests", 0, 21)
+                with self.assertRaises((ValueError, RuntimeError)):
+                    _fresh_lag_snapshot(observer, admin, "requests")
+
+    def test_all_future_waits_share_one_shrinking_two_second_budget(self):
+        from ctr_platform.experiment import _fresh_lag_snapshot
+
+        observer, admin, maps = self.clients()
+        clock = [10_000_000_000]
+        timeouts = []
+
+        class Pending:
+            def __init__(self, ready_at, offset):
+                self.ready_at, self.offset = ready_at, offset
+
+            def result(self, timeout):
+                timeouts.append(timeout)
+                wait_ns = max(0, self.ready_at - clock[0])
+                if wait_ns > round(timeout * 1e9):
+                    clock[0] += round(timeout * 1e9)
+                    raise TimeoutError("shared deadline exhausted")
+                clock[0] += wait_ns
+                return SimpleNamespace(offset=self.offset)
+
+        maps[0][next(iter(maps[0]))] = Pending(11_500_000_000, 2)
+        maps[1][next(iter(maps[1]))] = Pending(12_100_000_000, 20)
+        with self.assertRaises(TimeoutError):
+            _fresh_lag_snapshot(observer, admin, "requests", clock_ns=lambda: clock[0])
+        self.assertEqual(clock[0], 12_000_000_000)
+        self.assertEqual(timeouts, [2.0, 0.5])
 
 
 if __name__ == "__main__":

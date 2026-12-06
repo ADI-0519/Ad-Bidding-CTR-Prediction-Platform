@@ -20,8 +20,8 @@ jobs:
           enable-cache: true
           python-version-file: .python-version
       - run: uv sync --locked --group dev --group research
-      - run: uv run --no-sync ruff check ctr_platform tests
-      - run: uv run --no-sync ruff format --check ctr_platform tests
+      - run: uv run --no-sync ruff check ctr_platform tests scripts
+      - run: uv run --no-sync ruff format --check ctr_platform tests scripts
       - run: uv run --no-sync pytest -m "not kafka"
 
   real-kafka-python312:

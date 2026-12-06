@@ -59,6 +59,9 @@ class ApiTests(unittest.TestCase):
         }
 
     def app(self, **kwargs):
+        # Functional responses must not depend on a shared host meeting the
+        # production 100 ms SLO. Timeout/admission cases set their own budgets.
+        kwargs.setdefault("timeout_ms", 2_000)
         return create_app(Path("bundle-under-test"), **kwargs)
 
     def test_bundle_loads_and_warms_once(self) -> None:

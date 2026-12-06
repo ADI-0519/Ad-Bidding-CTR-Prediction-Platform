@@ -1,6 +1,11 @@
 # Benchmark and evaluation protocol
 
-Date: 2026-12-05. Status: proposed protocol. **No measured results yet.**
+Original design: 2026-12-05. This document records the initial protocol and target
+design space, not a declaration that every proposed experiment has been run.
+Actual evidence is in the [streaming report](results/KAFKA_STUDY.md) and
+[failure attribution](results/FAILURE_ATTRIBUTION.md). Prospective diagnostics use
+[Spec 024](specs/024-arrival-and-observer-controls.md); HTTP uses the separate
+[executable protocol](HTTP_BENCHMARK.md). Neither silently changes historical gates.
 
 See [design plan](RESEARCH_PLAN.md) and [source register](RESEARCH_SOURCES.md). Freeze the confirmatory protocol after pilots and before final runs. Pilot-driven changes must be recorded; do not present exploratory best cases as predeclared findings.
 

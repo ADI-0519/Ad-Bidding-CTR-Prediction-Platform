@@ -19,6 +19,15 @@ class StreamingCliTests(unittest.TestCase):
             self.assertEqual(main(args), 0)
         return json.loads(stream.getvalue())
 
+    def test_http_server_access_logging_is_an_explicit_unchanged_control(self):
+        for extra, expected in (([], True), (["--no-access-log"], False)):
+            with (
+                patch("uvicorn.run") as run,
+                patch("ctr_platform.api.create_app", return_value="app"),
+            ):
+                self.assertEqual(main(["serve", "--bundle", "bundle", *extra]), 0)
+            self.assertEqual(run.call_args.kwargs["access_log"], expected)
+
     def test_provisioning_uses_named_topics_and_declared_partitions(self):
         with patch("ctr_platform.kafka.create_topics") as provision:
             result = self.invoke(["kafka-init", "--topic-prefix", "cli-case", "--partitions", "4"])
@@ -45,6 +54,8 @@ class StreamingCliTests(unittest.TestCase):
                     "ready",
                     "--stop-file",
                     "stop",
+                    "--diagnostics-file",
+                    "telemetry.jsonl",
                 ]
             )
         self.assertEqual(response["scored"], 3)
@@ -52,6 +63,7 @@ class StreamingCliTests(unittest.TestCase):
         self.assertEqual(worker.call_args.args[1].group_id, "group")
         self.assertEqual(worker.call_args.kwargs["stop_file"], Path("stop"))
         self.assertEqual(worker.call_args.kwargs["max_records"], 3)
+        self.assertEqual(worker.call_args.kwargs["diagnostics_path"], Path("telemetry.jsonl"))
 
     def test_collector_reports_deliveries_not_unique_materialized_scores(self):
         with patch("ctr_platform.collector.run_collector", return_value=2) as collector:

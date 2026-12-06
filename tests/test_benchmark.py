@@ -139,6 +139,63 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(report["counts"]["completed"], 1)
         self.assertEqual(report["counts"]["foreign_results"], 1)
 
+    def test_unknown_arrival_rate_does_not_turn_a_clean_delivery_audit_into_capacity_evidence(self):
+        report = self.summary([self.event()], [self.result()])
+        self.assertTrue(report["delivery_accounting_valid"])
+        self.assertFalse(report["arrival_fidelity"]["valid"])
+        self.assertFalse(report["claim_valid"])
+
+    def test_arrival_fidelity_is_separate_from_correct_timely_prediction_accounting(self):
+        for delay, expected in ((0, True), (20_000_000, False)):
+            with self.subTest(delay=delay):
+                events, results = [], []
+                for index in range(10):
+                    scheduled = index * 100_000_000
+                    sent = scheduled + delay
+                    emitted = 100_000_000_000 + sent
+                    identity = ScoreIdentity("run", str(index), "bundle")
+                    deadline = Deadline(emitted, 250_000_000)
+                    events.append(
+                        SourceEvent(
+                            str(index),
+                            "row",
+                            "measure",
+                            scheduled,
+                            sent_ns=sent,
+                            emitted_at_ns=emitted,
+                            acked_ns=sent + 1,
+                        )
+                    )
+                    results.append(
+                        CollectedResult(
+                            ScoreResult(
+                                identity,
+                                deadline,
+                                "scored",
+                                SourcePosition("requests", 0, index),
+                                emitted + 1,
+                                emitted + 10,
+                                probability=0.2,
+                            ),
+                            sent + 1000,
+                            emitted + 1000,
+                        )
+                    )
+                report = summarize(
+                    events,
+                    results,
+                    run_id="run",
+                    bundle_id="bundle",
+                    measure_start_ns=0,
+                    measure_end_ns=1_000_000_000,
+                    ttl_ns=250_000_000,
+                    expected_rate=10,
+                )
+                self.assertTrue(report["delivery_accounting_valid"])
+                self.assertEqual(report["service_deadline_success"], 1)
+                self.assertEqual(report["arrival_fidelity"]["valid"], expected)
+                self.assertEqual(report["claim_valid"], expected)
+
     def test_nearest_rank_latency_and_schedule_lateness(self):
         events = [self.event(str(i)) for i in range(3)]
         results = [self.result(str(i), at_ns=1_100 + delay) for i, delay in enumerate((10, 20, 90))]

@@ -98,6 +98,40 @@ class BundleTests(unittest.TestCase):
             {"constant", "logistic_regression", "xgboost_raw", "xgboost"},
         )
 
+    def test_optional_prediction_timing_keeps_outputs_and_executes_model_once(self) -> None:
+        from unittest.mock import patch
+
+        bundle = load_bundle(self.bundle_path)
+        rows = [record.features for record in self.splits["test"][:3]]
+        for predictor in ("xgboost", "xgboost_raw", "logistic_regression"):
+            timings = []
+            expected = bundle.predict(rows, predictor=predictor)
+            with patch.object(
+                bundle.booster, "inplace_predict", wraps=bundle.booster.inplace_predict
+            ) as native:
+                actual = bundle.predict(rows, predictor=predictor, timing_callback=timings.append)
+            np.testing.assert_array_equal(actual, expected)
+            self.assertEqual(len(timings), 1)
+            timing = timings[0]
+            self.assertEqual(timing.row_count, 3)
+            self.assertLessEqual(timing.transform_start_ns, timing.transform_end_ns)
+            self.assertLessEqual(timing.transform_end_ns, timing.model_call_start_ns)
+            self.assertLessEqual(timing.model_call_start_ns, timing.model_call_end_ns)
+            self.assertLessEqual(timing.model_call_end_ns, timing.postprocess_end_ns)
+            self.assertEqual(native.call_count, 0 if predictor == "logistic_regression" else 1)
+
+    def test_prediction_timing_callback_failure_propagates_without_mutating_bundle(self) -> None:
+        bundle = load_bundle(self.bundle_path)
+        rows = [self.splits["test"][0].features]
+        expected = bundle.predict(rows)
+
+        def fail(_timing):
+            raise OSError("controlled diagnostic write failure")
+
+        with self.assertRaisesRegex(OSError, "diagnostic write"):
+            bundle.predict(rows, timing_callback=fail)
+        np.testing.assert_array_equal(bundle.predict(rows), expected)
+
     def test_model_is_not_refitted_or_mutated_by_prediction(self) -> None:
         bundle = load_bundle(self.bundle_path)
         rows = [self.splits["test"][0].features]

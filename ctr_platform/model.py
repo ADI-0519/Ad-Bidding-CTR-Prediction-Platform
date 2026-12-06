@@ -2,7 +2,8 @@
 
 import hashlib
 import json
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -13,6 +14,7 @@ from scipy.special import expit
 
 from ctr_platform.artifacts import canonical_json, file_sha256
 from ctr_platform.features import FeatureEncoder, FeatureRow
+from ctr_platform.telemetry import PredictionTiming
 
 ARTIFACT_FILES = ("encoder.json", "xgboost.ubj", "linear.npz", "calibrator.json", "report.json")
 
@@ -39,22 +41,37 @@ class ModelBundle:
         rows: Sequence[FeatureRow],
         *,
         predictor: Literal["xgboost", "xgboost_raw", "logistic_regression"] = "xgboost",
+        timing_callback: Callable[[PredictionTiming], None] | None = None,
     ) -> np.ndarray:
+        transform_started = time.perf_counter_ns() if timing_callback is not None else 0
         matrix = self.encoder.transform(rows)
+        transform_finished = time.perf_counter_ns() if timing_callback is not None else 0
         if predictor == "logistic_regression":
-            probabilities = expit(matrix @ self.coefficients + self.intercept)
+            margins = matrix @ self.coefficients + self.intercept
         elif predictor in ("xgboost", "xgboost_raw"):
             margins = self.booster.inplace_predict(matrix, predict_type="margin")
-            if predictor == "xgboost":
-                margins = (
-                    self.calibration_slope * margins.astype(np.float64) + self.calibration_intercept
-                )
-            probabilities = expit(margins)
         else:
             raise ValueError(f"unknown predictor: {predictor!r}")
+        model_finished = time.perf_counter_ns() if timing_callback is not None else 0
+        if predictor == "xgboost":
+            margins = (
+                self.calibration_slope * margins.astype(np.float64) + self.calibration_intercept
+            )
+        probabilities = expit(margins)
         probabilities = np.asarray(probabilities, dtype=np.float64)
         if probabilities.shape != (len(rows),) or not np.isfinite(probabilities).all():
             raise ValueError("model produced invalid probabilities")
+        if timing_callback is not None:
+            timing_callback(
+                PredictionTiming(
+                    len(rows),
+                    transform_started,
+                    transform_finished,
+                    transform_finished,
+                    model_finished,
+                    time.perf_counter_ns(),
+                )
+            )
         return probabilities
 
 

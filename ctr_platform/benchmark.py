@@ -19,6 +19,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from ctr_platform.accounting import Deadline, ScoreIdentity, reconcile
+from ctr_platform.arrival import summarize_arrivals
 from ctr_platform.artifacts import canonical_json, write_json
 from ctr_platform.data import parse_record
 from ctr_platform.model import load_bundle
@@ -226,6 +227,7 @@ def summarize(
     measure_start_ns: int,
     measure_end_ns: int,
     ttl_ns: int,
+    expected_rate: int | None = None,
 ) -> dict:
     """Reconcile a bounded run; epoch audit and monotonic goodput stay distinct."""
     if measure_end_ns <= measure_start_ns or ttl_ns <= 0:
@@ -333,6 +335,15 @@ def summarize(
         for event in measured
         if event.sent_ns is not None
     ]
+    arrival = summarize_arrivals(
+        ((event.scheduled_ns, event.sent_ns) for event in measured),
+        expected_rate=expected_rate,
+        measure_start_ns=measure_start_ns,
+        measure_end_ns=measure_end_ns,
+    )
+    delivery_valid = (
+        not errors and not missing_acknowledged and not unknown_ack and counts["unsent"] == 0
+    )
     return {
         "counts": counts,
         "rates_per_second": {
@@ -364,10 +375,9 @@ def summarize(
         "missing_acknowledged_ids": sorted(missing_acknowledged),
         "unknown_ack_ids": sorted(unknown_ack),
         "audit_errors": sorted(errors),
-        "claim_valid": not errors
-        and not missing_acknowledged
-        and not unknown_ack
-        and counts["unsent"] == 0,
+        "delivery_accounting_valid": delivery_valid,
+        "arrival_fidelity": arrival,
+        "claim_valid": delivery_valid and arrival["valid"],
     }
 
 
@@ -662,6 +672,7 @@ def run_benchmark(
         measure_start_ns=measure_start_ns,
         measure_end_ns=measure_end_ns,
         ttl_ns=ttl_ns,
+        expected_rate=rate,
     )
     summary["counts"]["foreign_results"] += foreign_count[0]
     summary["audit_errors"].extend(collector_errors)

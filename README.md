@@ -6,6 +6,13 @@ A reproducible CPU CTR modelling and serving project using **Kafka, XGBoost, log
 
 **Evidence status:** all twenty comparison trials and a ten-minute, 1.5-million-request run are complete. The latter observed **2,305.89 timely predictions/s**, but **92.237% deadline success and 305.48 ms scored-result p99 failed the declared 99% / 250 ms SLO**; monitoring also recorded timeouts. This is not clean capacity certification. See the [full streaming report](docs/results/KAFKA_STUDY.md). No 12% reliability gain, real exchange integration, distributed budget guarantee or commercial uplift is claimed.
 
+**Current increment:** [exact-integer failure attribution](docs/results/FAILURE_ATTRIBUTION.md),
+optional batch/model/native-client telemetry, prospective source arrival-fidelity
+gates and a fresh bounded lag observer. A separate [HTTP open-loop harness](docs/HTTP_BENCHMARK.md)
+checks single-candidate responses against offline predictions under the existing
+100 ms client budget. The [larger ML comparison](docs/ML_FOLLOWUP.md) is predeclared,
+not yet trained; serving results remain tied to the original immutable bundle.
+
 ## Architecture
 
 ```text
@@ -55,6 +62,14 @@ uv run --no-sync ctr-platform experiment --data data/criteo-pilot/records.jsonl 
 
 Here `500` is the requested source rate, not an achieved result. The harness starts separate workers, checks actual scoring PIDs/readiness, records CPU/RSS/lag and retains exact source/result audit data. `claim_valid` concerns evidence integrity and controls; it is not a statement that a latency/throughput target passed.
 
+New runs additionally require faithful constant-rate source starts, complete fresh
+lag queries and structurally valid worker diagnostics. See the
+[prospective control contract](docs/specs/024-arrival-and-observer-controls.md).
+The [diagnostic profile](configs/kafka-diagnostic-study.json) has 120 s warm-up,
+120 s measurement and 15 s drain at 2,500/s. Run the longer
+[reference profile](configs/kafka-reference-study.json) only after its controls
+and the unchanged 99% / 250 ms SLO pass; a diagnostic offered point is not peak capacity.
+
 ## API
 
 - `GET /health`: readiness and loaded bundle ID.
@@ -94,6 +109,7 @@ The first 40,000-record pilot found LR ahead of XGBoost on held-out log loss. Bo
 - [Development progress](docs/DEVELOPMENT.md) and [spec-driven workflow](CONTRIBUTING.md).
 - [Streaming operations and evidence boundaries](docs/STREAMING.md).
 - [Streaming results, failed controls and reproducibility](docs/results/KAFKA_STUDY.md), with [machine-readable evidence](docs/results/KAFKA_STUDY.json).
+- [Failure-cohort attribution](docs/results/FAILURE_ATTRIBUTION.md), [HTTP protocol](docs/HTTP_BENCHMARK.md) and [bounded held-out ML plan](docs/ML_FOLLOWUP.md).
 - [Specifications](docs/specs/001-result-accounting.md): explicit contracts before implementation, with acceptance tests and review.
 - [Research plan](docs/RESEARCH_PLAN.md), [benchmark protocol](docs/BENCHMARK_PROTOCOL.md), and [primary-source register](docs/RESEARCH_SOURCES.md).
 - [Programme/portfolio fit](docs/ADMISSIONS_FIT.md): scope alongside the existing KCL AI portfolio, for Imperial Computing AI/ML and UCL ML.

@@ -1,0 +1,24 @@
+# Spec 023: optional worker/model stage diagnostics
+
+Status: specified; red/green runtime evidence is recorded separately.
+
+## Purpose and compatibility
+
+Existing results show large input-age and result-to-observer tails without locating publication, commit or observer cost precisely. Add optional, bounded diagnostics without changing wire schema, result probabilities, model selection, consumed grouping, output acknowledgments, safe offset commits, or default Kafka settings. Diagnostic runs are new instrumented observations, not retroactive explanations or capacity certification.
+
+## Contract
+
+- **MODEL-1:** Shared `ModelBundle.predict` accepts an optional `timing_callback(PredictionTiming)`. One successful prediction call emits one immutable record containing row count and local monotonic transform, model-call and postprocessing boundaries. The same existing transform/inference logic executes exactly once. The model-call span includes its Python/native wrapper, not pure C execution. Disabled diagnostics do not add clock reads to this path.
+- **MODEL-2:** Callback exceptions propagate. Failed prediction calls do not fabricate successful timing records. Callback-enabled and disabled paths return identical ordered probabilities for every existing predictor.
+- **BATCH-1:** `run_worker(..., diagnostics_path=None)` is opt-in. A supplied path creates one exclusive per-process JSONL file; existing evidence is never overwritten. Every nonempty consumed batch has actual PID, monotonic batch sequence, stable `PID:sequence` batch ID, actual consumed length, bundle identity and consume-call start/return timestamps. Empty polls do not generate per-poll records.
+- **BATCH-2:** Record validation, result serialization, enqueue, flush and synchronous commit spans once per batch. Repeated validation/encoding spans expose call count and aggregate duration rather than copying batch duration into every result. Prediction callbacks aggregate transform/model/postprocess durations, prediction-call count and scored rows per consumed batch. Scalar mode can therefore have multiple prediction calls without changing the Kafka batch.
+- **BATCH-3:** Delivery callback counts/errors and first/last observation timestamps are callback observations, not exact broker append/replication times or an independent serial pipeline stage. Callbacks may occur inside enqueue/poll/flush spans. Do not add component p99s or inclusive/overlapping spans into a fictional latency total.
+- **NATIVE-1:** Only enabled diagnostics set `statistics.interval.ms=1000` and bounded `stats_cb` handlers on worker producer/consumer clients. Retain a finite allowlisted subset of queues, broker request/timeouts/RTT/internal latency and aggregate consumer-fetch fields. Bound JSON input, broker/partition selection and output-record size; expose omissions rather than silently claiming full coverage. Do not retain arbitrary topics, feature values, credentials or raw unlimited native statistics.
+- **NATIVE-2:** Record callback observation time and the native statistics timestamp with their separate units/clock domains. Native snapshots are asynchronously collected and delivered when client calls service callbacks; their callback time is not the measurement instant. Native consumer-lag statistics do not replace independently fresh committed-offset lag evidence.
+- **IO-1:** Buffer bounded records and flush a completed batch record before the next intake. This explicit instrumented I/O overhead is outside the model spans but can delay subsequent intake; report it rather than calling instrumentation free. There is no unbounded queue or per-record retained history.
+- **IO-2:** Malformed diagnostics and write/flush/close failures are visible exceptions, not silently suppressed. An instrumentation failure before input commit cannot advance it; a write failure after a successful commit cannot undo already-durable outcomes. Enabled runs fail their observability gate rather than converting diagnostic failure into valid evidence.
+- **LIFE-1:** Close diagnostic files on normal exit, model/client setup failure and worker exceptions. Keep readiness-file schema, original epoch deadlines, crash-hook ordering, at-least-once replay behavior and GC policy unchanged. Native worker GC remains enabled according to its existing environment.
+
+## Acceptance
+
+Tests compare real-model outputs with and without callbacks, enforce one inference invocation and visible callback failure, verify unique batch identity and bounded/allowlisted native records, and check diagnostic file exclusivity/I/O failures. Worker tests preserve output-ack-before-commit and failure/no-commit invariants with diagnostics enabled. Disabled client configurations remain unchanged. Controlled test clocks and fake clients establish semantics, never performance or broker durability.
