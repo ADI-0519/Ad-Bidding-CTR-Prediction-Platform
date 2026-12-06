@@ -2,6 +2,13 @@
 
 A reproducible CPU CTR modelling and serving project using **Kafka, XGBoost, logistic regression and FastAPI**, with bounded inference and simulated value-based bidding.
 
+**Expanded ML evaluation completed:** 800k sampled records, 15 development trials
+and one 300k-record future test. LR/raw/calibrated XGBoost log loss was
+**0.131414 / 0.131058 / 0.131073**; conditional shard intervals include zero and
+calibration effects vary by day. See the [full empirical report](docs/results/EXPANDED_ML.md).
+Current validation: **350 tests + 516 subtests, 90.32% coverage**. No clear
+superiority, 12% reliability gain or new-model throughput is claimed.
+
 **Implemented:** pinned real-data acquisition, chronological audit, baseline training/calibration, versioned inference bundles, prediction/bidding APIs, batched Kafka workers, deadline/result accounting, a durable SQLite result collector, process/resource supervision, repeated-study analysis and automated tests.
 
 **Evidence status:** all twenty comparison trials and a ten-minute, 1.5-million-request run are complete. The latter observed **2,305.89 timely predictions/s**, but **92.237% deadline success and 305.48 ms scored-result p99 failed the declared 99% / 250 ms SLO**; monitoring also recorded timeouts. This is not clean capacity certification. See the [full streaming report](docs/results/KAFKA_STUDY.md). No 12% reliability gain, real exchange integration, distributed budget guarantee or commercial uplift is claimed.
@@ -11,9 +18,9 @@ optional batch/model/native-client telemetry, prospective source arrival-fidelit
 gates and a fresh bounded lag observer. A separate [HTTP open-loop harness](docs/HTTP_BENCHMARK.md)
 checks single-candidate responses against offline predictions under the existing
 100 ms client budget. The [larger ML comparison](docs/ML_FOLLOWUP.md) is predeclared,
-not yet trained; serving results remain tied to the original immutable bundle.
+now executed offline; historical serving results remain tied to the original 25-tree bundle.
 
-**Latest checkpoint:** 321 tests plus 484 subtests pass (90.35% combined coverage),
+**Previous streaming checkpoint:** 321 tests plus 484 subtests passed (90.35% combined coverage),
 with real Kafka faults and a separate locked-checkout smoke. The
 [instrumented streaming diagnostics](docs/results/INSTRUMENTED_DIAGNOSTIC.md)
 meet service deadlines on their sent cohorts but fail source-fidelity controls.
@@ -118,6 +125,11 @@ Each process loads/warms once. Saturation returns 503; local inference-budget ex
 ## Evidence and development
 
 The first 40,000-record pilot found LR ahead of XGBoost on held-out log loss. Both results are retained: no test-driven search for a favourable percentage. See the [pilot report](docs/results/CRITEO_PILOT.md) for actual values and boundaries.
+
+The [expanded evaluation](docs/results/EXPANDED_ML.md) supersedes that convenience
+pilot for the declared larger sample, not for serving capacity. Its immutable
+protocol, selection seals, all candidate outcomes, per-day/shard metrics and
+paired conditional uncertainty are published alongside the figures.
 
 - [Development progress](docs/DEVELOPMENT.md) and [spec-driven workflow](CONTRIBUTING.md).
 - [Streaming operations and evidence boundaries](docs/STREAMING.md).

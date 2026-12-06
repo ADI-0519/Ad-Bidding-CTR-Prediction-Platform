@@ -1,7 +1,10 @@
 """Stage sealing and partition integrity, not research-metric fixtures."""
 
+import contextlib
+import io
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -165,3 +168,47 @@ def test_role_mutation_between_prehash_and_parse_is_detected(tmp_path, monkeypat
     monkeypatch.setattr(ml_experiment, "file_sha256", mutate)
     with pytest.raises(ValueError, match="changed"):
         _load_role(directory, manifest, "fit")
+
+
+def test_failed_final_read_keeps_claim_and_cannot_be_retried(tmp_path):
+    data, plan = prepared_input(tmp_path)
+    directory = tmp_path / "prepared"
+    prepare_experiment(data, plan, directory)
+    fit_experiment(directory, tmp_path / "development")
+    final = directory / "test.jsonl"
+    final.write_bytes(final.read_bytes() + b" \n")
+    with pytest.raises(ValueError, match="checksum"):
+        evaluate_experiment(directory, tmp_path / "development", tmp_path / "failed")
+    assert (directory / "evaluation-claim.json").exists()
+    assert json.loads((tmp_path / "failed/failure.json").read_bytes())["holdout_claim_retained"]
+    with pytest.raises(FileExistsError):
+        evaluate_experiment(directory, tmp_path / "development", tmp_path / "retry")
+
+
+@pytest.mark.parametrize(
+    "command,options,function,expected",
+    [
+        (
+            "ml-prepare",
+            ["--data", "rows", "--protocol", "plan"],
+            "prepare_experiment",
+            (Path("rows"), Path("plan"), Path("out")),
+        ),
+        ("ml-fit", ["--prepared", "parts"], "fit_experiment", (Path("parts"), Path("out"))),
+        (
+            "ml-evaluate",
+            ["--prepared", "parts", "--development", "selected"],
+            "evaluate_experiment",
+            (Path("parts"), Path("selected"), Path("out")),
+        ),
+    ],
+)
+def test_ml_cli_wires_distinct_stage_inputs_without_implicit_evaluation(
+    command, options, function, expected
+):
+    from ctr_platform.cli import main
+
+    with patch("ctr_platform.ml_experiment." + function) as operation:
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert main([command, *options, "--output", "out"]) == 0
+        operation.assert_called_once_with(*expected)

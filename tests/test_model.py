@@ -25,9 +25,7 @@ class FeatureTests(unittest.TestCase):
         ):
             encoder = FeatureEncoder.fit([{"count": 1.0}, {"count": None}], n_features=128)
             self.assertEqual(
-                encoder.feature_schema
-                if hasattr(encoder, "feature_schema")
-                else dict(encoder.schema),
+                dict(encoder.schema),
                 {"count": "numeric"},
             )
             with self.assertRaises(ValueError):
