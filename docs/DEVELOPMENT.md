@@ -1,0 +1,194 @@
+# Development progress
+
+## 2026-12-06: current tested checkpoint — specs 023–031
+
+Current production fingerprint:
+`dfb6d05a310856a9830f7606b8a7da8b72403a26a1b1c1cc80a2bb61e7a60532`.
+The complete local suite passed **321 tests plus 484 subtests**, including real
+Kafka integration, with **90.35% combined line/branch coverage**. Ruff lint/format
+passed across all 54 Python source/test/script files. Remote CI has not run here;
+the latest editor-wide diagnostics RPC did not complete, so no new IDE/type-check
+certification is implied.
+
+Implemented: stage/native telemetry, strict source/observer controls, independent
+failure-cohort and worker analysis, genuine HTTP open-loop load tooling, immutable
+manifest-driven sampling and bounded experimental audit capture. Shared feature
+conversion/scoring/wire/delivery logic remains single-sourced. No follow-up data
+or future test labels were acquired; no expanded-model training/evaluation ran.
+
+Executed evidence:
+
+- [Instrumented diagnostic](results/INSTRUMENTED_DIAGNOSTIC.md): all 299,999 sent
+  measured events timely, p99 62.9892 ms, but source control failed.
+- [Randomized writer pair](results/AUDIT_WRITER_COMPARISON.md): both arms sent and
+  scored 300,000 measured events timely; neither passed constant-arrival controls.
+  This is a single exploratory pair, not a causal speedup estimate.
+- [Ten-point HTTP sweep](results/HTTP_EXPLORATORY.md): actual single-candidate
+  client outcomes, retained overloads and one missing source slot. Its 20 s
+  points are not sustained or resource-certified capacity.
+- [Queued capture failures](results/QUEUED_CAPTURE_FAILURES.md): v4 and v5 aborted
+  with sticky capacity failures. All admitted trace frames drained, but rejected
+  capture remains invalid. The foreground mode remains default.
+
+Independent review found and regressed fatal-exception masking by reporting,
+actor restart after failed startup, missing telemetry fields, and k6 scenario
+boundary overscheduling. Lifecycle doubles now stub host metadata: globally
+mocking subprocess creation could otherwise intercept CPython's cold Windows
+platform probes. The cold real-broker smoke now uses a generous 5 s functional
+TTL/drain; timed research profiles still use 250 ms. These functional fixture
+changes do not relax production or benchmark gates.
+
+A clean local Git clone was installed into its own Python 3.12.7 environment using
+the locked **offline** dependency cache. Initial checkout checks passed 34 tests
+and 34 subtests, with one sandbox-only pytest cache-rename warning. After a clean
+fast-forward to `278c767`, 37 selected end-to-end/sampling/audit/HTTP tests and 43
+subtests passed with cache disabled; tracked files stayed clean and the source
+fingerprint matched the current tree byte-for-byte. This proves a local Windows
+checkout/environment path, not GitHub CI, a Linux benchmark or a new data result.
+
+**Current blocker:** source/capture fidelity. Do not run a long certification or
+expand model scope merely because some short cohorts meet the service deadline.
+The next reference should also isolate broker state from accumulated test topics.
+
+## 2026-12-06: instrumented controls and HTTP load milestone
+
+The new code fingerprint is `00a62f2199dd260b9f9e7938a854af17c6ecd6b7cd9bd0c9a357ac7f8964a710`.
+Root's complete Windows/Python 3.12.7 suite passed **281 tests plus 441 subtests**,
+including the actual Kafka fault/replay suite, at **90.55% combined line/branch
+coverage**. Ruff lint/format and editor diagnostics passed. Remote CI is still
+not claimed to have run.
+
+- [Spec 023](specs/023-worker-stage-diagnostics.md): optional shared-model timing,
+  per-consumed-batch spans, bounded native statistics and visible diagnostic I/O
+  failures. Real-model prediction parity and ACK-before-commit invariants remain.
+- [Spec 024](specs/024-arrival-and-observer-controls.md): prospective scheduling
+  and burst controls; fresh bounded batched Admin lag queries; closed worker
+  diagnostics gate verified against PID/bundle/conservation and minimum native
+  role presence. Collector overhead histograms remain deferred.
+- [Spec 025](specs/025-http-open-loop.md): separate single-candidate HTTP k6
+  harness, offline semantic parity, all-intended denominator, dropped/interrupted
+  work and invalid clocks exposed. HTTP remains 100 ms; Kafka remains 250 ms.
+- [Spec 026](specs/026-coarse-trace-diagnostics.md): exact-integer retrospective
+  attribution executed on the complete original soak; see the
+  [diagnosis](results/FAILURE_ATTRIBUTION.md), not a new capacity result.
+- A [metadata-only ML manifest](ML_FOLLOWUP.md) freezes a bounded 800k-row future
+  comparison. New data acquisition/trial orchestration and final test evaluation
+  remain pending stable serving, not falsely reported as completed research.
+
+Missing-module/CLI red phases were observed for worker telemetry, arrival rules,
+coarse attribution and diagnostics flag propagation. Independent review added
+regressions for malformed evidence, clock/callback ordering and HTTP interrupted
+metric emission. The HTTP agent's first recorded red run was a misconfigured
+Node mock, not a claimed preimplementation execution. During integration a
+functional API fixture timed out on the shared host at the production 100 ms
+default: functional fixtures now explicitly allow 2 s, while controlled timeout
+tests keep their explicit 20 ms budgets. A Kafka functional test now checks
+delivery accounting without requiring the host to pass a performance gate.
+**No production deadline or benchmark acceptance threshold was loosened.**
+
+The initial implementation/evidence baseline is locally committed. LF checkout
+rules preserve source-byte fingerprints across fresh Windows/Linux checkouts.
+New diagnostic and HTTP executions are recorded separately after code freeze;
+twenty-second HTTP points are exploratory, not sustained-capacity certificates.
+
+## 2026-12-06: streaming implementation and experimental package completed
+
+The frozen production-source fingerprint is `4980b1de0bbf071d2316bdbc5a4552a0ffca6c17c72215db4cbe83915a4e305c`. The last full local suite passed **218 tests plus 380 subtests**, including real Kafka acceptance/fault tests, at **90.19% combined line/branch coverage**. Lint and formatting checks passed. The configured remote Windows/Linux CI jobs are not claimed to have executed.
+
+All **twenty predeclared comparison trials** completed, with every result retained. Five passed their composite control gates; four also met the study's deadline SLO in their individual 20-second windows. One interrupted pre-publication attempt was archived, and the original schedule resumed unchanged after approximately 13 hours 18 minutes. Host conditions were nonstationary, so aggregate comparisons and paired intervals are descriptive rather than clean algorithm-effect estimates.
+
+The separate **600-second run sent and acknowledged all 1,500,000 measured requests**. Every acknowledged input reconciled to a scored output (1,420,796) or explicit expiry (79,204), with zero missing/unknown/duplicate result identities. An independent streaming recount of the full 2.12 GB trace reproduced the counts and latency quantiles.
+
+Observed window goodput was **2,305.89 timely predictions/s**. However, deadline success was **92.237%**, and p99 conditional on scored results was **305.4841 ms**: the declared 99% / 250 ms SLO failed. Twelve monitoring RPC errors separately failed the composite experiment-control gate. This is a completed contention test, **not** clean SLO-compliant capacity certification. No 12% reliability improvement or robust causal speedup is claimed.
+
+The [streaming results report](results/KAFKA_STUDY.md), [public machine-readable summary](results/KAFKA_STUDY.json) and exported figures preserve the successes, failures, accounting boundaries and limitations. [Streaming operations](STREAMING.md) documents the actual CLI workflows. Raw observations, source/lock snapshots and interruption/recovery journals remain locally under ignored artifact directories.
+
+The optional independent Node trace auditor is outside the measured Python kernel. Its five acceptance tests and three subtests passed; the frozen script also matched the complete 4,575,000-line soak trace, independently of the Python summary implementation. This is additional focused verification, not a claim that remote CI ran or that the failed SLO passed.
+
+Next capacity-validation step: rerun the same frozen soak on an otherwise quiescent reference host, preserving failed attempts. HTTP throughput, SQLite write capacity, replicated broker resilience and production auction/revenue claims remain unverified.
+
+### Historical implementation-stage notes
+
+Real Apache Kafka 4.4.0 was brought up from the pinned image in the development compose profile (RF=1, two-CPU quota, 2 GiB memory, named storage volume). Strict wire envelopes, serial vector-batch scoring, safe output-before-input-commit ordering, a durable SQLite collector, an open-loop replay harness, process/resource supervision, block-randomized studies and run-level analysis were implemented incrementally in specs 008-021. The following paragraphs retain the earlier diagnostic history, not current pending-work claims.
+
+Real-broker checks have passed for mixed valid/expired/invalid/poison records, output failure without offset commit, replay after output acknowledgement, success followed by expiry, abrupt worker process exit before commit, and collector failure after SQL commit. Shared client settings now explicitly use IPv4 for the loopback development broker and a consistent classic/cooperative consumer assignment protocol; real integration found both issues that mocks missed.
+
+The initial 500/s diagnostic monitored a Windows Python redirector instead of its actual inference child. Raw files are retained under the ignored local artifact directory with a resource-audit correction, and that run is excluded from controlled comparisons. Readiness now verifies the scoring PID belongs to the launched process tree, pins that actual process, and monitors it. A later 500/s diagnostic has verified actual-worker resource data.
+
+A two-case 2,500/s exploratory pilot observed over 2,400 unique timely scores/s, but its **strict control-validity flags are false**: the source missed 13/33 intended starts at the measurement boundary. No acknowledged inputs were unexplained. These pilots are retained as invalid-for-requested-load controls, not silently accepted as sustained-capacity evidence. Source scheduling showed 100-150 ms pauses and is being diagnosed before the repeated study. No validity threshold has been relaxed to obtain a result.
+
+The installed confluent-kafka C timeout helper truncates submillisecond poll waits to integer milliseconds; the original source wait could therefore busy-poll at high rates. Subsequent source-only diagnostics linked a 65.6 ms cyclic-GC pause to a missed measurement boundary. The revised harness uses explicit high-resolution pacing and bounded source-audit GC suspension, restoring prior GC state; worker GC and deadline/goodput definitions remain unchanged. Completed repeated/soak results are recorded above.
+
+## 2026-12-05: working real-data modelling and HTTP bidding slice
+
+### Implemented and executed
+
+- Project-local CPython 3.12.7 virtual environment, installable CLI, pinned dependency resolution in the lockfile, Ruff checks and a Windows/Python 3.12 CI definition.
+- [Spec 002](specs/002-data-audit.md): strict canonical data validation, same-pass fingerprints, explicit chronological splits and public training-path safeguards. Direct Record construction cannot bypass label/type rules; training rejects overlapping periods and repeated IDs.
+- [Spec 003](specs/003-training-and-bundle.md): one read-only feature schema and sparse hashed transform for LR/XGBoost, tune-only model selection, separate sigmoid calibration and checksum-verified native/numeric bundle export. No pickle. Shared artifact fingerprints and fixtures avoid duplicate implementations.
+- [Spec 004](specs/004-bounded-prediction-api.md): load/warm once, bounded native inference outside the event loop, fail-fast admission, safe timeout lifetime and sanitized validation/errors.
+- [Spec 005](specs/005-criteo-acquisition.md): four pinned official day shards downloaded and verified, then 40,000 canonical records exported. Completed acquisitions are immutable and reuse verifies data, source caches and provenance.
+- [Spec 006](specs/006-simulated-value-bidding.md): integer micro-unit simulated bidding, rounding/cap/floor rules, and a single-candidate bid endpoint sharing the prediction executor/admission path.
+- [Spec 007](specs/007-cli-workflow.md): acquire/audit/train/predict/serve workflow, source provenance check before training, and refusal to overwrite audit/model results.
+
+### Validation evidence
+
+Selected local environment: Windows, CPython 3.12.7, uv 0.13.5; exact packages are locked. Final local suite: **93 tests passed plus 248 subtests**, with **92% combined line/branch coverage**. Ruff lint and format checks passed across all source/tests. Test fixtures train real tiny models but never supply research metrics; acquisition tests use local Parquet and no network.
+
+Root captured preimplementation missing-module failures for the data/model/API/bidding increments, and a second red phase for data-bypass regressions. Acquisition tests were written first but the first root execution already observed green; no preimplementation execution failure is claimed for that increment. CLI integration tests exercise the real subprocess entry path. Independent reviews identified and fixed schema mutation, source-pair inconsistency, metadata bypasses, and timeout-slot lifetime risks.
+
+A separate real Uvicorn process loaded the Criteo pilot bundle. Loopback health, actual HTTP/offline probability parity, simulated bid arithmetic, immutable bundle identity and OpenAPI routes all passed. It was stopped after verification. This was a functional smoke check using a 5,000 ms local correctness budget, not a latency or load benchmark. No browser UI exists, so Playwright was not needed.
+
+The new CI workflow mirrors the local lint/format/test checks and requires at least 90% combined coverage. It has not yet run on GitHub; Linux and other Python runtimes are not certified here. Editor problem scans are supplementary, not a claim of strict static type verification.
+
+### Real-data result
+
+The [pilot report](results/CRITEO_PILOT.md) and its [machine-readable evidence](results/criteo-pilot.json) retain the exact source revision, four shard hashes, input checksum, split counts, effective parameters, runtime versions and source-file hashes. LR held-out log loss was **0.132502**, raw XGBoost **0.135509**, calibrated XGBoost **0.135212**, constant **0.143057**. LR is ahead on this convenience pilot; no artificial XGBoost superiority or 12% claim is made.
+
+Data and models are stored locally in ignored directories and can be regenerated. This is a day-separated, sampled-domain pilot with point estimates, not full-dataset or representative production evidence. A consistency rerun after validation/provenance hardening produced identical test log losses; it is not an independent replicate.
+
+### Remaining milestones
+
+Kafka consumers/producers, durable result collection, replay failure integration, batch/worker ablations, Prometheus instrumentation and open-loop sustained-load evidence remain unimplemented. Model capacity and API request capacity are not measured yet. No strict distributed spend/budget enforcement or real exchange integration exists.
+
+Next: specify and implement Kafka scoring around the existing shared bundle, verify acknowledgements/offsets/replay against the accounting contract with a real broker, then profile before claiming a model-scoring bottleneck or adding parallelism.
+
+## 2026-12-05: programme fit and first spec-driven increment
+
+The following records the earlier increment's state, before the working slice above.
+
+Confirmed target courses: Imperial Computing (AI and ML) and UCL Machine Learning; applicant already studies BSc AI at KCL. [Portfolio assessment](ADMISSIONS_FIT.md) records why this is a focused complement to the existing CV, not another broad ML research project.
+
+### Spec 001: result-accounting foundation
+
+- Specification: [deadline and result accounting](specs/001-result-accounting.md).
+- Implementation: [accounting module](../ctr_platform/accounting.py).
+- Acceptance suite: [accounting tests](../tests/test_accounting.py).
+- Environment: selected existing CPython 3.12.7 on Windows. Initial automatic selection was 3.15.2; no claim of ML-library compatibility was inferred from it. No dependencies installed for this increment.
+- Red phase: the initial acceptance run failed with `ModuleNotFoundError: No module named 'ctr_platform'`, before the package existed.
+- Green phase: 19 test methods passed after implementation. Two read-only independent reviews found no correctness issue against the spec; review suggestions expanded expired-record mismatch coverage and zero-probability conflict cases.
+- Boundaries: exact deadline inclusion, late completion, original-budget arithmetic, immutable records, invalid probabilities, duplicate scores, mixed score/expiry outcomes, iteration-order invariance and metadata/integrity failures.
+- Pylance-specific tools were not available in this session; validation uses actual runtime tests, not a claim of completed static type checking.
+
+### Requirement-to-test traceability
+
+| Requirement | Acceptance test(s) |
+|---|---|
+| ID-1 | Nonblank identity; wrong run/event/bundle rejection |
+| TIME-1 | Integer timestamps, positive TTL, immutable records |
+| TIME-2 | Remaining budget uses original emission; changed original deadline rejected |
+| TIME-3 | Before/at/after deadline; late duplicates stay late |
+| OBS-1 | Finite bounded probability; valid outcomes/times; expiry validation |
+| AUDIT-1 | Wrong identity and original deadline, for scored and expired records |
+| AUDIT-2 | Pending, expiry-only, success then expiry, late score after expiry |
+| AUDIT-3 | Duplicate counts, mixed outcomes and all permutations |
+| AUDIT-4 | Conflicting probabilities, including zero, in both orders |
+| AUDIT-5 | Documented caller responsibility; no persistence implemented |
+
+### What this does not prove
+
+No trained CTR model, FastAPI service, Kafka worker, durable sink or capacity benchmark exists yet. Supplied timestamps do not establish clock synchronization. In-memory reconciliation is not durable delivery. Model probability tolerances and wire serialization need their own future contract. The 12% figure remains unsupported.
+
+### Next increment
+
+Validate a permitted timestamped data source and create a small reproducible audit/split manifest, followed by a genuine baseline and offline/batch parity. Data acquisition is still subject to the explicit access gate in the [research plan](RESEARCH_PLAN.md). Do not build an adaptive scheduler or add infrastructure until there is a real model and a measured bottleneck.

@@ -1,0 +1,14 @@
+{
+  "format_version": 1,
+  "purpose": "Predeclared exploratory HTTP rate points; not measured capacity",
+  "endpoints": ["/predict", "/bid"],
+  "candidate_count": 1,
+  "rate_points": [100, 500, 1000, 2000, 2500],
+  "warmup_seconds": 5,
+  "measure_seconds": 20,
+  "deadline_ms": 100,
+  "grace_seconds": 1,
+  "preallocated_vus": 256,
+  "max_vus": 512,
+  "rules": "Run endpoints separately; preserve all failed runs; freeze server, generator and bundle configuration per comparison"
+}

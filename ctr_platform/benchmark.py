@@ -1,0 +1,745 @@
+"""Real Kafka replay with same-process monotonic source/collector measurement.
+
+Audit state is intentionally O(intended events), not a memory-constant telemetry
+service. Short runs are exploration; they do not establish sustained capacity.
+"""
+
+import base64
+import gc
+import math
+import platform
+import sys
+import threading
+import time
+import uuid
+from collections import defaultdict
+from contextlib import ExitStack
+from dataclasses import dataclass
+from hashlib import sha256
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+
+from ctr_platform.accounting import Deadline, ScoreIdentity, reconcile
+from ctr_platform.arrival import summarize_arrivals
+from ctr_platform.artifacts import write_json
+from ctr_platform.data import parse_record
+from ctr_platform.model import load_bundle
+from ctr_platform.trace_io import AuditTrace, validate_audit_buffer_bytes, validate_writer_mode
+from ctr_platform.wire import ScoreJob, ScoreResult, SourcePosition, decode_result, encode_job
+
+
+@dataclass
+class SourceEvent:
+    event_id: str
+    source_id: str
+    phase: str
+    scheduled_ns: int
+    attempted_ns: int | None = None
+    sent_ns: int | None = None
+    emitted_at_ns: int | None = None
+    acked_ns: int | None = None
+    enqueue_error: str | None = None
+    ack_error: str | None = None
+    input_source: SourcePosition | None = None
+
+
+@dataclass(frozen=True)
+class CollectedResult:
+    result: ScoreResult
+    observed_monotonic_ns: int
+    observed_epoch_ns: int
+
+
+class GCPauseTrace:
+    """Bounded, I/O-free source-process GC observations from spec 017."""
+
+    def __init__(self, *, max_events: int = 10_000, suspend_cyclic_gc: bool = False):
+        if type(max_events) is not int or not 1 <= max_events <= 100_000:
+            raise ValueError("max_events must be within [1,100000]")
+        if type(suspend_cyclic_gc) is not bool:
+            raise ValueError("suspend_cyclic_gc must be boolean")
+        self.max_events = max_events
+        self.suspend_cyclic_gc = suspend_cyclic_gc
+        self.intervals: list[dict] = []
+        self._starts: dict[int, int] = {}
+        self._active = False
+        self._count = 0
+        self._total_ns = 0
+        self._max_ns = 0
+        self._generations: dict[str, int] = {}
+        self._enabled_at_start: bool | None = None
+        self._enabled_during: bool | None = None
+        self._enabled_at_finish: bool | None = None
+
+    def _observe(self, phase: str, info: dict) -> None:
+        stamp = time.perf_counter_ns()
+        generation = info["generation"]
+        if phase == "start":
+            self._starts[generation] = stamp
+        elif phase == "stop":
+            started = self._starts.pop(generation, None)
+            if started is None:
+                return
+            duration = max(0, stamp - started)
+            self._count += 1
+            self._total_ns += duration
+            self._max_ns = max(self._max_ns, duration)
+            key = str(generation)
+            self._generations[key] = self._generations.get(key, 0) + 1
+            if len(self.intervals) < self.max_events:
+                self.intervals.append(
+                    {
+                        "generation": generation,
+                        "start_monotonic_ns": started,
+                        "end_monotonic_ns": stamp,
+                        "duration_ns": duration,
+                        "collected": info.get("collected", 0),
+                        "uncollectable": info.get("uncollectable", 0),
+                    }
+                )
+
+    def __enter__(self):
+        if self._active:
+            raise RuntimeError("GC diagnostics already active")
+        self._enabled_at_start = gc.isenabled()
+        if self.suspend_cyclic_gc:
+            gc.disable()
+        self._enabled_during = gc.isenabled()
+        gc.callbacks.append(self._observe)
+        self._active = True
+        return self
+
+    def close(self) -> None:
+        if self._active:
+            # Remove only our bound method, preserving unrelated callback changes.
+            try:
+                gc.callbacks.remove(self._observe)
+            except ValueError:
+                pass
+            self._active = False
+            if self.suspend_cyclic_gc:
+                if self._enabled_at_start:
+                    gc.enable()
+                else:
+                    gc.disable()
+            self._enabled_at_finish = gc.isenabled()
+
+    def __exit__(self, _exception_type, _exception, _traceback) -> None:
+        self.close()
+
+    def summary(self) -> dict:
+        return {
+            "collection_count": self._count,
+            "captured_intervals": len(self.intervals),
+            "dropped_intervals": self._count - len(self.intervals),
+            "max_pause_ns": self._max_ns,
+            "total_pause_ns": self._total_ns,
+            "generation_counts": dict(self._generations),
+            "enabled_at_start": self._enabled_at_start,
+            "enabled_during": self._enabled_during,
+            "enabled_at_finish": self._enabled_at_finish,
+            "policy": "suspend_cyclic_gc_in_bounded_source_audit"
+            if self.suspend_cyclic_gc
+            else "diagnostic_only",
+            "scope": "GC callback intervals in the shared source/collector process; workers untouched",
+        }
+
+
+def _quantiles_ns(values: list[int]) -> dict:
+    ordered = sorted(values)
+    return {
+        f"p{int(100 * fraction)}": ordered[max(0, math.ceil(fraction * len(ordered)) - 1)] / 1e6
+        if ordered
+        else None
+        for fraction in (0.5, 0.95, 0.99)
+    }
+
+
+def _distribution(values: list[int] | list[float]) -> dict:
+    ordered = sorted(values)
+    return {
+        "count": len(ordered),
+        "mean": math.fsum(ordered) / len(ordered) if ordered else None,
+        "p50": ordered[math.ceil(0.5 * len(ordered)) - 1] if ordered else None,
+        "p95": ordered[math.ceil(0.95 * len(ordered)) - 1] if ordered else None,
+        "min": ordered[0] if ordered else None,
+        "max": ordered[-1] if ordered else None,
+    }
+
+
+def _snapshot_reproducibility(output_dir: Path) -> dict:
+    """Keep the actual on-disk code/lock bytes, not an assumed Git revision."""
+    from confluent_kafka import libversion
+
+    package_dir = Path(__file__).resolve().parent
+    project_dir = package_dir.parent
+    files = sorted(package_dir.glob("*.py")) + [
+        project_dir / "uv.lock",
+        project_dir / "pyproject.toml",
+    ]
+    fingerprints = {}
+    for source in files:
+        relative = source.relative_to(project_dir)
+        if not source.is_file():
+            fingerprints[relative.as_posix()] = {"available": False}
+            continue
+        content = source.read_bytes()
+        target = output_dir / "source_snapshot" / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("xb") as copied:
+            copied.write(content)
+        fingerprints[relative.as_posix()] = {
+            "sha256": sha256(content).hexdigest(),
+            "snapshot": target.relative_to(output_dir).as_posix(),
+        }
+    packages = {}
+    for name in (
+        "confluent-kafka",
+        "numpy",
+        "scipy",
+        "scikit-learn",
+        "xgboost",
+        "pyarrow",
+        "psutil",
+    ):
+        try:
+            packages[name] = version(name)
+        except PackageNotFoundError:
+            packages[name] = None
+    return {
+        "runtime": {
+            "python": sys.version,
+            "executable": sys.executable,
+            "implementation": platform.python_implementation(),
+            "platform": platform.platform(),
+            "packages": packages,
+            "librdkafka": libversion()[0],
+        },
+        "source_files": fingerprints,
+        "scope": "on-disk source/lock snapshot before warm-up; assumes files unchanged since module/worker import",
+    }
+
+
+def summarize(
+    events: list[SourceEvent],
+    observations: list[CollectedResult],
+    *,
+    run_id: str,
+    bundle_id: str,
+    measure_start_ns: int,
+    measure_end_ns: int,
+    ttl_ns: int,
+    expected_rate: int | None = None,
+) -> dict:
+    """Reconcile a bounded run; epoch audit and monotonic goodput stay distinct."""
+    if measure_end_ns <= measure_start_ns or ttl_ns <= 0:
+        raise ValueError("measurement duration and TTL must be positive")
+    sources = {event.event_id: event for event in events}
+    if len(sources) != len(events):
+        raise ValueError("intended occurrence IDs must be unique")
+    grouped: dict[str, list[CollectedResult]] = defaultdict(list)
+    errors = []
+    foreign = 0
+    for observed in observations:
+        result = observed.result
+        if result.identity.run_id != run_id:
+            foreign += 1
+            continue
+        source = sources.get(result.identity.event_id)
+        if source is None or source.sent_ns is None or source.emitted_at_ns is None:
+            errors.append(f"unknown or unsent result identity: {result.identity.event_id}")
+            continue
+        expected = ScoreIdentity(run_id, source.event_id, bundle_id)
+        if result.identity != expected or result.deadline != Deadline(source.emitted_at_ns, ttl_ns):
+            errors.append(f"result metadata mismatch: {source.event_id}")
+            continue
+        if source.input_source is not None and source.input_source != result.source:
+            errors.append(f"Kafka source position mismatch: {source.event_id}")
+            continue
+        if observed.observed_monotonic_ns < source.sent_ns:
+            errors.append(f"negative monotonic latency: {source.event_id}")
+            continue
+        grouped[source.event_id].append(observed)
+
+    measured = [event for event in events if event.phase == "measure"]
+    counts = {
+        "scheduled": len(measured),
+        "attempted": sum(
+            event.attempted_ns is not None or event.sent_ns is not None for event in measured
+        ),
+        "sent": sum(event.sent_ns is not None for event in measured),
+        "input_acknowledged": sum(event.acked_ns is not None for event in measured),
+        "unsent": sum(event.sent_ns is None for event in measured),
+        "enqueue_failed": sum(event.enqueue_error is not None for event in measured),
+        "producer_errors": sum(event.ack_error is not None for event in measured),
+        "completed": 0,
+        "timely": 0,
+        "goodput_completions": 0,
+        "window_completions": 0,
+        "expired": 0,
+        "invalid": 0,
+        "duplicate_scores": 0,
+        "mixed_outcomes": 0,
+        "foreign_results": foreign,
+    }
+    missing_acknowledged = []
+    unknown_ack = []
+    latencies = []
+    batch_sizes: list[int] = []
+    amortized_scoring: list[float] = []
+    for event in events:
+        attempts = grouped[event.event_id]
+        invalids = [attempt for attempt in attempts if attempt.result.status == "invalid"]
+        audit_attempts = []
+        try:
+            for attempt in attempts:
+                if attempt.result.status != "invalid":
+                    audit_attempts.append(attempt.result.to_observation(attempt.observed_epoch_ns))
+            state = reconcile(
+                ScoreIdentity(run_id, event.event_id, bundle_id),
+                Deadline(event.emitted_at_ns or 0, ttl_ns),
+                audit_attempts,
+            )
+        except (TypeError, ValueError) as error:
+            errors.append(f"{event.event_id}: {error}")
+            continue
+        if event.phase != "measure":
+            continue
+        if event.sent_ns is not None and event.acked_ns is None:
+            unknown_ack.append(event.event_id)
+        if event.acked_ns is not None and not attempts:
+            missing_acknowledged.append(event.event_id)
+        if invalids:
+            counts["invalid"] += 1
+            errors.append(f"invalid terminal result: {event.event_id}")
+        counts["duplicate_scores"] += state.duplicate_scores
+        counts["mixed_outcomes"] += int(state.mixed_outcomes)
+        if state.state == "expired":
+            counts["expired"] += 1
+        scored = [attempt for attempt in attempts if attempt.result.status == "scored"]
+        if not scored:
+            continue
+        first = min(scored, key=lambda attempt: attempt.observed_monotonic_ns)
+        batch_sizes.append(first.result.batch_size)
+        amortized_scoring.append(first.result.scoring_ns / first.result.batch_size)
+        latency = first.observed_monotonic_ns - event.sent_ns
+        latencies.append(latency)
+        counts["completed"] += 1
+        timely = latency <= ttl_ns
+        counts["timely"] += int(timely)
+        if measure_start_ns <= first.observed_monotonic_ns < measure_end_ns:
+            counts["window_completions"] += 1
+            counts["goodput_completions"] += int(timely)
+
+    duration_seconds = (measure_end_ns - measure_start_ns) / 1e9
+    lateness = [
+        max(0, event.sent_ns - event.scheduled_ns)
+        for event in measured
+        if event.sent_ns is not None
+    ]
+    arrival = summarize_arrivals(
+        ((event.scheduled_ns, event.sent_ns) for event in measured),
+        expected_rate=expected_rate,
+        measure_start_ns=measure_start_ns,
+        measure_end_ns=measure_end_ns,
+    )
+    delivery_valid = not errors and not missing_acknowledged and not unknown_ack
+    return {
+        "counts": counts,
+        "rates_per_second": {
+            "scheduled": counts["scheduled"] / duration_seconds,
+            "attempted": counts["attempted"] / duration_seconds,
+            "sent": counts["sent"] / duration_seconds,
+            "input_acknowledged_cohort": counts["input_acknowledged"] / duration_seconds,
+            "completed_in_window": counts["window_completions"] / duration_seconds,
+            "deadline_valid_goodput": counts["goodput_completions"] / duration_seconds,
+        },
+        "service_deadline_success": counts["timely"] / counts["sent"] if counts["sent"] else None,
+        "workload_fulfillment": counts["timely"] / counts["scheduled"]
+        if counts["scheduled"]
+        else None,
+        "latency_ms": _quantiles_ns(latencies),
+        "latency_population": "unique measured-phase scores observed by bounded drain; includes late scores",
+        "window_population": "measurement-cohort IDs observed in the window; warm-up IDs excluded",
+        "scheduling_lateness_ms": _quantiles_ns(lateness),
+        "measured_result_telemetry": {
+            "population": "earliest unique measured-phase scored result; includes late/drain scores",
+            "weighting": "one observation per scored record; not a batch histogram",
+            "realized_batch_size": {"unit": "records", **_distribution(batch_sizes)},
+            "combined_transform_inference_ns_per_prediction": {
+                "unit": "ns/prediction",
+                **_distribution(amortized_scoring),
+            },
+            "timing_scope": "shared feature transform plus inference, divided by reported batch size; not native prediction only",
+        },
+        "missing_acknowledged_ids": sorted(missing_acknowledged),
+        "unknown_ack_ids": sorted(unknown_ack),
+        "audit_errors": sorted(errors),
+        "delivery_accounting_valid": delivery_valid,
+        "arrival_fidelity": arrival,
+        "claim_valid": delivery_valid and arrival["valid"],
+    }
+
+
+def validate_limits(
+    rate, warmup_seconds, measure_seconds, drain_seconds, ttl_ms, max_records
+) -> tuple[int, int]:
+    if type(rate) is not int or rate < 1:
+        raise ValueError("rate must be a positive integer")
+    for name, value, allow_zero in (
+        ("warmup_seconds", warmup_seconds, True),
+        ("measure_seconds", measure_seconds, False),
+        ("drain_seconds", drain_seconds, False),
+        ("ttl_ms", ttl_ms, False),
+    ):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise ValueError(f"{name} must be finite")
+        if value < 0 or (not allow_zero and value == 0):
+            raise ValueError(f"{name} must be {'nonnegative' if allow_zero else 'positive'}")
+    if type(max_records) is not int or not 1 <= max_records <= 2_000_000:
+        raise ValueError("max_records must be within [1,2000000]")
+    warm_count, measure_count = int(rate * warmup_seconds), int(rate * measure_seconds)
+    if measure_count < 1 or warm_count + measure_count > max_records or int(ttl_ms * 1e6) < 1:
+        raise ValueError("run must contain measured events and fit the intended-record/TTL limits")
+    return warm_count, measure_count
+
+
+def _wait_until(
+    scheduled_ns: int,
+    stop: threading.Event,
+    producer,
+    *,
+    clock=time.perf_counter_ns,
+    sleep=time.sleep,
+) -> bool:
+    """Use precise explicit sleeps, never millisecond Kafka polling as a timer."""
+    while not stop.is_set():
+        if scheduled_ns - clock() <= 0:
+            return True
+        producer.poll(0)
+        remaining_ns = scheduled_ns - clock()
+        if stop.is_set():
+            return False
+        if remaining_ns > 0:
+            sleep(min(remaining_ns / 1e9, 0.01))
+    return False
+
+
+def run_benchmark(
+    data: Path,
+    bundle_path: Path,
+    bootstrap_servers: str,
+    input_topic: str,
+    output_topic: str,
+    output_dir: Path,
+    *,
+    rate: int = 2000,
+    warmup_seconds: float = 3,
+    measure_seconds: float = 10,
+    drain_seconds: float = 5,
+    ttl_ms: float = 250,
+    max_records: int = 1_000_000,
+    audit_writer_mode: str = "shared",
+    audit_buffer_bytes: int = 8192,
+) -> dict:
+    """Replay canonical real feature rows through Kafka; caller starts workers."""
+    from confluent_kafka import Consumer, Producer
+
+    from ctr_platform.kafka import consumer_settings, producer_settings
+
+    audit_writer_mode = validate_writer_mode(audit_writer_mode)
+    audit_buffer_bytes = validate_audit_buffer_bytes(audit_buffer_bytes)
+    warm_count, measure_count = validate_limits(
+        rate,
+        warmup_seconds,
+        measure_seconds,
+        drain_seconds,
+        ttl_ms,
+        max_records,
+    )
+    output_dir = Path(output_dir)
+    if output_dir.exists():
+        raise FileExistsError(f"benchmark output exists: {output_dir}")
+    bundle = load_bundle(bundle_path)
+    digest = sha256()
+    records = []
+    source_ids = set()
+    with Path(data).open("rb") as stream:
+        for line_number, raw in enumerate(stream, 1):
+            digest.update(raw)
+            try:
+                record = parse_record(raw)
+                if record.event_id in source_ids:
+                    raise ValueError("duplicate source ID")
+                if records and record.event_time < records[-1].event_time:
+                    raise ValueError("source is not chronological")
+            except (ValueError, TypeError) as error:
+                raise ValueError(f"source line {line_number}: {error}") from error
+            records.append(record)
+            source_ids.add(record.event_id)
+            if len(records) > max_records:
+                raise ValueError("source corpus exceeds the explicit record bound")
+    if not records:
+        raise ValueError("source corpus is empty")
+    # Validate the whole replay corpus before starting the source clock.
+    bundle.encoder.transform([record.features for record in records])
+    run_id = uuid.uuid4().hex
+    p_settings = producer_settings(bootstrap_servers, f"source-{run_id}")
+    c_settings = consumer_settings(bootstrap_servers, f"collector-{run_id}")
+    producer = Producer(p_settings)
+    consumer = Consumer(c_settings)
+    output_dir.mkdir(parents=True)
+    reproducibility = _snapshot_reproducibility(output_dir)
+    ready, stop = threading.Event(), threading.Event()
+    observations: list[CollectedResult] = []
+    collector_errors: list[str] = []
+    observation_limit = 2 * (warm_count + measure_count) + 1000
+    ttl_ns = int(ttl_ms * 1e6)
+    events: list[SourceEvent] = []
+    gc_diagnostics = GCPauseTrace(suspend_cyclic_gc=True)
+
+    with ExitStack() as capture_stack:
+        try:
+            trace = capture_stack.enter_context(
+                AuditTrace(output_dir, mode=audit_writer_mode, buffer_bytes=audit_buffer_bytes)
+            )
+        except BaseException as error:
+            # No collector thread or source publication exists yet. Preserve a
+            # fatal writer-startup type while closing the unstarted consumer.
+            try:
+                consumer.close()
+            except Exception as cleanup_error:
+                error.add_note(f"unstarted consumer cleanup failed: {cleanup_error}")
+            raise
+
+        def log(kind: str, payload: dict) -> None:
+            trace.write("collector" if kind == "result" else "source", kind, payload)
+
+        def collect() -> None:
+            try:
+                consumer.subscribe([output_topic])
+                while not stop.is_set():
+                    message = consumer.poll(0.05)
+                    if consumer.assignment():
+                        ready.set()
+                    if message is None:
+                        continue
+                    observed_mono, observed_epoch = time.perf_counter_ns(), time.time_ns()
+                    if message.error():
+                        raise RuntimeError(str(message.error()))
+                    payload = message.value()
+                    log(
+                        "result",
+                        {
+                            "observed_monotonic_ns": observed_mono,
+                            "observed_epoch_ns": observed_epoch,
+                            "payload_b64": base64.b64encode(payload or b"").decode("ascii"),
+                        },
+                    )
+                    try:
+                        result = decode_result(payload)
+                    except (TypeError, ValueError) as error:
+                        collector_errors.append(f"invalid result wire: {error}")
+                        if len(collector_errors) > 100:
+                            raise RuntimeError("collector error evidence bound exceeded") from error
+                        continue
+                    if result.identity.run_id != run_id:
+                        # Retain/count foreign results without unbounded in-memory state.
+                        foreign_count[0] += 1
+                        continue
+                    observations.append(CollectedResult(result, observed_mono, observed_epoch))
+                    if len(observations) > observation_limit:
+                        raise RuntimeError("collector observation bound exceeded")
+            except Exception as error:
+                collector_errors.append(f"collector failed: {error}")
+                stop.set()
+            finally:
+                try:
+                    consumer.close()
+                except Exception as error:
+                    collector_errors.append(f"collector cleanup failed: {error}")
+                    stop.set()
+
+        foreign_count = [0]
+        collector = threading.Thread(target=collect, name="kafka-result-collector", daemon=True)
+        collector.start()
+        try:
+            if not ready.wait(timeout=15) or stop.is_set():
+                raise RuntimeError(f"collector did not become ready: {collector_errors}")
+            for phase, count, phase_start in (
+                ("warmup", warm_count, 0),
+                ("measure", measure_count, int(warmup_seconds * 1e9)),
+            ):
+                for index in range(count):
+                    occurrence = len(events)
+                    source = records[occurrence % len(records)]
+                    events.append(
+                        SourceEvent(
+                            event_id=f"{run_id}-{occurrence}",
+                            source_id=source.event_id,
+                            phase=phase,
+                            scheduled_ns=phase_start + index * 1_000_000_000 // rate,
+                        )
+                    )
+
+            # Large audit preallocation must not consume the declared warm-up.
+            gc_diagnostics.__enter__()
+            start_ns = time.perf_counter_ns() + 100_000_000
+            measure_start_ns = start_ns + int(warmup_seconds * 1e9)
+            measure_end_ns = measure_start_ns + int(measure_seconds * 1e9)
+            drain_end_ns = measure_end_ns + int(drain_seconds * 1e9)
+            paired_clock = {"epoch_ns": time.time_ns(), "monotonic_ns": time.perf_counter_ns()}
+
+            def acknowledged(error, message, event: SourceEvent) -> None:
+                if error is None:
+                    event.acked_ns = time.perf_counter_ns()
+                    event.input_source = SourcePosition(
+                        message.topic(), message.partition(), message.offset()
+                    )
+                else:
+                    event.ack_error = str(error)
+                log(
+                    "input_ack",
+                    {
+                        "event_id": event.event_id,
+                        "acked_monotonic_ns": event.acked_ns,
+                        "error": event.ack_error,
+                        "source": event.input_source.to_dict() if event.input_source else None,
+                    },
+                )
+
+            for occurrence, event in enumerate(events):
+                event.scheduled_ns += start_ns
+                phase_end = measure_start_ns if event.phase == "warmup" else measure_end_ns
+                _wait_until(event.scheduled_ns, stop, producer)
+                if stop.is_set() or time.perf_counter_ns() >= phase_end:
+                    log(
+                        "source",
+                        {
+                            "event_id": event.event_id,
+                            "source_id": event.source_id,
+                            "phase": event.phase,
+                            "scheduled_monotonic_ns": event.scheduled_ns,
+                            "sent_monotonic_ns": None,
+                            "reason": "phase_elapsed_or_collector_stopped",
+                        },
+                    )
+                    continue
+                emitted_epoch, sent_mono = time.time_ns(), time.perf_counter_ns()
+                event.attempted_ns = sent_mono
+                payload = encode_job(
+                    ScoreJob(
+                        ScoreIdentity(run_id, event.event_id, bundle.bundle_id),
+                        Deadline(emitted_epoch, ttl_ns),
+                        records[occurrence % len(records)].features,
+                    )
+                )
+                try:
+                    producer.produce(
+                        input_topic,
+                        # Stable routing across paired runs; run identity stays in the payload.
+                        key=str(occurrence).encode(),
+                        value=payload,
+                        on_delivery=lambda error, message, current=event: acknowledged(
+                            error, message, current
+                        ),
+                    )
+                    event.sent_ns, event.emitted_at_ns = sent_mono, emitted_epoch
+                except BufferError:
+                    event.enqueue_error = "producer_buffer_full"
+                log(
+                    "source",
+                    {
+                        "event_id": event.event_id,
+                        "source_id": event.source_id,
+                        "phase": event.phase,
+                        "scheduled_monotonic_ns": event.scheduled_ns,
+                        "sent_monotonic_ns": event.sent_ns,
+                        "attempted_monotonic_ns": event.attempted_ns,
+                        "emitted_at_ns": event.emitted_at_ns,
+                        "enqueue_error": event.enqueue_error,
+                    },
+                )
+                producer.poll(0)
+            while not stop.is_set() and time.perf_counter_ns() < drain_end_ns:
+                producer.poll(min(0.05, max(0, (drain_end_ns - time.perf_counter_ns()) / 1e9)))
+            producer.poll(0)
+        finally:
+            gc_diagnostics.close()
+            stop.set()
+            collector.join(timeout=10)
+            if collector.is_alive():
+                raise RuntimeError("collector did not stop within its shutdown bound")
+        for interval in gc_diagnostics.intervals:
+            log("gc_pause", interval)
+
+    paired_end = {"epoch_ns": time.time_ns(), "monotonic_ns": time.perf_counter_ns()}
+    summary = summarize(
+        events,
+        observations,
+        run_id=run_id,
+        bundle_id=bundle.bundle_id,
+        measure_start_ns=measure_start_ns,
+        measure_end_ns=measure_end_ns,
+        ttl_ns=ttl_ns,
+        expected_rate=rate,
+    )
+    summary["counts"]["foreign_results"] += foreign_count[0]
+    summary["audit_errors"].extend(collector_errors)
+    summary["claim_valid"] = summary["claim_valid"] and not collector_errors
+    summary.update(
+        {
+            "format_version": 1,
+            "run_id": run_id,
+            "bundle_id": bundle.bundle_id,
+            "source_gc": gc_diagnostics.summary(),
+            "audit_io": trace.summary(),
+            "reproducibility": reproducibility,
+            "source_sha256": digest.hexdigest(),
+            "source_records": len(records),
+            "source_scope": "whole canonical source replay; no label supplied to workers; repeats are not new ML evidence",
+            "source_repeat_factor": len(events) / len(records),
+            "config": {
+                "rate": rate,
+                "warmup_seconds": warmup_seconds,
+                "measure_seconds": measure_seconds,
+                "drain_seconds": drain_seconds,
+                "ttl_ms": ttl_ms,
+                "max_records": max_records,
+                "audit_writer_mode": audit_writer_mode,
+                "audit_buffer_bytes": audit_buffer_bytes,
+                "input_topic": input_topic,
+                "output_topic": output_topic,
+                "producer": p_settings,
+                "collector": c_settings,
+            },
+            "measurement_clock": {
+                "paired_start": paired_clock,
+                "paired_end": paired_end,
+                "epoch_monotonic_drift_ns": (paired_end["epoch_ns"] - paired_clock["epoch_ns"])
+                - (paired_end["monotonic_ns"] - paired_clock["monotonic_ns"]),
+                "measure_start_monotonic_ns": measure_start_ns,
+                "measure_end_monotonic_ns": measure_end_ns,
+                "primary_latency": "same-process monotonic send-to-collector",
+                "epoch_assumption": "wire auditing assumes stable synchronized producer/worker epoch clocks",
+            },
+            "warmup": {
+                "scheduled": warm_count,
+                "sent": sum(
+                    event.sent_ns is not None for event in events if event.phase == "warmup"
+                ),
+            },
+            "limitations": [
+                "exploratory duration unless independently extended",
+                "single collector/source process",
+                "O(intended events) audit memory",
+                "latency quantiles exclude absent outputs; miss counts reported separately",
+            ],
+        }
+    )
+    write_json(output_dir / "summary.json", summary)
+    return summary
