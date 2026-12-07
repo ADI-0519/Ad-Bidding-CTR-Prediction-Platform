@@ -240,6 +240,65 @@ class ExperimentTests(unittest.TestCase):
         self.provision.assert_not_called()
         self.spawn.assert_not_called()
 
+    def native_environment(self):
+        from tests.test_environment_ledger import ledger
+
+        evidence = ledger()
+        evidence["bootstrap_servers"] = "127.0.0.1:9092"
+        runner = evidence["resources"]["runner"]
+        runner["source_cpu_ids"], runner["worker_cpu_ids"] = [2, 3], [0, 1]
+        runner["host"]["logical_cpus"] = 4
+        runner["host"]["physical_cpus_reported"] = 2
+        path = self.root / "native-environment.json"
+        path.write_text(json.dumps(evidence), encoding="utf-8")
+        return path, evidence
+
+    def test_native_environment_binds_runtime_and_existing_verified_cpu_masks(self):
+        path, evidence = self.native_environment()
+        with patch(
+            "ctr_platform.experiment._runtime", return_value=evidence["resources"]["runner"]["host"]
+        ):
+            report = self.experiment(
+                broker_environment_path=path, source_cpu_ids=[2, 3], worker_cpu_ids=[0, 1]
+            )
+        self.assertEqual(evidence, report["experiment"]["broker_environment"])
+        self.assertEqual(file_sha256(path), report["experiment"]["broker_environment_sha256"])
+        self.assertTrue(report["experiment"]["broker_environment_unchanged"])
+
+    def test_native_environment_host_mismatch_rejects_before_topics_and_workers(self):
+        path, evidence = self.native_environment()
+        actual = {**evidence["resources"]["runner"]["host"], "ram_bytes": 123}
+        with patch("ctr_platform.experiment._runtime", return_value=actual):
+            with self.assertRaisesRegex(ValueError, "host"):
+                self.experiment(
+                    broker_environment_path=path, source_cpu_ids=[2, 3], worker_cpu_ids=[0, 1]
+                )
+        self.provision.assert_not_called()
+        self.spawn.assert_not_called()
+
+    def test_native_environment_checks_the_process_observer_mask_before_publication(self):
+        path, evidence = self.native_environment()
+        with (
+            patch(
+                "ctr_platform.experiment._runtime",
+                return_value=evidence["resources"]["runner"]["host"],
+            ),
+            patch("ctr_platform.experiment.ProcessResourceMonitor") as isolated,
+        ):
+            monitor = isolated.return_value
+            monitor.errors = []
+            monitor.sample_count = monitor.complete_lag_samples = 1
+            monitor.metadata = {"pid": 9001, "affinity": [0, 1]}
+            with self.assertRaisesRegex(ValueError, "observer"):
+                self.experiment(
+                    broker_environment_path=path,
+                    source_cpu_ids=[2, 3],
+                    worker_cpu_ids=[0, 1],
+                    resource_monitor_mode="process",
+                )
+        self.benchmark.assert_not_called()
+        self.assertTrue(all(child.waited for child in self.children))
+
     def test_linux_reference_launch_is_pinned_before_import_and_threads_are_verified(self):
         self.parent.affinity = [2, 3]
         with (
@@ -314,10 +373,13 @@ class ExperimentTests(unittest.TestCase):
             audit_writer_mode="split",
             audit_buffer_bytes=1048576,
             source_encoding_mode="prepared",
+            source_poll_tail_ns=500000,
         )
         self.assertEqual(self.benchmark.call_args.kwargs["audit_writer_mode"], "split")
         self.assertEqual(self.benchmark.call_args.kwargs["audit_buffer_bytes"], 1048576)
         self.assertEqual(self.benchmark.call_args.kwargs["source_encoding_mode"], "prepared")
+        self.assertEqual(self.benchmark.call_args.kwargs["source_poll_tail_ns"], 500000)
+        self.assertEqual(result["experiment"]["requested"]["source_poll_tail_ns"], 500000)
         self.assertEqual(result["experiment"]["requested"]["source_encoding_mode"], "prepared")
         self.assertEqual(result["experiment"]["requested"]["audit_writer_mode"], "split")
         self.assertEqual(self.parent.affinity, [0, 1, 2, 3])

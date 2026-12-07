@@ -1,0 +1,1775 @@
+{
+  "format_version": 1,
+  "status": {
+    "benchmark_unchanged": true,
+    "runs": [
+      {
+        "arrivals": {
+          "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+          "buckets": {
+            "100ms": {
+              "allowed_max_count": 314,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 50,
+              "max_count": 250,
+              "max_count_to_target": 1,
+              "target_count": 250,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 100000000
+            },
+            "10ms": {
+              "allowed_max_count": 51,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 500,
+              "max_count": 25,
+              "max_count_to_target": 1,
+              "target_count": 25,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 10000000
+            }
+          },
+          "checks": {
+            "100ms_full_bucket_present": true,
+            "100ms_peak_within_limit": true,
+            "10ms_full_bucket_present": true,
+            "10ms_peak_within_limit": true,
+            "lateness_p99_within_limit": true,
+            "rate_known": true,
+            "scheduled_count_matches_rate": true,
+            "zero_early": true,
+            "zero_outside_window": true,
+            "zero_unsent": true
+          },
+          "counts": {
+            "early": 0,
+            "outside_window": 0,
+            "scheduled": 12500,
+            "sent": 12500,
+            "unsent": 0
+          },
+          "expected_rate_per_second": 2500,
+          "expected_scheduled_count": 12500,
+          "interarrival_ns": {
+            "count": 12499,
+            "max": 418600,
+            "mean": 399999.7999839987,
+            "min": 381100,
+            "p50": 400000,
+            "p95": 400300,
+            "p99": 400600
+          },
+          "lateness_ns": {
+            "count": 12500,
+            "max": 19100,
+            "mean": 317.688,
+            "min": 0,
+            "p50": 300,
+            "p95": 600,
+            "p99": 900
+          },
+          "policy": "constant_arrival_v1",
+          "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+          "short_gaps": {
+            "below_100us_count": 0,
+            "below_100us_fraction": 0,
+            "below_quarter_nominal_count": 0
+          },
+          "status": "passed",
+          "thresholds": {
+            "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+            "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+            "lateness_p99_max_ns": 10000000
+          },
+          "valid": true
+        },
+        "block": 0,
+        "cpu_ns": 5000000000,
+        "eligible_for_serving_capacity": false,
+        "poll_calls": 13632855,
+        "raw_starts_sha256": "0ed363db137e9368ee20e361c3b156fc5a9d8a097841c4550f8cf81b7e3a437a",
+        "tail_ns": 500000,
+        "wall_ns": 5099586700
+      },
+      {
+        "arrivals": {
+          "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+          "buckets": {
+            "100ms": {
+              "allowed_max_count": 314,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 50,
+              "max_count": 251,
+              "max_count_to_target": 1.004,
+              "target_count": 250,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 100000000
+            },
+            "10ms": {
+              "allowed_max_count": 51,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 500,
+              "max_count": 26,
+              "max_count_to_target": 1.04,
+              "target_count": 25,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 10000000
+            }
+          },
+          "checks": {
+            "100ms_full_bucket_present": true,
+            "100ms_peak_within_limit": true,
+            "10ms_full_bucket_present": true,
+            "10ms_peak_within_limit": true,
+            "lateness_p99_within_limit": true,
+            "rate_known": true,
+            "scheduled_count_matches_rate": true,
+            "zero_early": true,
+            "zero_outside_window": true,
+            "zero_unsent": true
+          },
+          "counts": {
+            "early": 0,
+            "outside_window": 0,
+            "scheduled": 12500,
+            "sent": 12500,
+            "unsent": 0
+          },
+          "expected_rate_per_second": 2500,
+          "expected_scheduled_count": 12500,
+          "interarrival_ns": {
+            "count": 12499,
+            "max": 1278800,
+            "mean": 399983.1026482119,
+            "min": 500,
+            "p50": 497800,
+            "p95": 526100,
+            "p99": 656900
+          },
+          "lateness_ns": {
+            "count": 12500,
+            "max": 989700,
+            "mean": 247644.136,
+            "min": 600,
+            "p50": 248900,
+            "p95": 462300,
+            "p99": 495800
+          },
+          "policy": "constant_arrival_v1",
+          "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+          "short_gaps": {
+            "below_100us_count": 2540,
+            "below_100us_fraction": 0.20321625730058404,
+            "below_quarter_nominal_count": 2540
+          },
+          "status": "passed",
+          "thresholds": {
+            "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+            "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+            "lateness_p99_max_ns": 10000000
+          },
+          "valid": true
+        },
+        "block": 0,
+        "cpu_ns": 109375000,
+        "eligible_for_serving_capacity": false,
+        "poll_calls": 9976,
+        "raw_starts_sha256": "58c1cf3da23fa3d5b8605380da16dca9b0d289c2f1ad4401624a02fb79a441f9",
+        "tail_ns": 0,
+        "wall_ns": 5099906900
+      },
+      {
+        "arrivals": {
+          "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+          "buckets": {
+            "100ms": {
+              "allowed_max_count": 314,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 50,
+              "max_count": 251,
+              "max_count_to_target": 1.004,
+              "target_count": 250,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 100000000
+            },
+            "10ms": {
+              "allowed_max_count": 51,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 500,
+              "max_count": 26,
+              "max_count_to_target": 1.04,
+              "target_count": 25,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 10000000
+            }
+          },
+          "checks": {
+            "100ms_full_bucket_present": true,
+            "100ms_peak_within_limit": true,
+            "10ms_full_bucket_present": true,
+            "10ms_peak_within_limit": true,
+            "lateness_p99_within_limit": true,
+            "rate_known": true,
+            "scheduled_count_matches_rate": true,
+            "zero_early": true,
+            "zero_outside_window": true,
+            "zero_unsent": true
+          },
+          "counts": {
+            "early": 0,
+            "outside_window": 0,
+            "scheduled": 12500,
+            "sent": 12500,
+            "unsent": 0
+          },
+          "expected_rate_per_second": 2500,
+          "expected_scheduled_count": 12500,
+          "interarrival_ns": {
+            "count": 12499,
+            "max": 2133400,
+            "mean": 400012.7050164013,
+            "min": 500,
+            "p50": 497700,
+            "p95": 526300,
+            "p99": 674800
+          },
+          "lateness_ns": {
+            "count": 12500,
+            "max": 1952000,
+            "mean": 249607.36,
+            "min": 200,
+            "p50": 251000,
+            "p95": 468100,
+            "p99": 504200
+          },
+          "policy": "constant_arrival_v1",
+          "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+          "short_gaps": {
+            "below_100us_count": 2544,
+            "below_100us_fraction": 0.2035362829026322,
+            "below_quarter_nominal_count": 2544
+          },
+          "status": "passed",
+          "thresholds": {
+            "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+            "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+            "lateness_p99_max_ns": 10000000
+          },
+          "valid": true
+        },
+        "block": 1,
+        "cpu_ns": 234375000,
+        "eligible_for_serving_capacity": false,
+        "poll_calls": 9988,
+        "raw_starts_sha256": "fb4cb8b661d8cb9238a69f50965d58ce1f4be8f633b2aa6011474c8ad83eeadb",
+        "tail_ns": 0,
+        "wall_ns": 5099914500
+      },
+      {
+        "arrivals": {
+          "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+          "buckets": {
+            "100ms": {
+              "allowed_max_count": 314,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 50,
+              "max_count": 250,
+              "max_count_to_target": 1,
+              "target_count": 250,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 100000000
+            },
+            "10ms": {
+              "allowed_max_count": 51,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 500,
+              "max_count": 25,
+              "max_count_to_target": 1,
+              "target_count": 25,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 10000000
+            }
+          },
+          "checks": {
+            "100ms_full_bucket_present": true,
+            "100ms_peak_within_limit": true,
+            "10ms_full_bucket_present": true,
+            "10ms_peak_within_limit": true,
+            "lateness_p99_within_limit": true,
+            "rate_known": true,
+            "scheduled_count_matches_rate": true,
+            "zero_early": true,
+            "zero_outside_window": true,
+            "zero_unsent": true
+          },
+          "counts": {
+            "early": 0,
+            "outside_window": 0,
+            "scheduled": 12500,
+            "sent": 12500,
+            "unsent": 0
+          },
+          "expected_rate_per_second": 2500,
+          "expected_scheduled_count": 12500,
+          "interarrival_ns": {
+            "count": 12499,
+            "max": 598900,
+            "mean": 399999.9519961597,
+            "min": 200800,
+            "p50": 400000,
+            "p95": 400500,
+            "p99": 410700
+          },
+          "lateness_ns": {
+            "count": 12500,
+            "max": 199500,
+            "mean": 1160.472,
+            "min": 0,
+            "p50": 500,
+            "p95": 900,
+            "p99": 11200
+          },
+          "policy": "constant_arrival_v1",
+          "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+          "short_gaps": {
+            "below_100us_count": 0,
+            "below_100us_fraction": 0,
+            "below_quarter_nominal_count": 0
+          },
+          "status": "passed",
+          "thresholds": {
+            "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+            "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+            "lateness_p99_max_ns": 10000000
+          },
+          "valid": true
+        },
+        "block": 1,
+        "cpu_ns": 4906250000,
+        "eligible_for_serving_capacity": false,
+        "poll_calls": 11277877,
+        "raw_starts_sha256": "b4c71f8559a10f9aabebc9189f46ffb4c0bf007b8f284cb90a4b7975378b4960",
+        "tail_ns": 500000,
+        "wall_ns": 5099598000
+      },
+      {
+        "arrivals": {
+          "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+          "buckets": {
+            "100ms": {
+              "allowed_max_count": 314,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 50,
+              "max_count": 251,
+              "max_count_to_target": 1.004,
+              "target_count": 250,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 100000000
+            },
+            "10ms": {
+              "allowed_max_count": 51,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 500,
+              "max_count": 26,
+              "max_count_to_target": 1.04,
+              "target_count": 25,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 10000000
+            }
+          },
+          "checks": {
+            "100ms_full_bucket_present": true,
+            "100ms_peak_within_limit": true,
+            "10ms_full_bucket_present": true,
+            "10ms_peak_within_limit": true,
+            "lateness_p99_within_limit": true,
+            "rate_known": true,
+            "scheduled_count_matches_rate": true,
+            "zero_early": true,
+            "zero_outside_window": true,
+            "zero_unsent": true
+          },
+          "counts": {
+            "early": 0,
+            "outside_window": 0,
+            "scheduled": 12500,
+            "sent": 12500,
+            "unsent": 0
+          },
+          "expected_rate_per_second": 2500,
+          "expected_scheduled_count": 12500,
+          "interarrival_ns": {
+            "count": 12499,
+            "max": 1257000,
+            "mean": 399995.19961596926,
+            "min": 400,
+            "p50": 497700,
+            "p95": 527200,
+            "p99": 667000
+          },
+          "lateness_ns": {
+            "count": 12500,
+            "max": 928200,
+            "mean": 257492.096,
+            "min": 300,
+            "p50": 261100,
+            "p95": 476000,
+            "p99": 512300
+          },
+          "policy": "constant_arrival_v1",
+          "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+          "short_gaps": {
+            "below_100us_count": 2545,
+            "below_100us_fraction": 0.20361628930314424,
+            "below_quarter_nominal_count": 2545
+          },
+          "status": "passed",
+          "thresholds": {
+            "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+            "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+            "lateness_p99_max_ns": 10000000
+          },
+          "valid": true
+        },
+        "block": 2,
+        "cpu_ns": 265625000,
+        "eligible_for_serving_capacity": false,
+        "poll_calls": 10000,
+        "raw_starts_sha256": "62cf404e51bd422f6d49188da4a94d8101dbd0554ec553534f1e1799d4b59034",
+        "tail_ns": 0,
+        "wall_ns": 5099732300
+      },
+      {
+        "arrivals": {
+          "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+          "buckets": {
+            "100ms": {
+              "allowed_max_count": 314,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 50,
+              "max_count": 250,
+              "max_count_to_target": 1,
+              "target_count": 250,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 100000000
+            },
+            "10ms": {
+              "allowed_max_count": 51,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 500,
+              "max_count": 25,
+              "max_count_to_target": 1,
+              "target_count": 25,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 10000000
+            }
+          },
+          "checks": {
+            "100ms_full_bucket_present": true,
+            "100ms_peak_within_limit": true,
+            "10ms_full_bucket_present": true,
+            "10ms_peak_within_limit": true,
+            "lateness_p99_within_limit": true,
+            "rate_known": true,
+            "scheduled_count_matches_rate": true,
+            "zero_early": true,
+            "zero_outside_window": true,
+            "zero_unsent": true
+          },
+          "counts": {
+            "early": 0,
+            "outside_window": 0,
+            "scheduled": 12500,
+            "sent": 12500,
+            "unsent": 0
+          },
+          "expected_rate_per_second": 2500,
+          "expected_scheduled_count": 12500,
+          "interarrival_ns": {
+            "count": 12499,
+            "max": 717900,
+            "mean": 399999.97599807987,
+            "min": 81900,
+            "p50": 400000,
+            "p95": 400500,
+            "p99": 407700
+          },
+          "lateness_ns": {
+            "count": 12500,
+            "max": 318400,
+            "mean": 1057.272,
+            "min": 0,
+            "p50": 400,
+            "p95": 800,
+            "p99": 7900
+          },
+          "policy": "constant_arrival_v1",
+          "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+          "short_gaps": {
+            "below_100us_count": 1,
+            "below_100us_fraction": 0.00008000640051204096,
+            "below_quarter_nominal_count": 1
+          },
+          "status": "passed",
+          "thresholds": {
+            "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+            "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+            "lateness_p99_max_ns": 10000000
+          },
+          "valid": true
+        },
+        "block": 2,
+        "cpu_ns": 4953125000,
+        "eligible_for_serving_capacity": false,
+        "poll_calls": 11866141,
+        "raw_starts_sha256": "81fc562debae4dfd41eb4561540eb6bfc1f6477142bb1aee6eb86ebf4c3dde40",
+        "tail_ns": 500000,
+        "wall_ns": 5099595000
+      },
+      {
+        "arrivals": {
+          "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+          "buckets": {
+            "100ms": {
+              "allowed_max_count": 314,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 50,
+              "max_count": 250,
+              "max_count_to_target": 1,
+              "target_count": 250,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 100000000
+            },
+            "10ms": {
+              "allowed_max_count": 51,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 500,
+              "max_count": 25,
+              "max_count_to_target": 1,
+              "target_count": 25,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 10000000
+            }
+          },
+          "checks": {
+            "100ms_full_bucket_present": true,
+            "100ms_peak_within_limit": true,
+            "10ms_full_bucket_present": true,
+            "10ms_peak_within_limit": true,
+            "lateness_p99_within_limit": true,
+            "rate_known": true,
+            "scheduled_count_matches_rate": true,
+            "zero_early": true,
+            "zero_outside_window": true,
+            "zero_unsent": true
+          },
+          "counts": {
+            "early": 0,
+            "outside_window": 0,
+            "scheduled": 12500,
+            "sent": 12500,
+            "unsent": 0
+          },
+          "expected_rate_per_second": 2500,
+          "expected_scheduled_count": 12500,
+          "interarrival_ns": {
+            "count": 12499,
+            "max": 641900,
+            "mean": 399994.59956796543,
+            "min": 158100,
+            "p50": 400000,
+            "p95": 400500,
+            "p99": 407300
+          },
+          "lateness_ns": {
+            "count": 12500,
+            "max": 242200,
+            "mean": 1155.872,
+            "min": 0,
+            "p50": 400,
+            "p95": 800,
+            "p99": 7700
+          },
+          "policy": "constant_arrival_v1",
+          "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+          "short_gaps": {
+            "below_100us_count": 0,
+            "below_100us_fraction": 0,
+            "below_quarter_nominal_count": 0
+          },
+          "status": "passed",
+          "thresholds": {
+            "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+            "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+            "lateness_p99_max_ns": 10000000
+          },
+          "valid": true
+        },
+        "block": 3,
+        "cpu_ns": 4921875000,
+        "eligible_for_serving_capacity": false,
+        "poll_calls": 10609589,
+        "raw_starts_sha256": "65dc2d4ec4b5b341a574eb7ba1fe953460431489378cb49f7069c507cfb4e270",
+        "tail_ns": 500000,
+        "wall_ns": 5099596900
+      },
+      {
+        "arrivals": {
+          "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+          "buckets": {
+            "100ms": {
+              "allowed_max_count": 314,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 50,
+              "max_count": 251,
+              "max_count_to_target": 1.004,
+              "target_count": 250,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 100000000
+            },
+            "10ms": {
+              "allowed_max_count": 51,
+              "buckets_exceeding_limit": 0,
+              "full_bucket_count": 500,
+              "max_count": 26,
+              "max_count_to_target": 1.04,
+              "target_count": 25,
+              "trailing_partial": {
+                "duration_ns": 0,
+                "sent_count": 0
+              },
+              "width_ns": 10000000
+            }
+          },
+          "checks": {
+            "100ms_full_bucket_present": true,
+            "100ms_peak_within_limit": true,
+            "10ms_full_bucket_present": true,
+            "10ms_peak_within_limit": true,
+            "lateness_p99_within_limit": true,
+            "rate_known": true,
+            "scheduled_count_matches_rate": true,
+            "zero_early": true,
+            "zero_outside_window": true,
+            "zero_unsent": true
+          },
+          "counts": {
+            "early": 0,
+            "outside_window": 0,
+            "scheduled": 12500,
+            "sent": 12500,
+            "unsent": 0
+          },
+          "expected_rate_per_second": 2500,
+          "expected_scheduled_count": 12500,
+          "interarrival_ns": {
+            "count": 12499,
+            "max": 1483600,
+            "mean": 399990.9192735419,
+            "min": 500,
+            "p50": 497800,
+            "p95": 525800,
+            "p99": 671200
+          },
+          "lateness_ns": {
+            "count": 12500,
+            "max": 1084600,
+            "mean": 242015,
+            "min": 100,
+            "p50": 228400,
+            "p95": 468900,
+            "p99": 504700
+          },
+          "policy": "constant_arrival_v1",
+          "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+          "short_gaps": {
+            "below_100us_count": 2542,
+            "below_100us_fraction": 0.20337627010160814,
+            "below_quarter_nominal_count": 2542
+          },
+          "status": "passed",
+          "thresholds": {
+            "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+            "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+            "lateness_p99_max_ns": 10000000
+          },
+          "valid": true
+        },
+        "block": 3,
+        "cpu_ns": 78125000,
+        "eligible_for_serving_capacity": false,
+        "poll_calls": 9992,
+        "raw_starts_sha256": "6228d2bb834a9ae565749003c7ef83abb807ce5720ea74803847fd66f40e844b",
+        "tail_ns": 0,
+        "wall_ns": 5099707200
+      }
+    ]
+  },
+  "scope": "One Windows host; idle native Producer without bootstrap, queued messages or callbacks. No model, collector, encoding, capture or service endpoint.",
+  "input_evidence": {
+    "plan": {
+      "path": "artifacts/native-poll-tail-calibration-v1/plan.json",
+      "bytes": 790,
+      "sha256": "04a6b377064769792239b7f49ae268b790f535efdac315752210e641197c9cb7"
+    },
+    "status": {
+      "path": "artifacts/native-poll-tail-calibration-v1/status.json",
+      "bytes": 15186,
+      "sha256": "8d6c7129b1642d6f555da0dc55f21a68571835e7bad929673483ddb7ae891072"
+    },
+    "executed_archived_driver": {
+      "path": "artifacts/calibrate_native_poll_tail.py",
+      "bytes": 3408,
+      "sha256": "527d97700a90a4adc3bfa414e3d275828acf385f689dd8146692c73e37f48b9e"
+    },
+    "benchmark_source": {
+      "path": "ctr_platform/benchmark.py",
+      "bytes": 33944,
+      "sha256": "f55a612cd73288ae539d262f3383e2f664d563a8cac11b6a402060075e24038a"
+    },
+    "cases": [
+      {
+        "case": {
+          "path": "artifacts/native-poll-tail-calibration-v1/case-1.json",
+          "bytes": 1876,
+          "sha256": "772bc82ab0bd56d7bca44cac01b22ea2bc80ed720dd13e06e5ba4d27c59cdbbc"
+        },
+        "raw_starts": {
+          "path": "artifacts/native-poll-tail-calibration-v1/starts-0-500000.bin",
+          "bytes": 100000,
+          "sha256": "0ed363db137e9368ee20e361c3b156fc5a9d8a097841c4550f8cf81b7e3a437a"
+        }
+      },
+      {
+        "case": {
+          "path": "artifacts/native-poll-tail-calibration-v1/case-2.json",
+          "bytes": 1904,
+          "sha256": "18f02975e63203c36d6725c5c4d217b3e8d0bb8d9bfdecc3682b3a796cbdef40"
+        },
+        "raw_starts": {
+          "path": "artifacts/native-poll-tail-calibration-v1/starts-0-0.bin",
+          "bytes": 100000,
+          "sha256": "58c1cf3da23fa3d5b8605380da16dca9b0d289c2f1ad4401624a02fb79a441f9"
+        }
+      },
+      {
+        "case": {
+          "path": "artifacts/native-poll-tail-calibration-v1/case-3.json",
+          "bytes": 1903,
+          "sha256": "cbea1cbae4db4812c95101f504e58b63edb7d09e910070b3ad50465849a0abd4"
+        },
+        "raw_starts": {
+          "path": "artifacts/native-poll-tail-calibration-v1/starts-1-0.bin",
+          "bytes": 100000,
+          "sha256": "fb4cb8b661d8cb9238a69f50965d58ce1f4be8f633b2aa6011474c8ad83eeadb"
+        }
+      },
+      {
+        "case": {
+          "path": "artifacts/native-poll-tail-calibration-v1/case-4.json",
+          "bytes": 1880,
+          "sha256": "c7add0a1aaa5a2f958634d02a1c7d4e7f33ed9a82410170d63764be81bd35e73"
+        },
+        "raw_starts": {
+          "path": "artifacts/native-poll-tail-calibration-v1/starts-1-500000.bin",
+          "bytes": 100000,
+          "sha256": "b4c71f8559a10f9aabebc9189f46ffb4c0bf007b8f284cb90a4b7975378b4960"
+        }
+      },
+      {
+        "case": {
+          "path": "artifacts/native-poll-tail-calibration-v1/case-5.json",
+          "bytes": 1906,
+          "sha256": "7c12e8b6645f1445ede4a30c38a58bc52f258210c2ca378783433bc94a78e9c9"
+        },
+        "raw_starts": {
+          "path": "artifacts/native-poll-tail-calibration-v1/starts-2-0.bin",
+          "bytes": 100000,
+          "sha256": "62cf404e51bd422f6d49188da4a94d8101dbd0554ec553534f1e1799d4b59034"
+        }
+      },
+      {
+        "case": {
+          "path": "artifacts/native-poll-tail-calibration-v1/case-6.json",
+          "bytes": 1897,
+          "sha256": "0b8524af1887524c2a9c76da4f57d4578c2d8672a1618d42de10483a62286429"
+        },
+        "raw_starts": {
+          "path": "artifacts/native-poll-tail-calibration-v1/starts-2-500000.bin",
+          "bytes": 100000,
+          "sha256": "81fc562debae4dfd41eb4561540eb6bfc1f6477142bb1aee6eb86ebf4c3dde40"
+        }
+      },
+      {
+        "case": {
+          "path": "artifacts/native-poll-tail-calibration-v1/case-7.json",
+          "bytes": 1880,
+          "sha256": "1a356b17ceecd566a531527e8170d17e9e1f9f501001f6e0c4ca32642c5a4ee3"
+        },
+        "raw_starts": {
+          "path": "artifacts/native-poll-tail-calibration-v1/starts-3-500000.bin",
+          "bytes": 100000,
+          "sha256": "65dc2d4ec4b5b341a574eb7ba1fe953460431489378cb49f7069c507cfb4e270"
+        }
+      },
+      {
+        "case": {
+          "path": "artifacts/native-poll-tail-calibration-v1/case-8.json",
+          "bytes": 1902,
+          "sha256": "ac05e519292a2eff22fdce91ff62d9e255bf1a439fc8bbd105de54b2ad85d066"
+        },
+        "raw_starts": {
+          "path": "artifacts/native-poll-tail-calibration-v1/starts-3-0.bin",
+          "bytes": 100000,
+          "sha256": "6228d2bb834a9ae565749003c7ef83abb807ce5720ea74803847fd66f40e844b"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "affinity": [
+      8,
+      10,
+      12,
+      14
+    ],
+    "benchmark_sha256": "f55a612cd73288ae539d262f3383e2f664d563a8cac11b6a402060075e24038a",
+    "confluent_kafka": "2.16.2",
+    "driver_sha256": "527d97700a90a4adc3bfa414e3d275828acf385f689dd8146692c73e37f48b9e",
+    "duration_seconds": 5,
+    "intended": 12500,
+    "librdkafka": [
+      "2.16.0",
+      34603263
+    ],
+    "python": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+    "rate": 2500,
+    "schedule": [
+      {
+        "block": 0,
+        "tail_ns": 500000
+      },
+      {
+        "block": 0,
+        "tail_ns": 0
+      },
+      {
+        "block": 1,
+        "tail_ns": 0
+      },
+      {
+        "block": 1,
+        "tail_ns": 500000
+      },
+      {
+        "block": 2,
+        "tail_ns": 0
+      },
+      {
+        "block": 2,
+        "tail_ns": 500000
+      },
+      {
+        "block": 3,
+        "tail_ns": 500000
+      },
+      {
+        "block": 3,
+        "tail_ns": 0
+      }
+    ],
+    "scope": "Idle native Producer with no bootstrap/no messages/callbacks, no model/collector/audit capture. Calibration does not bound real callback or GIL delays; not serving capacity."
+  },
+  "observations": [
+    {
+      "arrivals": {
+        "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+        "buckets": {
+          "100ms": {
+            "allowed_max_count": 314,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 50,
+            "max_count": 250,
+            "max_count_to_target": 1,
+            "target_count": 250,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 100000000
+          },
+          "10ms": {
+            "allowed_max_count": 51,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 500,
+            "max_count": 25,
+            "max_count_to_target": 1,
+            "target_count": 25,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 10000000
+          }
+        },
+        "checks": {
+          "100ms_full_bucket_present": true,
+          "100ms_peak_within_limit": true,
+          "10ms_full_bucket_present": true,
+          "10ms_peak_within_limit": true,
+          "lateness_p99_within_limit": true,
+          "rate_known": true,
+          "scheduled_count_matches_rate": true,
+          "zero_early": true,
+          "zero_outside_window": true,
+          "zero_unsent": true
+        },
+        "counts": {
+          "early": 0,
+          "outside_window": 0,
+          "scheduled": 12500,
+          "sent": 12500,
+          "unsent": 0
+        },
+        "expected_rate_per_second": 2500,
+        "expected_scheduled_count": 12500,
+        "interarrival_ns": {
+          "count": 12499,
+          "max": 418600,
+          "mean": 399999.7999839987,
+          "min": 381100,
+          "p50": 400000,
+          "p95": 400300,
+          "p99": 400600
+        },
+        "lateness_ns": {
+          "count": 12500,
+          "max": 19100,
+          "mean": 317.688,
+          "min": 0,
+          "p50": 300,
+          "p95": 600,
+          "p99": 900
+        },
+        "policy": "constant_arrival_v1",
+        "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+        "short_gaps": {
+          "below_100us_count": 0,
+          "below_100us_fraction": 0,
+          "below_quarter_nominal_count": 0
+        },
+        "status": "passed",
+        "thresholds": {
+          "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+          "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+          "lateness_p99_max_ns": 10000000
+        },
+        "valid": true
+      },
+      "block": 0,
+      "cpu_ns": 5000000000,
+      "eligible_for_serving_capacity": false,
+      "poll_calls": 13632855,
+      "raw_starts_sha256": "0ed363db137e9368ee20e361c3b156fc5a9d8a097841c4550f8cf81b7e3a437a",
+      "tail_ns": 500000,
+      "wall_ns": 5099586700,
+      "derived_average_process_cores_over_recorded_wall": 0.9804716135133069
+    },
+    {
+      "arrivals": {
+        "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+        "buckets": {
+          "100ms": {
+            "allowed_max_count": 314,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 50,
+            "max_count": 251,
+            "max_count_to_target": 1.004,
+            "target_count": 250,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 100000000
+          },
+          "10ms": {
+            "allowed_max_count": 51,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 500,
+            "max_count": 26,
+            "max_count_to_target": 1.04,
+            "target_count": 25,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 10000000
+          }
+        },
+        "checks": {
+          "100ms_full_bucket_present": true,
+          "100ms_peak_within_limit": true,
+          "10ms_full_bucket_present": true,
+          "10ms_peak_within_limit": true,
+          "lateness_p99_within_limit": true,
+          "rate_known": true,
+          "scheduled_count_matches_rate": true,
+          "zero_early": true,
+          "zero_outside_window": true,
+          "zero_unsent": true
+        },
+        "counts": {
+          "early": 0,
+          "outside_window": 0,
+          "scheduled": 12500,
+          "sent": 12500,
+          "unsent": 0
+        },
+        "expected_rate_per_second": 2500,
+        "expected_scheduled_count": 12500,
+        "interarrival_ns": {
+          "count": 12499,
+          "max": 1278800,
+          "mean": 399983.1026482119,
+          "min": 500,
+          "p50": 497800,
+          "p95": 526100,
+          "p99": 656900
+        },
+        "lateness_ns": {
+          "count": 12500,
+          "max": 989700,
+          "mean": 247644.136,
+          "min": 600,
+          "p50": 248900,
+          "p95": 462300,
+          "p99": 495800
+        },
+        "policy": "constant_arrival_v1",
+        "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+        "short_gaps": {
+          "below_100us_count": 2540,
+          "below_100us_fraction": 0.20321625730058404,
+          "below_quarter_nominal_count": 2540
+        },
+        "status": "passed",
+        "thresholds": {
+          "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+          "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+          "lateness_p99_max_ns": 10000000
+        },
+        "valid": true
+      },
+      "block": 0,
+      "cpu_ns": 109375000,
+      "eligible_for_serving_capacity": false,
+      "poll_calls": 9976,
+      "raw_starts_sha256": "58c1cf3da23fa3d5b8605380da16dca9b0d289c2f1ad4401624a02fb79a441f9",
+      "tail_ns": 0,
+      "wall_ns": 5099906900,
+      "derived_average_process_cores_over_recorded_wall": 0.021446469934578608
+    },
+    {
+      "arrivals": {
+        "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+        "buckets": {
+          "100ms": {
+            "allowed_max_count": 314,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 50,
+            "max_count": 251,
+            "max_count_to_target": 1.004,
+            "target_count": 250,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 100000000
+          },
+          "10ms": {
+            "allowed_max_count": 51,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 500,
+            "max_count": 26,
+            "max_count_to_target": 1.04,
+            "target_count": 25,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 10000000
+          }
+        },
+        "checks": {
+          "100ms_full_bucket_present": true,
+          "100ms_peak_within_limit": true,
+          "10ms_full_bucket_present": true,
+          "10ms_peak_within_limit": true,
+          "lateness_p99_within_limit": true,
+          "rate_known": true,
+          "scheduled_count_matches_rate": true,
+          "zero_early": true,
+          "zero_outside_window": true,
+          "zero_unsent": true
+        },
+        "counts": {
+          "early": 0,
+          "outside_window": 0,
+          "scheduled": 12500,
+          "sent": 12500,
+          "unsent": 0
+        },
+        "expected_rate_per_second": 2500,
+        "expected_scheduled_count": 12500,
+        "interarrival_ns": {
+          "count": 12499,
+          "max": 2133400,
+          "mean": 400012.7050164013,
+          "min": 500,
+          "p50": 497700,
+          "p95": 526300,
+          "p99": 674800
+        },
+        "lateness_ns": {
+          "count": 12500,
+          "max": 1952000,
+          "mean": 249607.36,
+          "min": 200,
+          "p50": 251000,
+          "p95": 468100,
+          "p99": 504200
+        },
+        "policy": "constant_arrival_v1",
+        "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+        "short_gaps": {
+          "below_100us_count": 2544,
+          "below_100us_fraction": 0.2035362829026322,
+          "below_quarter_nominal_count": 2544
+        },
+        "status": "passed",
+        "thresholds": {
+          "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+          "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+          "lateness_p99_max_ns": 10000000
+        },
+        "valid": true
+      },
+      "block": 1,
+      "cpu_ns": 234375000,
+      "eligible_for_serving_capacity": false,
+      "poll_calls": 9988,
+      "raw_starts_sha256": "fb4cb8b661d8cb9238a69f50965d58ce1f4be8f633b2aa6011474c8ad83eeadb",
+      "tail_ns": 0,
+      "wall_ns": 5099914500,
+      "derived_average_process_cores_over_recorded_wall": 0.045956652802708754
+    },
+    {
+      "arrivals": {
+        "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+        "buckets": {
+          "100ms": {
+            "allowed_max_count": 314,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 50,
+            "max_count": 250,
+            "max_count_to_target": 1,
+            "target_count": 250,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 100000000
+          },
+          "10ms": {
+            "allowed_max_count": 51,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 500,
+            "max_count": 25,
+            "max_count_to_target": 1,
+            "target_count": 25,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 10000000
+          }
+        },
+        "checks": {
+          "100ms_full_bucket_present": true,
+          "100ms_peak_within_limit": true,
+          "10ms_full_bucket_present": true,
+          "10ms_peak_within_limit": true,
+          "lateness_p99_within_limit": true,
+          "rate_known": true,
+          "scheduled_count_matches_rate": true,
+          "zero_early": true,
+          "zero_outside_window": true,
+          "zero_unsent": true
+        },
+        "counts": {
+          "early": 0,
+          "outside_window": 0,
+          "scheduled": 12500,
+          "sent": 12500,
+          "unsent": 0
+        },
+        "expected_rate_per_second": 2500,
+        "expected_scheduled_count": 12500,
+        "interarrival_ns": {
+          "count": 12499,
+          "max": 598900,
+          "mean": 399999.9519961597,
+          "min": 200800,
+          "p50": 400000,
+          "p95": 400500,
+          "p99": 410700
+        },
+        "lateness_ns": {
+          "count": 12500,
+          "max": 199500,
+          "mean": 1160.472,
+          "min": 0,
+          "p50": 500,
+          "p95": 900,
+          "p99": 11200
+        },
+        "policy": "constant_arrival_v1",
+        "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+        "short_gaps": {
+          "below_100us_count": 0,
+          "below_100us_fraction": 0,
+          "below_quarter_nominal_count": 0
+        },
+        "status": "passed",
+        "thresholds": {
+          "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+          "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+          "lateness_p99_max_ns": 10000000
+        },
+        "valid": true
+      },
+      "block": 1,
+      "cpu_ns": 4906250000,
+      "eligible_for_serving_capacity": false,
+      "poll_calls": 11277877,
+      "raw_starts_sha256": "b4c71f8559a10f9aabebc9189f46ffb4c0bf007b8f284cb90a4b7975378b4960",
+      "tail_ns": 500000,
+      "wall_ns": 5099598000,
+      "derived_average_process_cores_over_recorded_wall": 0.9620856389072237
+    },
+    {
+      "arrivals": {
+        "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+        "buckets": {
+          "100ms": {
+            "allowed_max_count": 314,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 50,
+            "max_count": 251,
+            "max_count_to_target": 1.004,
+            "target_count": 250,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 100000000
+          },
+          "10ms": {
+            "allowed_max_count": 51,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 500,
+            "max_count": 26,
+            "max_count_to_target": 1.04,
+            "target_count": 25,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 10000000
+          }
+        },
+        "checks": {
+          "100ms_full_bucket_present": true,
+          "100ms_peak_within_limit": true,
+          "10ms_full_bucket_present": true,
+          "10ms_peak_within_limit": true,
+          "lateness_p99_within_limit": true,
+          "rate_known": true,
+          "scheduled_count_matches_rate": true,
+          "zero_early": true,
+          "zero_outside_window": true,
+          "zero_unsent": true
+        },
+        "counts": {
+          "early": 0,
+          "outside_window": 0,
+          "scheduled": 12500,
+          "sent": 12500,
+          "unsent": 0
+        },
+        "expected_rate_per_second": 2500,
+        "expected_scheduled_count": 12500,
+        "interarrival_ns": {
+          "count": 12499,
+          "max": 1257000,
+          "mean": 399995.19961596926,
+          "min": 400,
+          "p50": 497700,
+          "p95": 527200,
+          "p99": 667000
+        },
+        "lateness_ns": {
+          "count": 12500,
+          "max": 928200,
+          "mean": 257492.096,
+          "min": 300,
+          "p50": 261100,
+          "p95": 476000,
+          "p99": 512300
+        },
+        "policy": "constant_arrival_v1",
+        "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+        "short_gaps": {
+          "below_100us_count": 2545,
+          "below_100us_fraction": 0.20361628930314424,
+          "below_quarter_nominal_count": 2545
+        },
+        "status": "passed",
+        "thresholds": {
+          "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+          "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+          "lateness_p99_max_ns": 10000000
+        },
+        "valid": true
+      },
+      "block": 2,
+      "cpu_ns": 265625000,
+      "eligible_for_serving_capacity": false,
+      "poll_calls": 10000,
+      "raw_starts_sha256": "62cf404e51bd422f6d49188da4a94d8101dbd0554ec553534f1e1799d4b59034",
+      "tail_ns": 0,
+      "wall_ns": 5099732300,
+      "derived_average_process_cores_over_recorded_wall": 0.05208606734122103
+    },
+    {
+      "arrivals": {
+        "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+        "buckets": {
+          "100ms": {
+            "allowed_max_count": 314,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 50,
+            "max_count": 250,
+            "max_count_to_target": 1,
+            "target_count": 250,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 100000000
+          },
+          "10ms": {
+            "allowed_max_count": 51,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 500,
+            "max_count": 25,
+            "max_count_to_target": 1,
+            "target_count": 25,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 10000000
+          }
+        },
+        "checks": {
+          "100ms_full_bucket_present": true,
+          "100ms_peak_within_limit": true,
+          "10ms_full_bucket_present": true,
+          "10ms_peak_within_limit": true,
+          "lateness_p99_within_limit": true,
+          "rate_known": true,
+          "scheduled_count_matches_rate": true,
+          "zero_early": true,
+          "zero_outside_window": true,
+          "zero_unsent": true
+        },
+        "counts": {
+          "early": 0,
+          "outside_window": 0,
+          "scheduled": 12500,
+          "sent": 12500,
+          "unsent": 0
+        },
+        "expected_rate_per_second": 2500,
+        "expected_scheduled_count": 12500,
+        "interarrival_ns": {
+          "count": 12499,
+          "max": 717900,
+          "mean": 399999.97599807987,
+          "min": 81900,
+          "p50": 400000,
+          "p95": 400500,
+          "p99": 407700
+        },
+        "lateness_ns": {
+          "count": 12500,
+          "max": 318400,
+          "mean": 1057.272,
+          "min": 0,
+          "p50": 400,
+          "p95": 800,
+          "p99": 7900
+        },
+        "policy": "constant_arrival_v1",
+        "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+        "short_gaps": {
+          "below_100us_count": 1,
+          "below_100us_fraction": 0.00008000640051204096,
+          "below_quarter_nominal_count": 1
+        },
+        "status": "passed",
+        "thresholds": {
+          "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+          "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+          "lateness_p99_max_ns": 10000000
+        },
+        "valid": true
+      },
+      "block": 2,
+      "cpu_ns": 4953125000,
+      "eligible_for_serving_capacity": false,
+      "poll_calls": 11866141,
+      "raw_starts_sha256": "81fc562debae4dfd41eb4561540eb6bfc1f6477142bb1aee6eb86ebf4c3dde40",
+      "tail_ns": 500000,
+      "wall_ns": 5099595000,
+      "derived_average_process_cores_over_recorded_wall": 0.9712781113009955
+    },
+    {
+      "arrivals": {
+        "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+        "buckets": {
+          "100ms": {
+            "allowed_max_count": 314,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 50,
+            "max_count": 250,
+            "max_count_to_target": 1,
+            "target_count": 250,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 100000000
+          },
+          "10ms": {
+            "allowed_max_count": 51,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 500,
+            "max_count": 25,
+            "max_count_to_target": 1,
+            "target_count": 25,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 10000000
+          }
+        },
+        "checks": {
+          "100ms_full_bucket_present": true,
+          "100ms_peak_within_limit": true,
+          "10ms_full_bucket_present": true,
+          "10ms_peak_within_limit": true,
+          "lateness_p99_within_limit": true,
+          "rate_known": true,
+          "scheduled_count_matches_rate": true,
+          "zero_early": true,
+          "zero_outside_window": true,
+          "zero_unsent": true
+        },
+        "counts": {
+          "early": 0,
+          "outside_window": 0,
+          "scheduled": 12500,
+          "sent": 12500,
+          "unsent": 0
+        },
+        "expected_rate_per_second": 2500,
+        "expected_scheduled_count": 12500,
+        "interarrival_ns": {
+          "count": 12499,
+          "max": 641900,
+          "mean": 399994.59956796543,
+          "min": 158100,
+          "p50": 400000,
+          "p95": 400500,
+          "p99": 407300
+        },
+        "lateness_ns": {
+          "count": 12500,
+          "max": 242200,
+          "mean": 1155.872,
+          "min": 0,
+          "p50": 400,
+          "p95": 800,
+          "p99": 7700
+        },
+        "policy": "constant_arrival_v1",
+        "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+        "short_gaps": {
+          "below_100us_count": 0,
+          "below_100us_fraction": 0,
+          "below_quarter_nominal_count": 0
+        },
+        "status": "passed",
+        "thresholds": {
+          "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+          "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+          "lateness_p99_max_ns": 10000000
+        },
+        "valid": true
+      },
+      "block": 3,
+      "cpu_ns": 4921875000,
+      "eligible_for_serving_capacity": false,
+      "poll_calls": 10609589,
+      "raw_starts_sha256": "65dc2d4ec4b5b341a574eb7ba1fe953460431489378cb49f7069c507cfb4e270",
+      "tail_ns": 500000,
+      "wall_ns": 5099596900,
+      "derived_average_process_cores_over_recorded_wall": 0.9651498140960906
+    },
+    {
+      "arrivals": {
+        "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+        "buckets": {
+          "100ms": {
+            "allowed_max_count": 314,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 50,
+            "max_count": 251,
+            "max_count_to_target": 1.004,
+            "target_count": 250,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 100000000
+          },
+          "10ms": {
+            "allowed_max_count": 51,
+            "buckets_exceeding_limit": 0,
+            "full_bucket_count": 500,
+            "max_count": 26,
+            "max_count_to_target": 1.04,
+            "target_count": 25,
+            "trailing_partial": {
+              "duration_ns": 0,
+              "sent_count": 0
+            },
+            "width_ns": 10000000
+          }
+        },
+        "checks": {
+          "100ms_full_bucket_present": true,
+          "100ms_peak_within_limit": true,
+          "10ms_full_bucket_present": true,
+          "10ms_peak_within_limit": true,
+          "lateness_p99_within_limit": true,
+          "rate_known": true,
+          "scheduled_count_matches_rate": true,
+          "zero_early": true,
+          "zero_outside_window": true,
+          "zero_unsent": true
+        },
+        "counts": {
+          "early": 0,
+          "outside_window": 0,
+          "scheduled": 12500,
+          "sent": 12500,
+          "unsent": 0
+        },
+        "expected_rate_per_second": 2500,
+        "expected_scheduled_count": 12500,
+        "interarrival_ns": {
+          "count": 12499,
+          "max": 1483600,
+          "mean": 399990.9192735419,
+          "min": 500,
+          "p50": 497800,
+          "p95": 525800,
+          "p99": 671200
+        },
+        "lateness_ns": {
+          "count": 12500,
+          "max": 1084600,
+          "mean": 242015,
+          "min": 100,
+          "p50": 228400,
+          "p95": 468900,
+          "p99": 504700
+        },
+        "policy": "constant_arrival_v1",
+        "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+        "short_gaps": {
+          "below_100us_count": 2542,
+          "below_100us_fraction": 0.20337627010160814,
+          "below_quarter_nominal_count": 2542
+        },
+        "status": "passed",
+        "thresholds": {
+          "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+          "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+          "lateness_p99_max_ns": 10000000
+        },
+        "valid": true
+      },
+      "block": 3,
+      "cpu_ns": 78125000,
+      "eligible_for_serving_capacity": false,
+      "poll_calls": 9992,
+      "raw_starts_sha256": "6228d2bb834a9ae565749003c7ef83abb807ce5720ea74803847fd66f40e844b",
+      "tail_ns": 0,
+      "wall_ns": 5099707200,
+      "derived_average_process_cores_over_recorded_wall": 0.015319506970910016
+    }
+  ],
+  "paired_tables": [
+    {
+      "block": 0,
+      "tail_first": true,
+      "zero": {
+        "p99_lateness_ns": 495800,
+        "max_lateness_ns": 989700,
+        "cpu_ns": 109375000,
+        "wall_ns": 5099906900,
+        "poll_calls": 9976
+      },
+      "tail500us": {
+        "p99_lateness_ns": 900,
+        "max_lateness_ns": 19100,
+        "cpu_ns": 5000000000,
+        "wall_ns": 5099586700,
+        "poll_calls": 13632855
+      }
+    },
+    {
+      "block": 1,
+      "tail_first": false,
+      "zero": {
+        "p99_lateness_ns": 504200,
+        "max_lateness_ns": 1952000,
+        "cpu_ns": 234375000,
+        "wall_ns": 5099914500,
+        "poll_calls": 9988
+      },
+      "tail500us": {
+        "p99_lateness_ns": 11200,
+        "max_lateness_ns": 199500,
+        "cpu_ns": 4906250000,
+        "wall_ns": 5099598000,
+        "poll_calls": 11277877
+      }
+    },
+    {
+      "block": 2,
+      "tail_first": false,
+      "zero": {
+        "p99_lateness_ns": 512300,
+        "max_lateness_ns": 928200,
+        "cpu_ns": 265625000,
+        "wall_ns": 5099732300,
+        "poll_calls": 10000
+      },
+      "tail500us": {
+        "p99_lateness_ns": 7900,
+        "max_lateness_ns": 318400,
+        "cpu_ns": 4953125000,
+        "wall_ns": 5099595000,
+        "poll_calls": 11866141
+      }
+    },
+    {
+      "block": 3,
+      "tail_first": true,
+      "zero": {
+        "p99_lateness_ns": 504700,
+        "max_lateness_ns": 1084600,
+        "cpu_ns": 78125000,
+        "wall_ns": 5099707200,
+        "poll_calls": 9992
+      },
+      "tail500us": {
+        "p99_lateness_ns": 7700,
+        "max_lateness_ns": 242200,
+        "cpu_ns": 4921875000,
+        "wall_ns": 5099596900,
+        "poll_calls": 10609589
+      }
+    }
+  ],
+  "checks": {
+    "all8_cases_have12500_starts_no_misses_or_early_starts": true,
+    "case_files_match_status": true,
+    "raw_start_hashes_and_byte_sizes_match": true,
+    "benchmark_hash_matches_plan": true,
+    "benchmark_unchanged_reported": true,
+    "balanced_order_two_tail_first_two_zero_first": true
+  },
+  "interpretation": {
+    "cpu_scope": "Recorded whole process CPU, not per-call CPU. Wall measurement includes the approximately 100 ms future-origin lead-in; the nominal active schedule is 5 s. Windows CPU accounting is coarse.",
+    "cost": "The 500 microsecond tail consumes 4.90625 to 5.0 process CPU seconds per case versus 0.078125 to 0.265625 seconds with zero tail: approximately one busy core, not a cheap occasional spin. It remains inside the unchanged four-logical-CPU source allowance.",
+    "timing": "Both modes completed every intended idle-case start. Lower observed tail-mode p99 lateness does not prove the prior loaded endpoint miss is repaired or bound future scheduling latency.",
+    "loaded_intervention": "In a real source, more frequent native polling also changes acknowledgement-callback service. This is a pacing-plus-ACK-service intervention, not timing-only isolation; callbacks can reacquire the GIL and overrun.",
+    "no_guarantees": [
+      "No hard runtime, cancellation or zero-future-miss guarantee",
+      "No Kafka prediction, HTTP, model-inference, production or maximum-capacity claim",
+      "No new CPU allowance, host timer-resolution or priority changes"
+    ],
+    "reproducibility": "Exact executed driver remains in the local archive under its recorded hash; no new public calibration CLI is promoted in this report."
+  }
+}

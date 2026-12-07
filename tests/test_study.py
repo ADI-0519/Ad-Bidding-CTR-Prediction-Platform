@@ -199,6 +199,10 @@ class StudyTests(unittest.TestCase):
                 ("resource_monitor_mode", "untracked"),
                 ("resource_monitor_mode", None),
                 ("resource_monitor_mode", True),
+                ("source_poll_tail_ns", False),
+                ("source_poll_tail_ns", -1),
+                ("source_poll_tail_ns", 1_000_001),
+                ("source_poll_tail_ns", 0.0),
             ):
                 changed = json.loads(json.dumps(config))
                 changed["cases"][0][field] = value
@@ -211,13 +215,14 @@ class StudyTests(unittest.TestCase):
                 self.assertFalse((root / "study").exists())
                 experiment.assert_not_called()
 
-    def test_execution_modes_are_frozen_and_forwarded_for_every_case(self):
+    def test_execution_controls_are_frozen_and_forwarded_for_every_case(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             config = self.config(root)
             config["cleanup_topics_after_run"] = False
             config["cases"][1]["source_encoding_mode"] = "prepared"
             config["cases"][1]["resource_monitor_mode"] = "process"
+            config["cases"][1]["source_poll_tail_ns"] = 500_000
             path = root / "config.json"
             path.write_text(json.dumps(config), encoding="utf-8")
             with patch(
@@ -248,6 +253,17 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(
                 [case["resource_monitor_mode"] for case in plan["config"]["cases"]],
                 ["thread", "process"],
+            )
+            self.assertTrue(
+                all(
+                    call.kwargs["source_poll_tail_ns"]
+                    == (0 if call.kwargs["workers"] == 1 else 500_000)
+                    for call in experiment.call_args_list
+                )
+            )
+            self.assertEqual(
+                [case["source_poll_tail_ns"] for case in plan["config"]["cases"]],
+                [0, 500_000],
             )
 
     def test_existing_study_cannot_be_overwritten(self):

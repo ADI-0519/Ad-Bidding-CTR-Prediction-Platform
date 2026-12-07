@@ -437,6 +437,13 @@ def validate_limits(
     return warm_count, measure_count
 
 
+def validate_source_poll_tail_ns(value: object) -> int:
+    """Bound the opt-in native-poll tail threshold, not callback runtime."""
+    if type(value) is not int or not 0 <= value <= 1_000_000:
+        raise ValueError("source_poll_tail_ns must be an integer within [0,1000000]")
+    return value
+
+
 def _wait_until(
     scheduled_ns: int,
     stop: threading.Event,
@@ -444,8 +451,16 @@ def _wait_until(
     *,
     clock=time.perf_counter_ns,
     sleep=time.sleep,
+    poll_tail_ns: int = 0,
 ) -> bool:
-    """Use precise explicit sleeps, never millisecond Kafka polling as a timer."""
+    """Wait for the original target; an opt-in tail services native callbacks.
+
+    The tail is an entry threshold, not a bound on callbacks or OS preemption.
+    Zero preserves the legacy clock/poll/sleep sequence.
+    """
+    poll_tail_ns = validate_source_poll_tail_ns(poll_tail_ns)
+    if poll_tail_ns and producer is None:
+        raise ValueError("positive source poll tail requires a producer")
     while not stop.is_set():
         if scheduled_ns - clock() <= 0:
             return True
@@ -454,8 +469,8 @@ def _wait_until(
         remaining_ns = scheduled_ns - clock()
         if stop.is_set():
             return False
-        if remaining_ns > 0:
-            sleep(min(remaining_ns / 1e9, 0.01))
+        if remaining_ns > poll_tail_ns:
+            sleep(min((remaining_ns - poll_tail_ns) / 1e9, 0.01))
     return False
 
 
@@ -476,6 +491,7 @@ def run_benchmark(
     audit_writer_mode: str = "shared",
     audit_buffer_bytes: int = 8192,
     source_encoding_mode: str = "per_record",
+    source_poll_tail_ns: int = 0,
 ) -> dict:
     """Replay canonical real feature rows through Kafka; caller starts workers."""
     from confluent_kafka import Consumer, Producer
@@ -485,6 +501,7 @@ def run_benchmark(
     audit_writer_mode = validate_writer_mode(audit_writer_mode)
     audit_buffer_bytes = validate_audit_buffer_bytes(audit_buffer_bytes)
     source_encoding_mode = validate_source_encoding_mode(source_encoding_mode)
+    source_poll_tail_ns = validate_source_poll_tail_ns(source_poll_tail_ns)
     warm_count, measure_count = validate_limits(
         rate,
         warmup_seconds,
@@ -531,6 +548,9 @@ def run_benchmark(
     collector_errors: list[str] = []
     observation_limit = 2 * (warm_count + measure_count) + 1000
     ttl_ns = int(ttl_ms * 1e6)
+    # Keep the default pacer invocation compatible with existing three-argument
+    # callers/doubles; the new keyword is opt-in only.
+    pacer_options = {"poll_tail_ns": source_poll_tail_ns} if source_poll_tail_ns else {}
     events: list[SourceEvent] = []
     gc_diagnostics = GCPauseTrace(suspend_cyclic_gc=True)
 
@@ -647,7 +667,7 @@ def run_benchmark(
             for occurrence, event in enumerate(events):
                 event.scheduled_ns += start_ns
                 phase_end = measure_start_ns if event.phase == "warmup" else measure_end_ns
-                _wait_until(event.scheduled_ns, stop, producer)
+                _wait_until(event.scheduled_ns, stop, producer, **pacer_options)
                 if stop.is_set() or time.perf_counter_ns() >= phase_end:
                     log(
                         "source",
@@ -754,6 +774,7 @@ def run_benchmark(
                 "audit_writer_mode": audit_writer_mode,
                 "audit_buffer_bytes": audit_buffer_bytes,
                 "source_encoding_mode": source_encoding_mode,
+                "source_poll_tail_ns": source_poll_tail_ns,
                 "input_topic": input_topic,
                 "output_topic": output_topic,
                 "producer": p_settings,

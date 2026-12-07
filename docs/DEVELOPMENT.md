@@ -1,5 +1,37 @@
 # Development progress
 
+## 2026-12-07: qualified native pilot and ten-minute reference
+
+[Specs 046](specs/046-native-runner-environment-ledger.md) and
+[047](specs/047-native-poll-pacing-tail.md) add truthful native-host provenance
+and an opt-in producer-poll pacing tail. Native masks remain allowances, not
+exclusive cores or fabricated cgroups. The tail preserves absolute targets,
+original deadlines, cancellation and phase/count checks; its default remains
+zero. The [balanced idle calibration](results/NATIVE_POLL_TAIL.md) retains its
+roughly one-core CPU cost and does not establish pipeline throughput.
+
+After deterministic acceptance tests and independent review, the unchanged code
+passed **541 tests with 90.31% combined coverage**, including all seven real-Kafka
+tests, plus Ruff check/format and Windows/Linux-real-Kafka CI. A fresh format-2
+ledger bound each later pipeline run; all 95 validated source/config files were
+unchanged after execution. Earlier failed runs and their limits remain intact.
+
+The [closed pilot and reference](results/NATIVE_REFERENCE.md) both passed every
+existing source, accounting, monitoring, worker and SLO gate. The reference
+scheduled, sent, acknowledged and scored **1,500,000 measured requests**, all
+within their original deadline, with **59.8112 ms p99**. Its separate in-window
+goodput was **2,499.795/s**, not the offered 2,500/s. Independent recount of all
+5.4 million trace records matched; capture fully drained with no rejection.
+Brokers stopped and raw evidence/volumes were retained.
+
+This finite result applies only to the original **25-tree bundle**. Sampled
+measurement-window CPU, coverage gaps, separately charged observer cost, fixed
+shared masks and unverified native quota/ancestor limits are published. It is
+not maximum capacity, a paired speedup, HTTP/SQLite throughput or larger-model
+performance. [Spec 048](specs/048-selected-model-paired-study.md) prospectively
+defines that selected model's qualification and the required paired analysis;
+no selected-model systems results are implied here.
+
 ## 2026-12-07: owned sampler process qualifies a pilot; long input controls remain
 
 [Spec 045](specs/045-process-resource-observer.md) introduces an optional owned

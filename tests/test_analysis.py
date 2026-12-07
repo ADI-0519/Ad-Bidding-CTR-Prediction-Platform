@@ -74,6 +74,7 @@ class AnalysisTests(unittest.TestCase):
                     "scoring_mode": "vectorized",
                     "source_encoding_mode": "per_record",
                     "resource_monitor_mode": "thread",
+                    "source_poll_tail_ns": 0,
                     "audit_writer_mode": "shared",
                     "audit_buffer_bytes": 8192,
                     **{name: value for name, value in planned_case.items() if name != "case_id"},
@@ -338,6 +339,56 @@ class AnalysisTests(unittest.TestCase):
                 changed["experiment"]["requested"]["resource_monitor_mode"] = value
                 path.write_text(json.dumps(changed), encoding="utf-8")
                 self.output = Path(self.temporary.name) / f"invalid-resource-mode-{index}"
+                report = self.analyze()
+                self.assertFalse(report["evidence_complete"])
+                self.assertEqual(report["cases"]["treatment"]["goodput"]["mean"], 110)
+                self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 0)
+
+    def test_source_poll_tail_mismatch_or_missing_retains_only_descriptive_evidence(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/treatment/repeat-00/experiment.json"
+        original = json.loads(path.read_text(encoding="utf-8"))
+        for actual in (500_000, None):
+            with self.subTest(actual=actual):
+                changed = json.loads(json.dumps(original))
+                if actual is None:
+                    del changed["experiment"]["requested"]["source_poll_tail_ns"]
+                else:
+                    changed["experiment"]["requested"]["source_poll_tail_ns"] = actual
+                path.write_text(json.dumps(changed), encoding="utf-8")
+                self.output = Path(self.temporary.name) / f"source-tail-{actual}"
+                report = self.analyze()
+                case = report["cases"]["treatment"]
+                self.assertEqual(case["valid_count"], 0)
+                self.assertEqual(case["goodput"]["mean"], 110)
+                self.assertFalse(report["evidence_complete"])
+                self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 0)
+                self.assertTrue(
+                    any("source_poll_tail_ns" in error for error in case["runs"][0]["errors"])
+                )
+
+    def test_declared_source_poll_tail_treatment_difference_is_comparable(self):
+        self.plan["config"]["cases"][1]["source_poll_tail_ns"] = 500_000
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        report = self.analyze()
+        self.assertTrue(report["evidence_complete"])
+        self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 1)
+        self.assertEqual(report["contrasts"]["treatment"]["goodput_difference"]["mean"], 10)
+
+    def test_matching_invalid_source_poll_tails_do_not_become_valid_controls(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/treatment/repeat-00/experiment.json"
+        original = json.loads(path.read_text(encoding="utf-8"))
+        for index, value in enumerate((False, -1, 1_000_001, 0.0)):
+            with self.subTest(value=value):
+                self.plan["config"]["cases"][1]["source_poll_tail_ns"] = value
+                changed = json.loads(json.dumps(original))
+                changed["experiment"]["requested"]["source_poll_tail_ns"] = value
+                path.write_text(json.dumps(changed), encoding="utf-8")
+                self.output = Path(self.temporary.name) / f"invalid-source-tail-{index}"
                 report = self.analyze()
                 self.assertFalse(report["evidence_complete"])
                 self.assertEqual(report["cases"]["treatment"]["goodput"]["mean"], 110)

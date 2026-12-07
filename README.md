@@ -2,66 +2,59 @@
 
 A reproducible CPU CTR modelling and serving project using **Kafka, XGBoost, logistic regression and FastAPI**, with bounded inference and simulated value-based bidding.
 
-**Expanded ML evaluation completed:** 800k sampled records, 15 development trials
-and one 300k-record future test. LR/raw/calibrated XGBoost log loss was
-**0.131414 / 0.131058 / 0.131073**; conditional shard intervals include zero and
-calibration effects vary by day. See the [full empirical report](docs/results/EXPANDED_ML.md).
-Current validation: **512 tests + 703 subtests, 90.08% coverage** (Windows, including real Kafka). No clear
-superiority, 12% reliability gain or new-model throughput is claimed.
+## Results at a glance
 
-**Implemented:** pinned real-data acquisition, chronological audit, baseline training/calibration, versioned inference bundles, prediction/bidding APIs, batched Kafka workers, deadline/result accounting, a durable SQLite result collector, process/resource supervision, repeated-study analysis and automated tests.
+| Experiment | Observed result | Scope |
+|---|---|---|
+| Expanded ML evaluation | 800k records, 15 development trials, one 300k-record future test; LR/raw/calibrated XGBoost log loss **0.131414 / 0.131058 / 0.131073** | Conditional shard intervals include zero; calibration effects vary by day. [Full report](docs/results/EXPANDED_ML.md). |
+| Native Kafka reference | **1.5 million measured requests**, all sent, acknowledged and scored within deadline; **59.81 ms p99**, **100% deadline success**, **2,499.795 timely completions/s** in the measurement window | One ten-minute run at 2,500 offered/s with the **original 25-tree bundle**; all source/accounting/monitoring gates and an independent 5.4-million-line recount passed. [Full report](docs/results/NATIVE_REFERENCE.md). |
 
-The [Linux reference deployment](docs/LINUX_REFERENCE.md) adds pinned execution,
-native-volume trace storage, every-thread CPU-placement verification and frozen
-broker/environment controls. Actual preflight and cross-platform prediction
-parity passed, but the [timed pilot failed](docs/results/LINUX_REFERENCE_PILOT.md)
-source, clock and worker controls. The long reference and optimisation study were
-not advanced; observed sent-cohort success is not capacity certification.
+Validation at the native-reference implementation checkpoint: **541 tests,
+90.31% combined line/branch coverage**, including real Kafka; Windows and
+Linux/real-Kafka CI passed. Tests establish behaviour, not throughput.
 
-**Latest source work:** the [clock doctor](docs/CLOCK_DIAGNOSTIC.md) records bounded,
-resolution-aware clock evidence without loading model/Kafka libraries. Opt-in
-prepared replay preserves exact wire bytes and original deadlines with a bounded
-feature cache. A [five-pair component comparison](docs/results/SOURCE_ENCODING.md)
-measured lower encoding CPU, but the separate [prepared/split pipeline diagnostic](docs/results/PREPARED_SOURCE_DIAGNOSTIC.md)
-failed source, delivery, monitoring and SLO controls. This is not an end-to-end
-throughput improvement or a completed sustained-capacity certificate.
+The native reference uses prepared replay, queued audit capture, an
+[owned observer process](docs/RESOURCE_OBSERVER.md) and an explicit
+[500 microsecond polling tail](docs/results/NATIVE_POLL_TAIL.md). That tail can
+occupy roughly one source CPU core. Source/observer and workers use separate
+four-logical-CPU allowances, not exclusive reservations; native quota/ancestor-job
+limits remain unverified. The Docker Desktop broker is RF=1 with a two-CPU quota.
+This is a measured operating point, **not maximum capacity**, synchronous HTTP
+bidding throughput, SQLite persistence throughput or production resilience.
 
-The subsequent [readiness-latched diagnostic](docs/results/LATCHED_SOURCE_DIAGNOSTIC.md)
-sent, acknowledged and scored all 300,000 measured requests within deadline
-(p99 60.52 ms), but remained control-invalid on ten-millisecond source bursts.
-[Capture/native attribution](docs/results/CAPTURE_ATTRIBUTION.md) separates
-component measurements from causal claims; every remaining long source gap
-overlapped process-stat sampling, motivating monitoring isolation rather than
-weaker gates.
+The [selected-model study protocol](docs/specs/048-selected-model-paired-study.md)
+predeclares separate qualification of the expanded evaluation's 400-tree calibrated
+bundle before paired batching/vectorisation/parallelism experiments. The 25-tree reference
+cannot establish that larger model's serving performance. No new fitting or
+held-out evaluation is part of those systems experiments.
 
-An opt-in [owned observer process](docs/RESOURCE_OBSERVER.md) preserves full
-monitoring within the source CPU allowance. Its [120-second pilot](docs/results/PROCESS_MONITOR_PILOT.md)
-passed all input/accounting/monitoring/SLO controls. The subsequent
-[600-second reference and queued follow-up](docs/results/PROCESS_MONITOR_REFERENCE.md)
-still failed source controls despite meeting the sent-cohort deadline SLO;
-neither is presented as sustained certification.
+## Implementation and retained evidence
 
-**Evidence status:** all twenty comparison trials and a ten-minute, 1.5-million-request run are complete. The latter observed **2,305.89 timely predictions/s**, but **92.237% deadline success and 305.48 ms scored-result p99 failed the declared 99% / 250 ms SLO**; monitoring also recorded timeouts. This is not clean capacity certification. See the [full streaming report](docs/results/KAFKA_STUDY.md). No 12% reliability gain, real exchange integration, distributed budget guarantee or commercial uplift is claimed.
+Pinned real-data acquisition, chronological audits, baseline training/calibration,
+versioned bundles and shared feature transforms feed FastAPI prediction/simulated
+bidding and batched Kafka workers. The project includes original-deadline/result
+accounting, a durable SQLite collector, process supervision, resource monitoring,
+block-randomized studies and an independent trace auditor.
 
-**Current increment:** [exact-integer failure attribution](docs/results/FAILURE_ATTRIBUTION.md),
-optional batch/model/native-client telemetry, prospective source arrival-fidelity
-gates and a fresh bounded lag observer. A separate [HTTP open-loop harness](docs/HTTP_BENCHMARK.md)
-checks single-candidate responses against offline predictions under the existing
-100 ms client budget. The [larger ML comparison](docs/ML_FOLLOWUP.md) is predeclared,
-now executed offline; historical serving results remain tied to the original 25-tree bundle.
+Earlier failures remain available; they are not pooled into the successful run:
 
-**Previous streaming checkpoint:** 321 tests plus 484 subtests passed (90.35% combined coverage),
-with real Kafka faults and a separate locked-checkout smoke. The
-[instrumented streaming diagnostics](docs/results/INSTRUMENTED_DIAGNOSTIC.md)
-meet service deadlines on their sent cohorts but fail source-fidelity controls.
-The [HTTP sweep](docs/results/HTTP_EXPLORATORY.md) and
-[failed experimental capture variants](docs/results/QUEUED_CAPTURE_FAILURES.md)
-are retained without capacity claims. Shared foreground audit capture remains default.
+- [Original repeated study and failed soak](docs/results/KAFKA_STUDY.md),
+  [failure attribution](docs/results/FAILURE_ATTRIBUTION.md), and
+  [instrumented source-control failures](docs/results/INSTRUMENTED_DIAGNOSTIC.md).
+- [Linux reference](docs/LINUX_REFERENCE.md) and its
+  [failed timed pilot](docs/results/LINUX_REFERENCE_PILOT.md); functional preflight
+  and cross-platform prediction parity did not establish timed capacity.
+- [Prepared-source component evidence](docs/results/SOURCE_ENCODING.md),
+  [failed prepared/split pipeline](docs/results/PREPARED_SOURCE_DIAGNOSTIC.md),
+  [readiness-latched diagnostic](docs/results/LATCHED_SOURCE_DIAGNOSTIC.md) and
+  [capture/native attribution](docs/results/CAPTURE_ATTRIBUTION.md).
+- [Observer pilot](docs/results/PROCESS_MONITOR_PILOT.md) and the subsequent
+  [source-invalid reference/queued follow-up](docs/results/PROCESS_MONITOR_REFERENCE.md).
+- [Separate HTTP exploration](docs/results/HTTP_EXPLORATORY.md) and
+  [failed queued-capture variants](docs/results/QUEUED_CAPTURE_FAILURES.md).
 
-The [instrumented diagnostic](docs/results/INSTRUMENTED_DIAGNOSTIC.md) scored all
-299,999 sent measured events on time (p99 62.99 ms), but remains **control-invalid**:
-one missed source start and catch-up bursts failed the new fidelity gates.
-It is not a sustained-capacity certificate or a controlled speedup over the older soak.
+No clear ML superiority, 12% reliability gain, real exchange integration,
+distributed budget guarantee or commercial uplift is claimed.
 
 ## Architecture
 

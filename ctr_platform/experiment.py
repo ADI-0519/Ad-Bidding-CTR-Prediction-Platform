@@ -4,7 +4,6 @@ import importlib.metadata
 import json
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -21,7 +20,20 @@ from confluent_kafka import Consumer, ConsumerGroupState, TopicPartition
 from confluent_kafka.admin import AdminClient, OffsetSpec
 
 from ctr_platform.artifacts import canonical_json, file_sha256, write_json
-from ctr_platform.benchmark import run_benchmark, validate_limits, validate_source_encoding_mode
+from ctr_platform.benchmark import (
+    run_benchmark,
+    validate_limits,
+    validate_source_encoding_mode,
+    validate_source_poll_tail_ns,
+)
+from ctr_platform.environment_ledger import (
+    parse_cpu_ids as _parse_cpu_ids,
+)
+from ctr_platform.environment_ledger import (
+    validate_broker_environment,
+    validate_native_actual,
+    validate_native_declared,
+)
 from ctr_platform.kafka import TopicSet, connection_settings, consumer_settings, create_topics
 from ctr_platform.resource_observer import (
     ProcessIdentity,
@@ -40,25 +52,6 @@ LAG_SAMPLE_BUDGET_NS = 2_000_000_000
 
 def _is_linux() -> bool:
     return sys.platform.startswith("linux")
-
-
-def _parse_cpu_ids(value: str) -> list[int]:
-    """Bounded Linux cpulist grammar, also used for captured cgroup evidence."""
-    if not isinstance(value, str) or not value.strip() or len(value) > 65536:
-        raise ValueError("CPU set must be bounded nonblank cpulist text")
-    result = set()
-    for part in value.strip().split(","):
-        match = re.fullmatch(r"([0-9]+)(?:-([0-9]+))?", part)
-        if match is None:
-            raise ValueError("invalid CPU set syntax")
-        start, end = int(match[1]), int(match[2] or match[1])
-        if not 0 <= start <= end <= 65535 or end - start >= 4096:
-            raise ValueError("CPU set exceeds its explicit bound")
-        values = set(range(start, end + 1))
-        if result & values or len(result | values) > 4096:
-            raise ValueError("CPU set contains repeats or too many IDs")
-        result.update(values)
-    return sorted(result)
 
 
 def _effective_cpuset() -> str:
@@ -136,37 +129,7 @@ def _read_broker_environment(
     if len(raw) > 4_194_304:
         raise ValueError("broker environment evidence exceeds 4 MiB")
     evidence = _json(raw)
-    if type(evidence.get("format_version")) is not int or evidence["format_version"] != 1:
-        raise ValueError("unsupported broker environment evidence version")
-    if evidence.get("bootstrap_servers") != bootstrap_servers:
-        raise ValueError("broker evidence bootstrap differs from the requested endpoint")
-    digest = evidence.get("image_digest")
-    if (
-        not isinstance(digest, str)
-        or re.fullmatch(r"(?:[^@\s]+@)?sha256:[0-9a-f]{64}", digest) is None
-    ):
-        raise ValueError("broker image digest must pin actual SHA256 bytes")
-    if (
-        not isinstance(evidence.get("compose_configuration"), dict)
-        or not evidence["compose_configuration"]
-    ):
-        raise ValueError("actual resolved Compose configuration is required")
-    resources = evidence.get("resources")
-    if not isinstance(resources, dict):
-        raise ValueError("broker/runner cgroup resources are required")
-    for role in ("broker", "runner"):
-        values = resources.get(role)
-        if not isinstance(values, dict):
-            raise ValueError(f"{role} resource evidence must be an object")
-        _parse_cpu_ids(values.get("cpuset_cpus"))
-        cpu, memory = values.get("cpu_max"), values.get("memory_max")
-        if (
-            not isinstance(cpu, str)
-            or re.fullmatch(r"(?:max|[1-9][0-9]*)\s+[1-9][0-9]*", cpu.strip()) is None
-        ):
-            raise ValueError(f"invalid captured {role} cpu_max")
-        if not isinstance(memory, str) or re.fullmatch(r"max|[1-9][0-9]*", memory.strip()) is None:
-            raise ValueError(f"invalid captured {role} memory_max")
+    validate_broker_environment(evidence, bootstrap_servers)
     return evidence, sha256(raw).hexdigest()
 
 
@@ -749,6 +712,7 @@ def run_experiment(
     broker_environment_path: Path | None = None,
     source_encoding_mode: str = "per_record",
     resource_monitor_mode: str = "thread",
+    source_poll_tail_ns: int = 0,
 ) -> dict:
     """Run separate real worker processes with reproducible local evidence."""
     data, bundle_path, output_dir = (
@@ -767,6 +731,7 @@ def run_experiment(
     validate_audit_buffer_bytes(audit_buffer_bytes)
     source_encoding_mode = validate_source_encoding_mode(source_encoding_mode)
     resource_monitor_mode = validate_resource_monitor_mode(resource_monitor_mode)
+    source_poll_tail_ns = validate_source_poll_tail_ns(source_poll_tail_ns)
     prefix = f"experiment-{uuid4().hex[:16]}"
     topics = TopicSet.named(prefix)
     group = f"{prefix}-workers"
@@ -797,13 +762,20 @@ def run_experiment(
         Path(broker_environment_path).resolve() if broker_environment_path is not None else None
     )
     broker_evidence, broker_hash = _read_broker_environment(broker_path, bootstrap_servers)
+    runtime_info = _runtime()
+    validate_native_declared(
+        broker_evidence,
+        runtime_info,
+        source_mask or original_affinity,
+        effective_worker_mask,
+    )
     manifest = json.loads((bundle_path / "manifest.json").read_text(encoding="utf-8"))
     if not isinstance(manifest, dict):
         raise ValueError("bundle manifest must be an object")
     expected_bundle = sha256(canonical_json(manifest)).hexdigest()
     snapshot = _source_snapshot()
     metadata = {
-        "runtime": _runtime(),
+        "runtime": runtime_info,
         "source_tree": snapshot,
         "topic_prefix": prefix,
         "group_id": group,
@@ -827,6 +799,7 @@ def run_experiment(
             "audit_buffer_bytes": audit_buffer_bytes,
             "source_encoding_mode": source_encoding_mode,
             "resource_monitor_mode": resource_monitor_mode,
+            "source_poll_tail_ns": source_poll_tail_ns,
             "worker_cpu_ids": worker_mask,
             "source_cpu_ids": source_mask,
         },
@@ -1006,6 +979,14 @@ def run_experiment(
                 parent,
             )
         monitor.start()
+        validate_native_actual(
+            broker_evidence,
+            metadata["source_affinity_during"],
+            [record["affinity"] for record in metadata["workers"]],
+            (monitor.metadata.get("affinity") or [])
+            if resource_monitor_mode == "process"
+            else None,
+        )
         summary = run_benchmark(
             data,
             bundle_path,
@@ -1022,6 +1003,7 @@ def run_experiment(
             audit_writer_mode=audit_writer_mode,
             audit_buffer_bytes=audit_buffer_bytes,
             source_encoding_mode=source_encoding_mode,
+            source_poll_tail_ns=source_poll_tail_ns,
         )
     except BaseException as error:
         failure = error
