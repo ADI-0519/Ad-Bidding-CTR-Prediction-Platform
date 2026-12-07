@@ -32,7 +32,9 @@ class NativeStudyTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
+        # Hosted Windows runners may return an 8.3 TEMP alias. Compare the same
+        # canonical location the launcher uses, not two spellings of one path.
+        self.root = Path(self.temporary.name).resolve()
         (self.root / "data.jsonl").write_text("fixture")
         (self.root / "bundle").mkdir()
         self.config = {

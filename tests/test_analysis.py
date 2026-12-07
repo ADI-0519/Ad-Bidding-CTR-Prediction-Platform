@@ -257,6 +257,146 @@ class AnalysisTests(unittest.TestCase):
                 self.assertAlmostEqual(metric["difference_statistics"]["mean"], average)
                 self.assertEqual(len(metric["pairs"]), available)
 
+    def test_missing_optional_p99_shapes_do_not_erase_cpu_or_goodput(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/treatment/repeat-00/experiment.json"
+        original = json.loads(path.read_text())
+        for index, corruption in enumerate(
+            ("missing_key", "missing_container", None, [], "bad", {"p99": None})
+        ):
+            with self.subTest(corruption=corruption):
+                summary = json.loads(json.dumps(original))
+                if corruption == "missing_key":
+                    summary["latency_ms"] = {}
+                elif corruption == "missing_container":
+                    del summary["latency_ms"]
+                else:
+                    summary["latency_ms"] = corruption
+                path.write_text(json.dumps(summary))
+                self.output = Path(self.temporary.name) / f"p99-shape-{index}"
+                report = self.analyze()
+                metrics = report["contrasts"]["treatment"]["metrics"]
+                self.assertEqual(metrics["goodput"]["valid_pair_count"], 1)
+                self.assertEqual(
+                    metrics["worker_cpu_core_seconds_per_elapsed_second"]["valid_pair_count"], 1
+                )
+                self.assertEqual(metrics["p99_ms"]["missing_pair_repeats"], [0])
+
+    def test_missing_required_summary_metric_retains_other_pairs_but_not_complete_evidence(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/treatment/repeat-00/experiment.json"
+        original = json.loads(path.read_text())
+        for field in ("service_deadline_success", "rates_per_second"):
+            with self.subTest(field=field):
+                summary = json.loads(json.dumps(original))
+                del summary[field]
+                path.write_text(json.dumps(summary))
+                self.output = Path(self.temporary.name) / f"missing-required-{field}"
+                report = self.analyze()
+                cpu = report["contrasts"]["treatment"]["metrics"][
+                    "worker_cpu_core_seconds_per_elapsed_second"
+                ]
+                self.assertEqual(cpu["available_pair_count"], 1)
+                self.assertEqual(cpu["valid_pair_count"], 0)
+                self.assertFalse(report["evidence_complete"])
+                self.assertEqual(
+                    report["contrasts"]["treatment"]["metrics"]["p99_ms"]["available_pair_count"], 1
+                )
+                if field == "service_deadline_success":
+                    self.assertEqual(report["contrasts"]["treatment"]["n"], 1)
+
+    def add_process_cost_records(self, case="baseline", *, mode="process"):
+        summary_path = self.root / f"runs/{case}/repeat-00/experiment.json"
+        summary = json.loads(summary_path.read_text())
+        summary["experiment"]["requested"]["resource_monitor_mode"] = mode
+        self.plan["config"]["cases"][0]["resource_monitor_mode"] = mode
+        summary["experiment"]["resource_monitor"] = (
+            {
+                "mode": "process",
+                "pid": 101,
+                "owned_spawn_pid": 101,
+                "source_identity": {"pid": 100, "created_at": 1.0},
+                "ready": {"pid": 101},
+                "final": {"pid": 101},
+            }
+            if mode == "process"
+            else {"mode": "thread", "pid": 100}
+        )
+        summary_path.write_text(json.dumps(summary))
+        resource_path = summary_path.parent / "resources.jsonl"
+        rows = [json.loads(line) for line in resource_path.read_text().splitlines()]
+        for row in rows:
+            seconds = row["monotonic_ns"] / 1e9
+            row["source"] = {
+                "pid": 100,
+                "cpu_seconds": 10 + seconds,
+                "rss_bytes": 1_000_000 + seconds * 100,
+            }
+            if mode == "process":
+                row["observer"] = {
+                    "pid": 101,
+                    "cpu_seconds": 5 + seconds / 4,
+                    "rss_bytes": 500_000 + seconds * 100,
+                }
+        resource_path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        return summary_path, resource_path
+
+    def test_source_and_observer_costs_are_bound_separate_and_not_worker_cpu(self):
+        self.add("baseline", 0, 100)
+        self.add_process_cost_records()
+        resources = self.analyze()["cases"]["baseline"]["runs"][0]["resources"]
+        costs = resources["process_costs"]
+        self.assertEqual(resources["worker_cpu_core_seconds_per_elapsed_second"], 1)
+        self.assertEqual(costs["source"]["average_cores"], 1)
+        self.assertEqual(costs["observer"]["average_cores"], 0.25)
+        self.assertEqual(costs["combined_client"]["average_cores"], 1.25)
+        self.assertEqual(costs["source"]["cpu_observation_interval"]["elapsed_seconds"], 2)
+        self.assertEqual(costs["source"]["rss_bytes"]["peak"], 1_000_300)
+        self.assertEqual(costs["observer"]["rss_bytes"]["peak"], 500_300)
+
+    def test_optional_process_cost_failures_are_local_and_history_is_not_guessed(self):
+        self.add("baseline", 0, 100)
+        summary_path, resource_path = self.add_process_cost_records()
+        original_summary = json.loads(summary_path.read_text())
+        original_rows = [json.loads(line) for line in resource_path.read_text().splitlines()]
+        for corruption in ("observer_pid", "source_reset", "observer_missing", "metadata_missing"):
+            with self.subTest(corruption=corruption):
+                summary = json.loads(json.dumps(original_summary))
+                rows = json.loads(json.dumps(original_rows))
+                if corruption == "observer_pid":
+                    rows[2]["observer"]["pid"] = 999
+                elif corruption == "source_reset":
+                    rows[2]["source"]["cpu_seconds"] = 0
+                elif corruption == "observer_missing":
+                    del rows[2]["observer"]
+                else:
+                    del summary["experiment"]["resource_monitor"]
+                summary_path.write_text(json.dumps(summary))
+                resource_path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+                self.output = Path(self.temporary.name) / f"process-cost-{corruption}"
+                run = self.analyze()["cases"]["baseline"]["runs"][0]
+                self.assertTrue(run["valid"])
+                self.assertEqual(run["resources"]["worker_cpu_core_seconds_per_elapsed_second"], 1)
+                costs = run["resources"]["process_costs"]
+                self.assertIsNone(costs["combined_client"]["average_cores"])
+                if corruption != "source_reset":
+                    self.assertIsNone(costs["observer"]["average_cores"])
+                if corruption == "source_reset" or corruption == "metadata_missing":
+                    self.assertIsNone(costs["source"]["average_cores"])
+                else:
+                    self.assertEqual(costs["source"]["average_cores"], 1)
+
+    def test_thread_observer_is_included_in_source_not_an_extra_zero_process(self):
+        self.add("baseline", 0, 100)
+        self.add_process_cost_records(mode="thread")
+        costs = self.analyze()["cases"]["baseline"]["runs"][0]["resources"]["process_costs"]
+        self.assertEqual(costs["source"]["average_cores"], 1)
+        self.assertTrue(costs["observer"]["included_in_source"])
+        self.assertIsNone(costs["observer"]["average_cores"])
+        self.assertIsNone(costs["combined_client"]["average_cores"])
+
     def test_cpu_identity_counter_and_endpoint_errors_are_metric_local(self):
         for case in self.plan["config"]["cases"]:
             case["workers"] = 2

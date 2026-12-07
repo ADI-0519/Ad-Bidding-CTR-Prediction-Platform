@@ -63,6 +63,164 @@ def _lag_statistics(times: list[float], values: list[float]) -> dict:
     }
 
 
+def _cpu_cost(samples: list[dict], expected_pids: set[int] | None, errors: list[str]) -> dict:
+    """One interval/counter calculation for workers and optional client roles."""
+    result = {
+        "eligible": False,
+        "average_cores": None,
+        "interval": None,
+        "sample_count": sum(row["cpu_by_pid"] is not None for row in samples),
+        "errors": list(errors),
+    }
+    if expected_pids is None and not result["errors"]:
+        result["errors"].append("verified process identity is unavailable")
+    for row in samples:
+        counters = row["cpu_by_pid"]
+        if counters is None:
+            if not result["errors"]:
+                result["errors"].append("CPU sample is missing or invalid")
+        elif expected_pids is not None and set(counters) != expected_pids:
+            result["errors"].append(
+                f"PID set differs from verified identities at {row['monotonic_ns']}"
+            )
+    if len(samples) < 2 or samples[-1]["monotonic_ns"] <= samples[0]["monotonic_ns"]:
+        result["errors"].append(
+            "CPU requires at least two distinct sample timestamps and positive elapsed time"
+        )
+    elif not result["errors"]:
+        for left, right in zip(samples[:-1], samples[1:], strict=True):
+            if any(right["cpu_by_pid"][pid] < left["cpu_by_pid"][pid] for pid in expected_pids):
+                result["errors"].append("a verified process cumulative CPU counter reset")
+                break
+        if not result["errors"]:
+            elapsed = (samples[-1]["monotonic_ns"] - samples[0]["monotonic_ns"]) / 1e9
+            try:
+                delta = math.fsum(
+                    samples[-1]["cpu_by_pid"][pid] - samples[0]["cpu_by_pid"][pid]
+                    for pid in expected_pids
+                )
+                cores = _finite(delta / elapsed)
+            except OverflowError:
+                cores = None
+            if cores is None or cores < 0:
+                result["errors"].append("CPU delta is nonfinite or negative")
+            else:
+                result.update(
+                    eligible=True,
+                    average_cores=cores,
+                    interval={
+                        "start_monotonic_ns": samples[0]["monotonic_ns"],
+                        "end_monotonic_ns": samples[-1]["monotonic_ns"],
+                        "elapsed_seconds": elapsed,
+                        "cpu_core_seconds": delta,
+                        "verified_pids": sorted(expected_pids),
+                    },
+                )
+    return result
+
+
+def _process_record(value: object) -> dict | None:
+    if not isinstance(value, dict):
+        return None
+    pid = value.get("pid")
+    cpu, rss = _finite(value.get("cpu_seconds")), _finite(value.get("rss_bytes"))
+    return {
+        "pid": pid if type(pid) is int and pid > 0 else None,
+        "cpu_seconds": cpu if cpu is not None and cpu >= 0 else None,
+        "rss_bytes": rss if rss is not None and rss >= 0 else None,
+    }
+
+
+def _optional_process_cost(samples: list[dict], role: str, pid: int | None) -> dict:
+    rows, rss, errors = [], [], []
+    if pid is None:
+        errors.append(f"verified {role} identity is unavailable; row PIDs are not inferred")
+    for row in samples:
+        record = row["process_records"][role]
+        known = pid is not None and record is not None and record["pid"] == pid
+        counters = (
+            {pid: record["cpu_seconds"]} if known and record["cpu_seconds"] is not None else None
+        )
+        rows.append({"monotonic_ns": row["monotonic_ns"], "cpu_by_pid": counters})
+        rss.append(record["rss_bytes"] if known else None)
+    cpu = _cpu_cost(rows, {pid} if pid is not None else None, errors)
+    rss_known = bool(rss) and all(value is not None for value in rss)
+    return {
+        "pid": pid,
+        "identity_verified": pid is not None,
+        "included_in_source": False,
+        "cpu_eligible": cpu["eligible"],
+        "average_cores": cpu["average_cores"],
+        "cpu_observation_interval": cpu["interval"],
+        "cpu_sample_count": cpu["sample_count"],
+        "cpu_errors": cpu["errors"],
+        "rss_bytes": {"start": rss[0], "end": rss[-1], "peak": max(rss)}
+        if rss_known
+        else {"start": None, "end": None, "peak": None},
+        "rss_scope": "same bound process in complete in-window rows; RSS can double-count shared pages",
+    }
+
+
+def _process_costs(samples: list[dict], summary: dict) -> dict:
+    metadata = summary.get("experiment", {})
+    monitor = metadata.get("resource_monitor")
+    monitor = monitor if isinstance(monitor, dict) else {}
+    requested = metadata.get("requested", {})
+    requested = requested if isinstance(requested, dict) else {}
+    mode = monitor.get("mode", requested.get("resource_monitor_mode"))
+
+    def pid(value):
+        return value if type(value) is int and value > 0 else None
+
+    source_pid = observer_pid = None
+    if mode == "process":
+        identity = monitor.get("source_identity")
+        source_pid = pid(identity.get("pid")) if isinstance(identity, dict) else None
+        candidate = pid(monitor.get("pid"))
+        if (
+            candidate is not None
+            and pid(monitor.get("owned_spawn_pid")) == candidate
+            and candidate != source_pid
+        ):
+            observer_pid = candidate
+    elif mode == "thread":
+        source_pid = pid(monitor.get("pid"))
+    source = _optional_process_cost(samples, "source", source_pid)
+    observer = _optional_process_cost(samples, "observer", observer_pid)
+    if mode == "thread":
+        observer.update(
+            pid=source_pid,
+            identity_verified=source_pid is not None,
+            included_in_source=True,
+            cpu_errors=[],
+            reason="observer shares source process; use source cost once, not an extra zero process",
+        )
+    combined = {
+        "average_cores": None,
+        "cpu_observation_interval": None,
+        "scope": "source plus distinct process observer only when both eligible intervals match; excludes workers/broker; RSS not summed",
+    }
+    if source["cpu_eligible"] and observer["cpu_eligible"]:
+        a, b = source["cpu_observation_interval"], observer["cpu_observation_interval"]
+        if (a["start_monotonic_ns"], a["end_monotonic_ns"]) == (
+            b["start_monotonic_ns"],
+            b["end_monotonic_ns"],
+        ):
+            delta = a["cpu_core_seconds"] + b["cpu_core_seconds"]
+            cores = _finite(delta / a["elapsed_seconds"])
+            if cores is not None:
+                combined.update(
+                    average_cores=cores,
+                    cpu_observation_interval={
+                        "start_monotonic_ns": a["start_monotonic_ns"],
+                        "end_monotonic_ns": a["end_monotonic_ns"],
+                        "elapsed_seconds": a["elapsed_seconds"],
+                        "cpu_core_seconds": delta,
+                    },
+                )
+    return {"source": source, "observer": observer, "combined_client": combined}
+
+
 def _resources(path: Path, summary: dict) -> dict:
     result = {
         "available": path.is_file(),
@@ -77,6 +235,7 @@ def _resources(path: Path, summary: dict) -> dict:
         "worker_cpu_core_seconds_per_elapsed_second": None,
         "cpu_population": "sum of worker process user+system CPU deltas / elapsed sample seconds; average cores, not percent",
         "rss_population": "sum of worker RSS; shared pages may be counted more than once",
+        "process_costs": _process_costs([], summary),
     }
     if not path.is_file():
         result["errors"].append("resource trace missing")
@@ -94,7 +253,8 @@ def _resources(path: Path, summary: dict) -> dict:
     expected_partitions = summary.get("experiment", {}).get("partitions")
     metadata = summary.get("experiment", {})
     verified = metadata.get("workers")
-    requested_workers = metadata.get("requested", {}).get("workers")
+    requested = metadata.get("requested", {})
+    requested_workers = requested.get("workers") if isinstance(requested, dict) else None
     expected_pids = None
     if (
         not isinstance(verified, list)
@@ -157,15 +317,11 @@ def _resources(path: Path, summary: dict) -> dict:
                     result["cpu_errors"].append(
                         f"resource line {line_number}: worker PIDs are missing, invalid or repeated"
                     )
-                elif expected_pids is not None and set(pids) != expected_pids:
-                    result["cpu_errors"].append(
-                        f"resource line {line_number}: worker PID set differs from verified identities"
-                    )
                 elif any(value is None or value < 0 for value in cpu):
                     result["cpu_errors"].append(
                         f"resource line {line_number}: worker CPU counter is missing or invalid"
                     )
-                elif expected_pids is not None:
+                else:
                     row_cpu = dict(zip(pids, cpu, strict=True))
                 selected.append(
                     {
@@ -179,6 +335,9 @@ def _resources(path: Path, summary: dict) -> dict:
                         "worker_cpu_by_pid": row_cpu,
                         "worker_pids": sorted(row_cpu) if row_cpu is not None else None,
                         "monotonic_ns": stamp,
+                        "process_records": {
+                            role: _process_record(row.get(role)) for role in ("source", "observer")
+                        },
                     }
                 )
             except (ValueError, TypeError, KeyError, AttributeError) as error:
@@ -202,41 +361,27 @@ def _resources(path: Path, summary: dict) -> dict:
             "end": selected[-1]["worker_rss_sum_bytes"],
             "peak": max(row["worker_rss_sum_bytes"] for row in selected),
         }
-    result["cpu_sample_count"] = sum(row["worker_cpu_by_pid"] is not None for row in selected)
-    if len(selected) < 2 or selected[-1]["monotonic_ns"] <= selected[0]["monotonic_ns"]:
-        result["cpu_errors"].append(
-            "worker CPU requires at least two distinct sample timestamps and positive elapsed time"
-        )
-    elif not result["cpu_errors"]:
-        for left, right in zip(selected[:-1], selected[1:], strict=True):
-            if any(
-                right["worker_cpu_by_pid"][pid] < left["worker_cpu_by_pid"][pid]
-                for pid in expected_pids
-            ):
-                result["cpu_errors"].append("a verified worker cumulative CPU counter reset")
-                break
-        if not result["cpu_errors"]:
-            elapsed = (selected[-1]["monotonic_ns"] - selected[0]["monotonic_ns"]) / 1e9
-            try:
-                delta = math.fsum(
-                    selected[-1]["worker_cpu_by_pid"][pid] - selected[0]["worker_cpu_by_pid"][pid]
-                    for pid in expected_pids
-                )
-                cores = _finite(delta / elapsed)
-            except OverflowError:
-                cores = None
-            if cores is None or cores < 0:
-                result["cpu_errors"].append("worker CPU delta is nonfinite or negative")
-            else:
-                result["worker_cpu_core_seconds_per_elapsed_second"] = cores
-                result["cpu_eligible"] = True
-                result["cpu_observation_interval"] = {
-                    "start_monotonic_ns": selected[0]["monotonic_ns"],
-                    "end_monotonic_ns": selected[-1]["monotonic_ns"],
-                    "elapsed_seconds": elapsed,
-                    "worker_cpu_core_seconds": delta,
-                    "verified_worker_pids": sorted(expected_pids),
-                }
+    cpu = _cpu_cost(
+        [
+            {"monotonic_ns": row["monotonic_ns"], "cpu_by_pid": row["worker_cpu_by_pid"]}
+            for row in selected
+        ],
+        expected_pids,
+        result["cpu_errors"],
+    )
+    result["cpu_errors"], result["cpu_sample_count"], result["cpu_eligible"] = (
+        cpu["errors"],
+        cpu["sample_count"],
+        cpu["eligible"],
+    )
+    result["worker_cpu_core_seconds_per_elapsed_second"] = cpu["average_cores"]
+    if cpu["interval"] is not None:
+        result["cpu_observation_interval"] = {
+            **cpu["interval"],
+            "worker_cpu_core_seconds": cpu["interval"]["cpu_core_seconds"],
+            "verified_worker_pids": cpu["interval"]["verified_pids"],
+        }
+    result["process_costs"] = _process_costs(selected, summary)
     return result
 
 
@@ -433,9 +578,13 @@ def _read_run(root: Path, entry: dict, case: dict, study: dict) -> dict:
     result["experiment_sha256"] = file_sha256(path)
     try:
         summary = json.loads(path.read_text(encoding="utf-8"))
-        result["goodput"] = _finite(summary["rates_per_second"]["deadline_valid_goodput"])
-        result["p99_ms"] = _finite(summary["latency_ms"]["p99"])
-        result["deadline_success"] = _finite(summary["service_deadline_success"])
+        rates = summary.get("rates_per_second")
+        latencies = summary.get("latency_ms")
+        result["goodput"] = (
+            _finite(rates.get("deadline_valid_goodput")) if isinstance(rates, dict) else None
+        )
+        result["p99_ms"] = _finite(latencies.get("p99")) if isinstance(latencies, dict) else None
+        result["deadline_success"] = _finite(summary.get("service_deadline_success"))
         counts = summary.get("counts", {})
         result["score_support"] = {
             name: counts.get(name)
@@ -474,7 +623,9 @@ def _read_run(root: Path, entry: dict, case: dict, study: dict) -> dict:
                 else None
             )
         if result["goodput"] is None:
-            raise ValueError("goodput is absent or nonfinite")
+            result["errors"].append("required goodput is absent or nonfinite")
+        if result["deadline_success"] is None or not 0 <= result["deadline_success"] <= 1:
+            result["errors"].append("required deadline success is absent or invalid")
         result["audit_valid"] = summary.get("claim_valid") is True
         result["valid"] = result["audit_valid"]
         metadata = summary.get("experiment", {})
