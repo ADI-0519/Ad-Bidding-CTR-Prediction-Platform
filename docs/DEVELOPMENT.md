@@ -1,5 +1,50 @@
 # Development progress
 
+## 2026-12-07: bounded clock preflight and opt-in prepared source encoding
+
+[Spec 041](specs/041-clock-coherence-preflight.md) adds a model/Kafka-free
+`clock-doctor` CLI with exact integer read brackets, category counters and their
+distinct anomalous-sample union, bounded event retention, exclusive output,
+source seals and explicit incomplete/failed observations. A no-anomaly sample
+window never certifies future stability. CLI inference/training imports are lazy;
+a fresh-process test forbids importing modelling/Kafka dependencies on this path.
+
+Actual Windows sampling first exposed an instrumentation error: CPython 3.12's
+`monotonic_ns` used coarse GetTickCount64, unlike the benchmark's high-resolution
+performance counter. Eight observed-red acceptance cases preceded the correction
+to `perf_counter_ns` and conservative advertised-resolution interval padding.
+Direct backward epoch/interval checks are unchanged. The corrected 120 s probe
+retained 59,947 samples with no observed anomalies; the earlier output remains
+preserved as a diagnostic clock-resolution mismatch, not evidence of epoch
+reversals. Thirty-five focused clock cases passed.
+
+[Spec 042](specs/042-prepared-replay-job-features.md) adds immutable normalized
+feature bytes, fresh per-occurrence identity/deadline validation, canonical wire
+byte parity and the shared 1 MiB envelope bound. The replay corpus is checked
+with the existing schema validator without allocating an unused sparse matrix.
+An explicit opt-in mode has a 256 MiB canonical cache-byte cap, separate from
+total RSS. Study/controller/source/analysis preserve the actual mode; missing or
+mismatched modes cannot certify comparisons. The old per-record path remains
+the default. Adversarial strings, normalization, mutation, byte limits, aggregate
+cap equality, early rejection and original deadlines have acceptance coverage.
+
+The [unprofiled component result](results/SOURCE_ENCODING.md) retains five paired
+blocks on 1,000 real 39-feature templates: median prepared/ordinary process-CPU
+ratio 0.3077, with preparation costs and all observations included. No model was
+scored. The separately [predeclared prepared/split diagnostic](results/PREPARED_SOURCE_DIAGNOSTIC.md)
+completed against a fresh real broker but failed source/delivery/monitoring/SLO
+controls. Four normal worker exits and absent clock-order errors did not turn
+that into a pass. Independent recount matched its 1,266,467 trace lines, including
+88,299 unresolved accepted outcomes. No long reference or causal paired pipeline
+study was advanced, and no original failure was deleted or pooled into success.
+
+Full local Windows validation, including actual prepared replay through Kafka:
+**468 tests + 697 subtests; 90.78% combined coverage**. Ruff lint/format and whitespace
+checks pass; independent clock/wire/integration/report reviews found no blocker.
+The implementation commit's Windows and real-Kafka Linux GitHub checks passed;
+report-only follow-up checks are recorded with the PR. No real-data ML fitting or
+holdout reevaluation was repeated. No global clock or kernel settings changed.
+
 ## 2026-12-07: Linux pilot fails; exact clock audit and stopping rule retained
 
 The [frozen Linux pilot](results/LINUX_REFERENCE_PILOT.md) ran at 2,500 planned

@@ -1,0 +1,273 @@
+{
+  "format_version": 1,
+  "status": "component_diagnostic_not_kafka_or_model_capacity",
+  "scope": "Unprofiled source-envelope serialization on one Windows CPython 3.12.7 host, using 1,000 archived 39-feature rows and synthetic dynamic request metadata; no Kafka, prediction, collector or load pacing.",
+  "input_evidence": {
+    "plan": {
+      "path": "artifacts/source-encoding-comparison-v1/plan.json",
+      "bytes": 844,
+      "sha256": "7fd74f615232a73ca45749576a8056f1437d3f4fcc765c00555d82c0b902d47d"
+    },
+    "raw_report": {
+      "path": "artifacts/source-encoding-comparison-v1/report.json",
+      "bytes": 1729,
+      "sha256": "ad63e2f739550bca2d63ce39825a01890a92836a8489c327abe6faad2b9c15be"
+    },
+    "executed_archived_driver": {
+      "path": "artifacts/compare_source_encodings.py",
+      "bytes": 4290,
+      "sha256": "ab8e5b572276dae143340a361bdaf82ce6e211288b87a888da93d8bd3c2eca73"
+    },
+    "wire_source": {
+      "path": "ctr_platform/wire.py",
+      "bytes": 11314,
+      "sha256": "74becb8268a3871de7104b368759786f2c85dc30e4e46170cc446a553015d427"
+    }
+  },
+  "source_prefix": {
+    "sha256": "a25021a0191d988fa689b1939a80c7d1d2abc43994d6c02ecfc3db69061bb0bc",
+    "rows": 1000,
+    "features_per_row": 39,
+    "raw_rows_published": false
+  },
+  "plan": {
+    "affinity": [
+      0,
+      1
+    ],
+    "blocks": 5,
+    "iterations_per_case": 50000,
+    "python": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+    "random_seed": 20261207,
+    "rows": 1000,
+    "schedule": [
+      {
+        "block": 0,
+        "mode": "prepared"
+      },
+      {
+        "block": 0,
+        "mode": "per_record"
+      },
+      {
+        "block": 1,
+        "mode": "prepared"
+      },
+      {
+        "block": 1,
+        "mode": "per_record"
+      },
+      {
+        "block": 2,
+        "mode": "prepared"
+      },
+      {
+        "block": 2,
+        "mode": "per_record"
+      },
+      {
+        "block": 3,
+        "mode": "prepared"
+      },
+      {
+        "block": 3,
+        "mode": "per_record"
+      },
+      {
+        "block": 4,
+        "mode": "per_record"
+      },
+      {
+        "block": 4,
+        "mode": "prepared"
+      }
+    ],
+    "scope": "Unprofiled source serialization only; preparation excluded from repeated encode timings",
+    "script_sha256": "ab8e5b572276dae143340a361bdaf82ce6e211288b87a888da93d8bd3c2eca73",
+    "source_prefix_sha256": "a25021a0191d988fa689b1939a80c7d1d2abc43994d6c02ecfc3db69061bb0bc",
+    "wire_sha256": "74becb8268a3871de7104b368759786f2c85dc30e4e46170cc446a553015d427"
+  },
+  "raw_report": {
+    "eligible_for_kafka_capacity_claim": false,
+    "exact_parity_rows": 1000,
+    "limits": "One host/fixture prefix; CPU timer granularity, scheduler and GIL effects remain; no memory-allocation or full-pipeline attribution claimed",
+    "median_cpu_ratio": 0.3076923076923077,
+    "observations": [
+      {
+        "block": 0,
+        "cpu_ns": 281250000,
+        "iterations": 50000,
+        "mode": "prepared",
+        "total_encoded_bytes": 36235090,
+        "wall_ns": 498619400
+      },
+      {
+        "block": 0,
+        "cpu_ns": 1078125000,
+        "iterations": 50000,
+        "mode": "per_record",
+        "total_encoded_bytes": 36235090,
+        "wall_ns": 2518352600
+      },
+      {
+        "block": 1,
+        "cpu_ns": 437500000,
+        "iterations": 50000,
+        "mode": "prepared",
+        "total_encoded_bytes": 36235090,
+        "wall_ns": 740663300
+      },
+      {
+        "block": 1,
+        "cpu_ns": 1421875000,
+        "iterations": 50000,
+        "mode": "per_record",
+        "total_encoded_bytes": 36235090,
+        "wall_ns": 2686733000
+      },
+      {
+        "block": 2,
+        "cpu_ns": 406250000,
+        "iterations": 50000,
+        "mode": "prepared",
+        "total_encoded_bytes": 36235090,
+        "wall_ns": 1243941500
+      },
+      {
+        "block": 2,
+        "cpu_ns": 1578125000,
+        "iterations": 50000,
+        "mode": "per_record",
+        "total_encoded_bytes": 36235090,
+        "wall_ns": 3086199500
+      },
+      {
+        "block": 3,
+        "cpu_ns": 390625000,
+        "iterations": 50000,
+        "mode": "prepared",
+        "total_encoded_bytes": 36235090,
+        "wall_ns": 1035928300
+      },
+      {
+        "block": 3,
+        "cpu_ns": 1218750000,
+        "iterations": 50000,
+        "mode": "per_record",
+        "total_encoded_bytes": 36235090,
+        "wall_ns": 2516918600
+      },
+      {
+        "block": 4,
+        "cpu_ns": 1156250000,
+        "iterations": 50000,
+        "mode": "per_record",
+        "total_encoded_bytes": 36235090,
+        "wall_ns": 1826076200
+      },
+      {
+        "block": 4,
+        "cpu_ns": 468750000,
+        "iterations": 50000,
+        "mode": "prepared",
+        "total_encoded_bytes": 36235090,
+        "wall_ns": 867611100
+      }
+    ],
+    "preparation": {
+      "canonical_cache_bytes": 553924,
+      "cpu_ns": 15625000,
+      "wall_ns": 20238700
+    },
+    "prepared_to_per_record_cpu_ratios": [
+      0.2608695652173913,
+      0.3076923076923077,
+      0.25742574257425743,
+      0.32051282051282054,
+      0.40540540540540543
+    ],
+    "wire_unchanged": true
+  },
+  "paired_observations": [
+    {
+      "block": 0,
+      "per_record_cpu_ns": 1078125000,
+      "prepared_cpu_ns": 281250000,
+      "per_record_wall_ns": 2518352600,
+      "prepared_wall_ns": 498619400,
+      "prepared_to_per_record_cpu_ratio": 0.2608695652173913,
+      "encoded_bytes_per_mode": 36235090
+    },
+    {
+      "block": 1,
+      "per_record_cpu_ns": 1421875000,
+      "prepared_cpu_ns": 437500000,
+      "per_record_wall_ns": 2686733000,
+      "prepared_wall_ns": 740663300,
+      "prepared_to_per_record_cpu_ratio": 0.3076923076923077,
+      "encoded_bytes_per_mode": 36235090
+    },
+    {
+      "block": 2,
+      "per_record_cpu_ns": 1578125000,
+      "prepared_cpu_ns": 406250000,
+      "per_record_wall_ns": 3086199500,
+      "prepared_wall_ns": 1243941500,
+      "prepared_to_per_record_cpu_ratio": 0.25742574257425743,
+      "encoded_bytes_per_mode": 36235090
+    },
+    {
+      "block": 3,
+      "per_record_cpu_ns": 1218750000,
+      "prepared_cpu_ns": 390625000,
+      "per_record_wall_ns": 2516918600,
+      "prepared_wall_ns": 1035928300,
+      "prepared_to_per_record_cpu_ratio": 0.32051282051282054,
+      "encoded_bytes_per_mode": 36235090
+    },
+    {
+      "block": 4,
+      "per_record_cpu_ns": 1156250000,
+      "prepared_cpu_ns": 468750000,
+      "per_record_wall_ns": 1826076200,
+      "prepared_wall_ns": 867611100,
+      "prepared_to_per_record_cpu_ratio": 0.40540540540540543,
+      "encoded_bytes_per_mode": 36235090
+    }
+  ],
+  "derived": {
+    "blocks": 5,
+    "iterations_per_mode": 250000,
+    "median_prepared_to_per_record_process_cpu_ratio": 0.3076923076923077,
+    "median_paired_process_cpu_reduction_fraction": 0.6923076923076923,
+    "canonical_cache_bytes": 553924,
+    "preparation_wall_ms": 20.2387,
+    "preparation_process_cpu_ms": 15.625
+  },
+  "checks": {
+    "archived_driver_matches_planned_sha256": true,
+    "wire_matches_planned_sha256": true,
+    "paired_ratios_recomputed_from_raw_cpu_totals": true,
+    "exact_parity_rows_reported": 1000,
+    "paired_full_batch_byte_totals_match": true,
+    "wire_unchanged_reported": true
+  },
+  "interpretation": {
+    "comparison_unit": "Five pairs of 50,000-encode batches, not 500,000 independent performance observations.",
+    "preparation": "Measured once before the repeated-encode timings; cache bytes exclude Python object overhead and total RSS.",
+    "dynamic_metadata": "Both modes construct the same occurrence-specific ScoreIdentity and Deadline; epoch values are synthetic serializer inputs, not real service latency evidence.",
+    "no_claims": [
+      "No Kafka, HTTP, model-inference, production or maximum-capacity claim",
+      "No proof that GIL contention or validation uniquely caused earlier source-fidelity failures",
+      "No predictive-quality, reliability or application-CV percentage claim"
+    ],
+    "limitations": [
+      "One host and one 1,000-row archived prefix; no held-out ML evaluation",
+      "Seeded shuffled block order happened to place prepared first in four of five blocks",
+      "Windows CPU accounting is coarse; batch totals are not nanosecond-resolution per-call timings",
+      "Scheduler, allocator and GIL conditions may differ in the full pipeline",
+      "No memory-allocation reduction measured; only cached canonical-byte count recorded"
+    ],
+    "reproducibility": "Exact executed driver is retained locally under its recorded hash; no parameterized public driver is included in this publication. The archived driver refuses an existing generation directory."
+  }
+}

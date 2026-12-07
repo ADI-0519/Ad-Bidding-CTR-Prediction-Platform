@@ -389,6 +389,7 @@ class KafkaIntegrationTests(unittest.TestCase):
             # Production profiles retain their independent 250 ms deadline.
             drain_seconds=5,
             ttl_ms=5000,
+            source_encoding_mode="prepared",
         )
         self.assertEqual(report["counts"]["scheduled"], 20)
         self.assertEqual(report["counts"]["sent"], 20)
@@ -400,6 +401,9 @@ class KafkaIntegrationTests(unittest.TestCase):
         self.assertTrue(report["delivery_accounting_valid"], report["audit_errors"])
         self.assertIn("arrival_fidelity", report)
         self.assertTrue(report["experiment"]["source_tree_unchanged"])
+        self.assertEqual("prepared", report["experiment"]["requested"]["source_encoding_mode"])
+        self.assertEqual("prepared", report["config"]["source_encoding_mode"])
+        self.assertGreater(report["source_encoding"]["prepared_rows"], 0)
         worker = report["experiment"]["workers"][0]
         samples = [
             json.loads(line)

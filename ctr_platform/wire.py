@@ -4,7 +4,7 @@ import base64
 import hashlib
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Literal
 
@@ -19,6 +19,7 @@ _MAX_INT = 2**63 - 1
 _METADATA = {"schema_version", "run_id", "event_id", "bundle_id", "emitted_at_ns", "ttl_ns"}
 _SOURCE_FIELDS = {"topic", "partition", "offset"}
 _TIMING_FIELDS = {"received_at_ns", "completed_at_ns", "scoring_ns", "batch_size"}
+_FEATURES_PLACEHOLDER = b'"features":null'
 
 
 def _integer(value: object, name: str, *, minimum: int = 0) -> int:
@@ -107,11 +108,48 @@ def _decode_context(raw: dict) -> tuple[ScoreIdentity, Deadline]:
     )
 
 
-def _encode(raw: dict) -> bytes:
-    payload = canonical_json(raw)
+def _bounded_wire(payload: bytes) -> bytes:
     if len(payload) > MAX_WIRE_BYTES:
         raise ValueError("wire payload exceeds 1 MiB")
     return payload
+
+
+def _encode(raw: dict) -> bytes:
+    return _bounded_wire(canonical_json(raw))
+
+
+@dataclass(frozen=True, slots=True, init=False)
+class PreparedJobFeatures:
+    """Owned canonical feature bytes for a previously audited replay corpus.
+
+    This does not accept raw JSON or cache request identity/deadline metadata.
+    Ordinary jobs and consumers retain their existing strict validation paths.
+    """
+
+    _canonical_features: bytes = field(repr=False)
+
+    def __init__(self, features: FeatureRow):
+        normalized = validate_features(dict(features))
+        object.__setattr__(self, "_canonical_features", canonical_json(normalized))
+
+    @property
+    def size_bytes(self) -> int:
+        """Cached payload bytes only, not Python-object overhead or process RSS."""
+        return len(self._canonical_features)
+
+    def encode(self, identity: ScoreIdentity, deadline: Deadline) -> bytes:
+        if not isinstance(self, PreparedJobFeatures):
+            raise TypeError("prepared features must be a PreparedJobFeatures record")
+        header = canonical_json({**_context(identity, deadline), "features": None})
+        # The header contains no feature text; all dynamic strings are escaped
+        # by the shared encoder. Only this locally generated structural field
+        # can match, even when identity/feature text contains the same spelling.
+        if header.count(_FEATURES_PLACEHOLDER) != 1:
+            raise RuntimeError("prepared job header feature-placeholder invariant failed")
+        payload = header.replace(
+            _FEATURES_PLACEHOLDER, b'"features":' + self._canonical_features, 1
+        )
+        return _bounded_wire(payload)
 
 
 @dataclass(frozen=True)

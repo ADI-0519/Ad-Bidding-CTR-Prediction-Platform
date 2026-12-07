@@ -1,0 +1,1034 @@
+{
+  "run_id": "f20927dd11a142839d0fa4d98fa4b42a",
+  "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+  "source_sha256": "9398361a3454c19852515b5c8e605f02bf0c28eeaf026bb5cd0a70ff0a511d6e",
+  "counts": {
+    "attempted": 239707,
+    "completed": 43113,
+    "duplicate_scores": 0,
+    "enqueue_failed": 0,
+    "expired": 108295,
+    "foreign_results": 0,
+    "goodput_completions": 17758,
+    "input_acknowledged": 239707,
+    "invalid": 0,
+    "mixed_outcomes": 0,
+    "producer_errors": 0,
+    "scheduled": 300000,
+    "sent": 239707,
+    "timely": 17758,
+    "unsent": 60293,
+    "window_completions": 43113
+  },
+  "latency_ms": {
+    "p50": 790.5965,
+    "p95": 7365.2866,
+    "p99": 7919.6061
+  },
+  "rates_per_second": {
+    "attempted": 1997.5583333333334,
+    "completed_in_window": 359.275,
+    "deadline_valid_goodput": 147.98333333333332,
+    "input_acknowledged_cohort": 1997.5583333333334,
+    "scheduled": 2500.0,
+    "sent": 1997.5583333333334
+  },
+  "service_deadline_success": 0.0740821085742177,
+  "delivery_accounting_valid": false,
+  "claim_valid": false,
+  "arrival_fidelity": {
+    "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+    "buckets": {
+      "100ms": {
+        "allowed_max_count": 314,
+        "buckets_exceeding_limit": 281,
+        "full_bucket_count": 1200,
+        "max_count": 2161,
+        "max_count_to_target": 8.644,
+        "target_count": 250.0,
+        "trailing_partial": {
+          "duration_ns": 0,
+          "sent_count": 0
+        },
+        "width_ns": 100000000
+      },
+      "10ms": {
+        "allowed_max_count": 51,
+        "buckets_exceeding_limit": 1637,
+        "full_bucket_count": 12000,
+        "max_count": 666,
+        "max_count_to_target": 26.64,
+        "target_count": 25.0,
+        "trailing_partial": {
+          "duration_ns": 0,
+          "sent_count": 0
+        },
+        "width_ns": 10000000
+      }
+    },
+    "checks": {
+      "100ms_full_bucket_present": true,
+      "100ms_peak_within_limit": false,
+      "10ms_full_bucket_present": true,
+      "10ms_peak_within_limit": false,
+      "lateness_p99_within_limit": false,
+      "rate_known": true,
+      "scheduled_count_matches_rate": true,
+      "zero_early": true,
+      "zero_outside_window": true,
+      "zero_unsent": false
+    },
+    "counts": {
+      "early": 0,
+      "outside_window": 0,
+      "scheduled": 300000,
+      "sent": 239707,
+      "unsent": 60293
+    },
+    "expected_rate_per_second": 2500,
+    "expected_scheduled_count": 300000,
+    "interarrival_ns": {
+      "count": 239706,
+      "max": 4597127600,
+      "mean": 485767.19564800215,
+      "min": 9000,
+      "p50": 16300,
+      "p95": 468400,
+      "p99": 4108700
+    },
+    "lateness_ns": {
+      "count": 239707,
+      "max": 28597055800,
+      "mean": 14195383026.750574,
+      "min": 400,
+      "p50": 13706472300,
+      "p95": 27302721400,
+      "p99": 28349612400
+    },
+    "policy": "constant_arrival_v1",
+    "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+    "short_gaps": {
+      "below_100us_count": 219857,
+      "below_100us_fraction": 0.9171943964690079,
+      "below_quarter_nominal_count": 219857
+    },
+    "status": "failed",
+    "thresholds": {
+      "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+      "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+      "lateness_p99_max_ns": 10000000
+    },
+    "valid": false
+  },
+  "source_encoding": {
+    "cache_budget_bytes": 268435456,
+    "cache_bytes": 22176709,
+    "mode": "prepared",
+    "prepared_rows": 40000,
+    "scope": "Immutable normalized feature bytes only; IDs/deadlines encoded per occurrence before enqueue"
+  },
+  "audit_errors": [],
+  "source_scope": "whole canonical source replay; no label supplied to workers; repeats are not new ML evidence",
+  "source_records": 40000,
+  "format_version": 1,
+  "status": "failed_combined_prepared_split_diagnostic",
+  "controller_status": {
+    "all_evidence_valid": false,
+    "failed": 0,
+    "format_version": 1,
+    "incomplete": 0,
+    "interrupted": false,
+    "interruption": null,
+    "runs": [
+      {
+        "case_id": "prepared-split-worker4",
+        "claim_valid": false,
+        "finished_at_ns": 1796667885423767300,
+        "relative_output": "runs/prepared-split-worker4/repeat-00",
+        "repeat": 0,
+        "started_at_ns": 1796667599943238900,
+        "status": "completed",
+        "topic_cleanup": {
+          "status": "deleted",
+          "topic_prefix": "experiment-f27fb257a8af4f8f",
+          "topics": [
+            "experiment-f27fb257a8af4f8f.requests",
+            "experiment-f27fb257a8af4f8f.results",
+            "experiment-f27fb257a8af4f8f.dlq"
+          ]
+        }
+      }
+    ],
+    "scheduled": 1
+  },
+  "configuration": {
+    "config": {
+      "baseline_case": "prepared-split-worker4",
+      "bootstrap_servers": "127.0.0.1:9094",
+      "broker_environment_path": null,
+      "bundle_path": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+      "cases": [
+        {
+          "audit_buffer_bytes": 1048576,
+          "audit_writer_mode": "split",
+          "batch_size": 64,
+          "batch_wait_ms": 5,
+          "case_id": "prepared-split-worker4",
+          "rate": 2500,
+          "scoring_mode": "vectorized",
+          "source_encoding_mode": "prepared",
+          "workers": 4
+        }
+      ],
+      "cleanup_topics_after_run": true,
+      "common": {
+        "drain_seconds": 15,
+        "max_records": 2000000,
+        "measure_seconds": 120,
+        "ttl_ms": 250,
+        "warmup_seconds": 120
+      },
+      "data": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\data\\criteo-pilot\\records.jsonl",
+      "random_seed": 20261207,
+      "repeats": 1,
+      "source_cpu_ids": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "worker_cpu_ids": [
+        0,
+        2,
+        4,
+        6
+      ]
+    },
+    "config_sha256": "c1dbee24b5c870d7239f91ae500a73ad70c02447e0dd81790676b73353e94cce",
+    "format_version": 1,
+    "planned_at_ns": 1796667599942239700,
+    "schedule": [
+      {
+        "case_id": "prepared-split-worker4",
+        "relative_output": "runs/prepared-split-worker4/repeat-00",
+        "repeat": 0
+      }
+    ]
+  },
+  "experiment": {
+    "broker_environment": null,
+    "broker_environment_path": null,
+    "broker_environment_sha256": null,
+    "broker_environment_unchanged": true,
+    "cleanup_errors": [],
+    "complete_lag_samples": 217,
+    "cpu_budget": {
+      "available_ids": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ],
+      "declared_ids": null,
+      "effective_cgroup_ids": null,
+      "scope": "original process affinity; no reference-budget widening"
+    },
+    "group_id": "experiment-f27fb257a8af4f8f-workers",
+    "monitor_errors": [
+      "TimeoutError: lag sample exceeded its shared two-second deadline",
+      "TimeoutError: ",
+      "TimeoutError: lag sample exceeded its shared two-second deadline"
+    ],
+    "partitions": 12,
+    "ready_group": {
+      "assignments": [
+        {
+          "client_id": "experiment-f27fb257a8af4f8f-workers",
+          "member_id": "experiment-f27fb257a8af4f8f-workers-37fa16c6-92aa-4880-9ff4-a0ef45b6a496",
+          "partitions": [
+            [
+              "experiment-f27fb257a8af4f8f.requests",
+              1
+            ],
+            [
+              "experiment-f27fb257a8af4f8f.requests",
+              5
+            ],
+            [
+              "experiment-f27fb257a8af4f8f.requests",
+              9
+            ]
+          ]
+        },
+        {
+          "client_id": "experiment-f27fb257a8af4f8f-workers",
+          "member_id": "experiment-f27fb257a8af4f8f-workers-1458bed9-c32e-4b0c-827c-483bb05b0afd",
+          "partitions": [
+            [
+              "experiment-f27fb257a8af4f8f.requests",
+              0
+            ],
+            [
+              "experiment-f27fb257a8af4f8f.requests",
+              4
+            ],
+            [
+              "experiment-f27fb257a8af4f8f.requests",
+              8
+            ]
+          ]
+        },
+        {
+          "client_id": "experiment-f27fb257a8af4f8f-workers",
+          "member_id": "experiment-f27fb257a8af4f8f-workers-55861a73-224d-473f-b719-c6b903ff49a2",
+          "partitions": [
+            [
+              "experiment-f27fb257a8af4f8f.requests",
+              2
+            ],
+            [
+              "experiment-f27fb257a8af4f8f.requests",
+              6
+            ],
+            [
+              "experiment-f27fb257a8af4f8f.requests",
+              10
+            ]
+          ]
+        },
+        {
+          "client_id": "experiment-f27fb257a8af4f8f-workers",
+          "member_id": "experiment-f27fb257a8af4f8f-workers-9f85cfe2-a534-488d-9fbb-9225c6e61bd0",
+          "partitions": [
+            [
+              "experiment-f27fb257a8af4f8f.requests",
+              3
+            ],
+            [
+              "experiment-f27fb257a8af4f8f.requests",
+              7
+            ],
+            [
+              "experiment-f27fb257a8af4f8f.requests",
+              11
+            ]
+          ]
+        }
+      ],
+      "members": 4,
+      "state": "STABLE"
+    },
+    "requested": {
+      "audit_buffer_bytes": 1048576,
+      "audit_writer_mode": "split",
+      "batch_size": 64,
+      "batch_wait_ms": 5,
+      "bootstrap_servers": "127.0.0.1:9094",
+      "bundle": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+      "data": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\data\\criteo-pilot\\records.jsonl",
+      "drain_seconds": 15,
+      "max_records": 2000000,
+      "measure_seconds": 120,
+      "rate": 2500,
+      "scoring_mode": "vectorized",
+      "source_cpu_ids": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "source_encoding_mode": "prepared",
+      "ttl_ms": 250,
+      "warmup_seconds": 120,
+      "worker_cpu_ids": [
+        0,
+        2,
+        4,
+        6
+      ],
+      "workers": 4
+    },
+    "resource_samples": 220,
+    "runtime": {
+      "executable": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\.venv\\Scripts\\python.exe",
+      "librdkafka": "2.16.0",
+      "logical_cpus": 32,
+      "packages": {
+        "confluent-kafka": "2.16.2",
+        "numpy": "2.5.5",
+        "psutil": "7.2.2",
+        "scikit-learn": "1.9.1",
+        "scipy": "1.18.1",
+        "xgboost": "3.4.1"
+      },
+      "physical_cpus_reported": 16,
+      "platform": "Windows-11-10.0.26300-SP0",
+      "processor": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+      "python": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "ram_bytes": 66189336576
+    },
+    "source_affinity_before": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14
+    ],
+    "source_affinity_during": [
+      8,
+      10,
+      12,
+      14
+    ],
+    "source_thread_affinity": null,
+    "source_tree": {
+      "files": {
+        "ctr_platform/__init__.py": "bdeb35797af0a313a6cf29addc87f8693851e0f8a38710dc02faba62889dbda7",
+        "ctr_platform/__main__.py": "eb3eeb9c0f61b4275261cbdd79e56d5071c92f482ef719ac7abb99b2110236b9",
+        "ctr_platform/accounting.py": "e4a2c1db47af110422c8ed24ed8a9d53c7036237b0504bdd9e3fd49ee6f91215",
+        "ctr_platform/acquire.py": "9f2ca598c6399e81a485e0af29548a055af47046ce935e5bf92f649cf871e324",
+        "ctr_platform/analysis.py": "efc74e7c6362e790f41c0f08e7e91c0e11c8451825376cce4a86be12ab91881d",
+        "ctr_platform/api.py": "24d529a5985067a21fd90aa833703aabb19ee93e899d539df7271aed41d737af",
+        "ctr_platform/arrival.py": "16f264df721f87da5cbe635efbdb93d787e0dc2d2f6ff99c2d633c3f12155f0d",
+        "ctr_platform/artifacts.py": "9480e5dece2b01b24915322e0f2947fea2aeda675bb015ea74f9d764e6d83cf7",
+        "ctr_platform/benchmark.py": "20df7945a6a2cb8f69016dc23fc3a554c6f387c9f83b51cc559ce3c9c1f7a36a",
+        "ctr_platform/bidding.py": "ad32e014b1b3967c45813d31e0b26fd8a9b423012d409847900d6633d5cb71dd",
+        "ctr_platform/capture_benchmark.py": "d0969562c5849ab16708fd72ca4088f78223007ca4e83b441bdaf458b8d80b49",
+        "ctr_platform/cli.py": "676d3ba2146b6d6645fe69b873308cc221de90e57670d593906b45ef047e9c9b",
+        "ctr_platform/clock_diagnostic.py": "cc3be894c6639a05ca0ca3cf917e9083102ee75a12e124a540021624482dbcb1",
+        "ctr_platform/collector.py": "202cc96e80ad5bc89d3b759f17bf38669518c60d04cb1d3c932cf7c5cfeb6130",
+        "ctr_platform/data.py": "ed2cb1bc80afb2330a77a145dc7eda72ab9f7c280d71533719fc54b577747734",
+        "ctr_platform/evaluation.py": "5e1774df9636f973df23ea0738016e28f68af8ef7bd54916eb005b66dd29354e",
+        "ctr_platform/experiment.py": "bf8c436e19a32a339ce3f669f3f749cc6dc967727b895dd97ed6a90841c2a93d",
+        "ctr_platform/features.py": "935d28209e5b712552193370577a1856f1976ed4cd2062c95842b4b5da03009d",
+        "ctr_platform/kafka.py": "bd9430193386bd8a2c0458b9ac7b4c65a3662b43d5d18600330631c0077d7b06",
+        "ctr_platform/ml_experiment.py": "4010c27d3e9ace5563ad9395779e93a847d6304eca4e4b7f2af4b969fc6da4c8",
+        "ctr_platform/model.py": "46822c3aab4427cbdacd31e31363ddec40f2c184ee03ef220421c4803ba306b3",
+        "ctr_platform/sampling.py": "07e39cb2e274dcdb253a3de95a3a6c13daaa1e49b2091202cd9fab5f450657ee",
+        "ctr_platform/store.py": "fc2c43c6c6873ba6f1a075b1164761ef49fb1ccbd5dcf928d0df0122cf2dcd44",
+        "ctr_platform/study.py": "52e28f795c3829ce1d8897078e9400df564086ade26af35d3c4081c2a431c417",
+        "ctr_platform/telemetry.py": "686844a19ed3a48123514c70ae165a1875e21c64e338d85f6d53040200d02d15",
+        "ctr_platform/trace_diagnostics.py": "dd9e7f8c996819247f446c0d059e6d51bfc35ad8d28b65aca00f744becf0d1d3",
+        "ctr_platform/trace_io.py": "60d3f7e54d48f17849ffff63c9e5909d96ad69d93413ed0504278974bf6b73a9",
+        "ctr_platform/training.py": "f43abfa8b4b0f47ca78d878de029f7c96a5be1de2393272312dd4c82b99d758f",
+        "ctr_platform/wire.py": "74becb8268a3871de7104b368759786f2c85dc30e4e46170cc446a553015d427",
+        "ctr_platform/worker.py": "0c76e42799b79c95cf4b93f15798252ee5181627f37dce7a7ea6a1c344498694",
+        "pyproject.toml": "74fc992f03d2b3e6e8f5630e57b4a7c2ee9bbc76c16e3b0804610292510f2e54",
+        "uv.lock": "6acdbfdd41172b7fe9e349bbc6f3a68d470290bbe0bf7aaf4da393c5cf61f570"
+      },
+      "sha256": "15734ea10536faa10a2909b9dd120845b582b46a569424342ceb590f70d3b9b4"
+    },
+    "source_tree_unchanged": true,
+    "topic_prefix": "experiment-f27fb257a8af4f8f",
+    "topology_notes": [
+      "one local RF=1 development broker; no host/AZ resilience claim",
+      "CPU IDs are logical, not inferred physical cores",
+      "all workers share the same requested mask",
+      "actual worker PID verified as launcher/descendant and pinned after readiness, before measurement",
+      "launcher PID may be a Windows venv redirector, not the model-scoring process",
+      "source affinity cannot retroactively certify pre-existing thread placement on every OS",
+      "broker/container limits must be recorded separately; no container CLI inspected here"
+    ],
+    "worker_diagnostics": [
+      {
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "committed_batches": 1879,
+        "consumed_count": 94346,
+        "errors": [],
+        "native_callback_range_ns": {
+          "consumer": {
+            "first": 23708289845800,
+            "last": 23990454240000
+          },
+          "producer": {
+            "first": 23708304972400,
+            "last": 23990826520400
+          }
+        },
+        "native_counts": {
+          "consumer": 266,
+          "producer": 264
+        },
+        "path": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-0-telemetry.jsonl",
+        "pid": 47572,
+        "records": 2409,
+        "scan_complete": true,
+        "scope": "structural stream coverage; not proof of every nominal statistics interval",
+        "valid": true
+      },
+      {
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "committed_batches": 1880,
+        "consumed_count": 94345,
+        "errors": [],
+        "native_callback_range_ns": {
+          "consumer": {
+            "first": 23708382402600,
+            "last": 23989959157400
+          },
+          "producer": {
+            "first": 23708397519500,
+            "last": 23990175076900
+          }
+        },
+        "native_counts": {
+          "consumer": 267,
+          "producer": 259
+        },
+        "path": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-1-telemetry.jsonl",
+        "pid": 46052,
+        "records": 2406,
+        "scan_complete": true,
+        "scope": "structural stream coverage; not proof of every nominal statistics interval",
+        "valid": true
+      },
+      {
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "committed_batches": 1875,
+        "consumed_count": 94347,
+        "errors": [],
+        "native_callback_range_ns": {
+          "consumer": {
+            "first": 23708289910700,
+            "last": 23990439069500
+          },
+          "producer": {
+            "first": 23708320513900,
+            "last": 23990795548200
+          }
+        },
+        "native_counts": {
+          "consumer": 266,
+          "producer": 265
+        },
+        "path": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-2-telemetry.jsonl",
+        "pid": 6676,
+        "records": 2406,
+        "scan_complete": true,
+        "scope": "structural stream coverage; not proof of every nominal statistics interval",
+        "valid": true
+      },
+      {
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "committed_batches": 1886,
+        "consumed_count": 94345,
+        "errors": [],
+        "native_callback_range_ns": {
+          "consumer": {
+            "first": 23708382446800,
+            "last": 23990408032100
+          },
+          "producer": {
+            "first": 23708397519900,
+            "last": 23990469618200
+          }
+        },
+        "native_counts": {
+          "consumer": 268,
+          "producer": 266
+        },
+        "path": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-3-telemetry.jsonl",
+        "pid": 22668,
+        "records": 2420,
+        "scan_complete": true,
+        "scope": "structural stream coverage; not proof of every nominal statistics interval",
+        "valid": true
+      }
+    ],
+    "worker_diagnostics_valid": true,
+    "worker_exits": [
+      {
+        "actual_exited": true,
+        "launcher_pid": 48476,
+        "pid": 47572,
+        "returncode": 0
+      },
+      {
+        "actual_exited": true,
+        "launcher_pid": 35576,
+        "pid": 46052,
+        "returncode": 0
+      },
+      {
+        "actual_exited": true,
+        "launcher_pid": 49364,
+        "pid": 6676,
+        "returncode": 0
+      },
+      {
+        "actual_exited": true,
+        "launcher_pid": 42648,
+        "pid": 22668,
+        "returncode": 0
+      }
+    ],
+    "workers": [
+      {
+        "actual_created_at": 1796667600.073468,
+        "affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "command": [
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\.venv\\Scripts\\python.exe",
+          "-m",
+          "ctr_platform",
+          "worker",
+          "--bundle",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+          "--bootstrap",
+          "127.0.0.1:9094",
+          "--topic-prefix",
+          "experiment-f27fb257a8af4f8f",
+          "--group-id",
+          "experiment-f27fb257a8af4f8f-workers",
+          "--batch-size",
+          "64",
+          "--batch-wait-ms",
+          "5",
+          "--scoring-mode",
+          "vectorized",
+          "--ready-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-0.ready.json",
+          "--stop-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\stop",
+          "--diagnostics-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-0-telemetry.jsonl"
+        ],
+        "diagnostics_file": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-0-telemetry.jsonl",
+        "initial_ready_assignment": [
+          [
+            "experiment-f27fb257a8af4f8f.requests",
+            1
+          ],
+          [
+            "experiment-f27fb257a8af4f8f.requests",
+            5
+          ],
+          [
+            "experiment-f27fb257a8af4f8f.requests",
+            9
+          ]
+        ],
+        "launcher_affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "launcher_created_at": 1796667600.0492768,
+        "launcher_pid": 48476,
+        "native_thread_env": {
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "OPENBLAS_NUM_THREADS": "1"
+        },
+        "pid": 47572
+      },
+      {
+        "actual_created_at": 1796667600.0906887,
+        "affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "command": [
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\.venv\\Scripts\\python.exe",
+          "-m",
+          "ctr_platform",
+          "worker",
+          "--bundle",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+          "--bootstrap",
+          "127.0.0.1:9094",
+          "--topic-prefix",
+          "experiment-f27fb257a8af4f8f",
+          "--group-id",
+          "experiment-f27fb257a8af4f8f-workers",
+          "--batch-size",
+          "64",
+          "--batch-wait-ms",
+          "5",
+          "--scoring-mode",
+          "vectorized",
+          "--ready-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-1.ready.json",
+          "--stop-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\stop",
+          "--diagnostics-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-1-telemetry.jsonl"
+        ],
+        "diagnostics_file": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-1-telemetry.jsonl",
+        "initial_ready_assignment": [
+          [
+            "experiment-f27fb257a8af4f8f.requests",
+            2
+          ],
+          [
+            "experiment-f27fb257a8af4f8f.requests",
+            6
+          ],
+          [
+            "experiment-f27fb257a8af4f8f.requests",
+            10
+          ]
+        ],
+        "launcher_affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "launcher_created_at": 1796667600.0575373,
+        "launcher_pid": 35576,
+        "native_thread_env": {
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "OPENBLAS_NUM_THREADS": "1"
+        },
+        "pid": 46052
+      },
+      {
+        "actual_created_at": 1796667600.0930429,
+        "affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "command": [
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\.venv\\Scripts\\python.exe",
+          "-m",
+          "ctr_platform",
+          "worker",
+          "--bundle",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+          "--bootstrap",
+          "127.0.0.1:9094",
+          "--topic-prefix",
+          "experiment-f27fb257a8af4f8f",
+          "--group-id",
+          "experiment-f27fb257a8af4f8f-workers",
+          "--batch-size",
+          "64",
+          "--batch-wait-ms",
+          "5",
+          "--scoring-mode",
+          "vectorized",
+          "--ready-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-2.ready.json",
+          "--stop-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\stop",
+          "--diagnostics-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-2-telemetry.jsonl"
+        ],
+        "diagnostics_file": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-2-telemetry.jsonl",
+        "initial_ready_assignment": [
+          [
+            "experiment-f27fb257a8af4f8f.requests",
+            3
+          ],
+          [
+            "experiment-f27fb257a8af4f8f.requests",
+            7
+          ],
+          [
+            "experiment-f27fb257a8af4f8f.requests",
+            11
+          ]
+        ],
+        "launcher_affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "launcher_created_at": 1796667600.0650318,
+        "launcher_pid": 49364,
+        "native_thread_env": {
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "OPENBLAS_NUM_THREADS": "1"
+        },
+        "pid": 6676
+      },
+      {
+        "actual_created_at": 1796667600.0992873,
+        "affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "command": [
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\.venv\\Scripts\\python.exe",
+          "-m",
+          "ctr_platform",
+          "worker",
+          "--bundle",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+          "--bootstrap",
+          "127.0.0.1:9094",
+          "--topic-prefix",
+          "experiment-f27fb257a8af4f8f",
+          "--group-id",
+          "experiment-f27fb257a8af4f8f-workers",
+          "--batch-size",
+          "64",
+          "--batch-wait-ms",
+          "5",
+          "--scoring-mode",
+          "vectorized",
+          "--ready-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-3.ready.json",
+          "--stop-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\stop",
+          "--diagnostics-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-3-telemetry.jsonl"
+        ],
+        "diagnostics_file": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\prepared-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-3-telemetry.jsonl",
+        "initial_ready_assignment": [
+          [
+            "experiment-f27fb257a8af4f8f.requests",
+            0
+          ],
+          [
+            "experiment-f27fb257a8af4f8f.requests",
+            4
+          ],
+          [
+            "experiment-f27fb257a8af4f8f.requests",
+            8
+          ]
+        ],
+        "launcher_affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "launcher_created_at": 1796667600.072931,
+        "launcher_pid": 42648,
+        "native_thread_env": {
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "OPENBLAS_NUM_THREADS": "1"
+        },
+        "pid": 22668
+      }
+    ]
+  },
+  "missing_acknowledged_count": 88299,
+  "independent_audit": {
+    "ok": true,
+    "error_count": 0,
+    "mismatches": [],
+    "diagnostics": {
+      "trace_lines": 1266467,
+      "unique_ids_including_warmup": 600000,
+      "duplicate_source_records": 0,
+      "duplicate_ack_records": 0,
+      "duplicate_expiry_records": 0,
+      "unknown_source_ids": [],
+      "max_events": 2000000,
+      "float_absolute_tolerance": 1e-09
+    },
+    "scope": "Independent streaming source/ACK/result recount; exact safe-integer monotonic timing only. Nanosecond epoch precision/deadline equality, monitor health, authenticity and capacity certification are NOT validated."
+  },
+  "clock_preflight": {
+    "anomaly_samples": 0,
+    "clock_stability_certified": false,
+    "completed": true,
+    "configuration": {
+      "duration_ns": 120000000000,
+      "duration_seconds": 120.0,
+      "max_events": 64,
+      "max_samples": 100000,
+      "offset_drop_threshold_ns": 100000,
+      "planned_samples": 60000,
+      "resolution_padding_ns": 15625100,
+      "sample_rate": 500
+    },
+    "error": null,
+    "events": [],
+    "events_omitted": 0,
+    "events_saved": 0,
+    "events_truncated": false,
+    "first_sample": {
+      "epoch_first_ns": 1796667214236293100,
+      "epoch_last_ns": 1796667214236293100,
+      "monotonic_after_ns": 23320157835700,
+      "monotonic_before_ns": 23320157835300
+    },
+    "format_version": 1,
+    "last_sample": {
+      "epoch_first_ns": 1796667334128301600,
+      "epoch_last_ns": 1796667334128301600,
+      "monotonic_after_ns": 23440050612500,
+      "monotonic_before_ns": 23440050612400
+    },
+    "maximum_clock_read_bracket_ns": 11879800,
+    "minimum_clock_read_bracket_ns": 0,
+    "negative_epoch_samples": 0,
+    "negative_monotonic_samples": 0,
+    "offset_interval_drop_samples": 0,
+    "resolution_padding_ns": 15625100,
+    "runtime": {
+      "affinity": null,
+      "boot_id": null,
+      "builtin_clock_info": {
+        "monotonic": {
+          "adjustable": false,
+          "implementation": "GetTickCount64()",
+          "monotonic": true,
+          "resolution": 0.015625
+        },
+        "perf_counter": {
+          "adjustable": false,
+          "implementation": "QueryPerformanceCounter()",
+          "monotonic": true,
+          "resolution": 1e-07
+        },
+        "time": {
+          "adjustable": true,
+          "implementation": "GetSystemTimeAsFileTime()",
+          "monotonic": false,
+          "resolution": 0.015625
+        }
+      },
+      "clocksource": null,
+      "injected_clock_readers": false,
+      "interval_clock": "perf_counter",
+      "kernel": "11",
+      "machine": "AMD64",
+      "pid": 50092,
+      "platform": "win32",
+      "python": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "time_namespace": null
+    },
+    "samples": 59947,
+    "scope": "One-process sampled clock evidence, not synchronization/authenticity or future stability certification; numeric epoch integers require exact parsing; offset gap is bracket-separated evidence, not a calibrated adjustment magnitude; no host/CPU/worker/deadline/pacer settings changed",
+    "source_hashes": {
+      "artifacts.py": "9480e5dece2b01b24915322e0f2947fea2aeda675bb015ea74f9d764e6d83cf7",
+      "clock_diagnostic.py": "cc3be894c6639a05ca0ca3cf917e9083102ee75a12e124a540021624482dbcb1"
+    },
+    "source_unchanged": true,
+    "status": "no_anomalies_observed",
+    "timing": {
+      "finished_monotonic_ns": 23440236572400,
+      "observed_duration_ns": 120078739000,
+      "started_monotonic_ns": 23320157833400,
+      "stop_reason": "duration_elapsed"
+    }
+  },
+  "clock_preflight_v2": {
+    "raw_sha256": {
+      "sha256": "d52f3e0bbfb1fda379687d69daca4b34cd695d2a8e6bb3284c5c04d6c053f5c0",
+      "bytes": 30659
+    },
+    "status": "diagnostic_clock_resolution_mismatch_not_evidence_of_backward_epoch",
+    "negative_epoch_samples": 0,
+    "reason": "Coarse GetTickCount64 interval clock caused quantization offset flags; retained before the tested resolution-aware correction"
+  },
+  "fresh_broker": {
+    "cluster_id": "zQVvT-hBS3OarhMTDwgiCg",
+    "compose_sha256": "a452778889c1146304a6c93331b51ff79b72c1aa1c60c18d0a6dfb366200d6b8",
+    "container_id": "75b92189efbcf70d36e0d47878f53e8f19a10ff533c58d10f70aaa3f45ac9a1c",
+    "exact_smoke_namespace_deleted": "reference-smoke-5b02cfd58207",
+    "image_id": "sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f",
+    "initial_noninternal_partitions": 0,
+    "initial_noninternal_topics": 0,
+    "memory_bytes": 2147483648,
+    "nano_cpus": 2000000000,
+    "native_roundtrip_passed": true,
+    "old_project_commands_issued": false,
+    "owned_reference_stopped": true,
+    "port": 9094,
+    "project": "ctr-reference-af3e7d857d",
+    "prospective_study_config_sha256": "c1dbee24b5c870d7239f91ae500a73ad70c02447e0dd81790676b73353e94cce",
+    "retained_project_not_targeted": "ctr-research",
+    "scope": "Fresh environment plus explicitly recorded diagnostic; no automatic SLO or capacity certificate",
+    "status": "passed",
+    "study_process_exit_code": 0,
+    "study_status": {
+      "all_evidence_valid": false,
+      "failed": 0,
+      "format_version": 1,
+      "incomplete": 0,
+      "interrupted": false,
+      "interruption": null,
+      "runs": [
+        {
+          "case_id": "prepared-split-worker4",
+          "claim_valid": false,
+          "finished_at_ns": 1796667885423767300,
+          "relative_output": "runs/prepared-split-worker4/repeat-00",
+          "repeat": 0,
+          "started_at_ns": 1796667599943238900,
+          "status": "completed",
+          "topic_cleanup": {
+            "status": "deleted",
+            "topic_prefix": "experiment-f27fb257a8af4f8f",
+            "topics": [
+              "experiment-f27fb257a8af4f8f.requests",
+              "experiment-f27fb257a8af4f8f.results",
+              "experiment-f27fb257a8af4f8f.dlq"
+            ]
+          }
+        }
+      ],
+      "scheduled": 1
+    },
+    "volume_created_at": "2026-12-07T18:19:41Z",
+    "volume_name": "ctr-reference-af3e7d857d_kafka-data",
+    "wrapper_sha256": "46d8d4d3a930310c0a15f66757ea55367152f922ebda13b1c4e3795d9dc9d3b7"
+  },
+  "evidence": {
+    "experiment": {
+      "sha256": "65a9ce0682a50ac82e1d4bfa650a008e30de41711f3c651f70108a1aad30c569",
+      "bytes": 3744613
+    },
+    "raw_trace": {
+      "sha256": "c9c67534574642c9cf3174f1822e5a8552bb1546217cef258a1593a2878361e3",
+      "bytes": 518928581
+    },
+    "audit_io": {
+      "sha256": "3a1a1ddea179dda3edc4f9681573a2c7e779ce71863e99b22abf1d0683bc70ad",
+      "bytes": 6200
+    },
+    "independent_audit": {
+      "sha256": "6c734384c4ada49fc4fcc2d336f47714bf396fad82b0bcd0d314d2b5a75491c5",
+      "bytes": 3710054
+    },
+    "frozen_plan": {
+      "sha256": "c61a7af76fedbddd600576f7ced7d7f3380fad62c0a0656cb6337105f0e059a5",
+      "bytes": 1143
+    },
+    "clock_preflight": {
+      "sha256": "01c9f732bd6ef25d2093393619eac4ff79c447f9582e28a099e929436fb36b84",
+      "bytes": 2275
+    }
+  },
+  "interpretation": [
+    "Prepared serialization and split capture are a combined intervention on a shared Windows host",
+    "This is neither an isolated encoding-effect comparison nor an OS-effect comparison",
+    "Component CPU reduction did not establish source fidelity or serving SLO acceptance",
+    "No clock anomalies observed in preflight is not a stability certificate",
+    "No long reference or paired optimisation study was advanced from this invalid diagnostic",
+    "No raw trace, large ID list, model or dataset was erased; only computed bounded evidence is published"
+  ]
+}
