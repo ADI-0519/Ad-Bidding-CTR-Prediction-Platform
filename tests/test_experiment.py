@@ -15,6 +15,8 @@ import psutil
 from confluent_kafka import ConsumerGroupState, TopicPartition
 from confluent_kafka.admin import OffsetSpec
 
+import ctr_platform.experiment as experiment_module
+from ctr_platform.artifacts import file_sha256
 from ctr_platform.experiment import (
     _ResourceMonitor,
     _stop_children,
@@ -208,6 +210,7 @@ class ExperimentTests(unittest.TestCase):
         self.monitor.return_value.errors = []
         self.monitor.return_value.sample_count = 1
         self.monitor.return_value.complete_lag_samples = 1
+        self._patch("ctr_platform.experiment._is_linux", return_value=False)
         self._patch(
             "ctr_platform.experiment._source_snapshot",
             return_value={"files": {}, "sha256": "test-code"},
@@ -236,6 +239,72 @@ class ExperimentTests(unittest.TestCase):
                 self.experiment(worker_cpu_ids=mask)
         self.provision.assert_not_called()
         self.spawn.assert_not_called()
+
+    def test_linux_reference_launch_is_pinned_before_import_and_threads_are_verified(self):
+        self.parent.affinity = [2, 3]
+        with (
+            patch("ctr_platform.experiment._is_linux", return_value=True),
+            patch.dict(os.environ, {"CTR_REFERENCE_CPU_IDS": "0,1,2,3"}),
+            patch("ctr_platform.experiment._effective_cpuset", return_value="0-3"),
+            patch("ctr_platform.experiment.shutil.which", return_value="/usr/bin/taskset"),
+            patch(
+                "ctr_platform.experiment._verify_thread_affinity",
+                side_effect=lambda process, mask: {
+                    "pid": process.pid,
+                    "expected_mask": mask,
+                    "tids": {str(process.pid): mask},
+                },
+            ) as verify,
+        ):
+            result = self.experiment(worker_cpu_ids=[0, 1], source_cpu_ids=[2, 3])
+        command, kwargs = self.commands[0]
+        self.assertEqual(["/usr/bin/taskset", "--cpu-list", "0,1"], command[:3])
+        self.assertEqual(2, verify.call_count)
+        self.assertEqual([2, 3], self.parent.affinity)
+        self.assertEqual("1", kwargs["env"]["OMP_NUM_THREADS"])
+        self.assertEqual([0, 1, 2, 3], result["experiment"]["cpu_budget"]["declared_ids"])
+        self.assertIn("thread_affinity", result["experiment"]["workers"][0])
+
+    def test_thread_affinity_mismatch_stops_before_the_source_runs(self):
+        with (
+            patch("ctr_platform.experiment._is_linux", return_value=True),
+            patch("ctr_platform.experiment.shutil.which", return_value="/usr/bin/taskset"),
+            patch(
+                "ctr_platform.experiment._verify_thread_affinity",
+                side_effect=RuntimeError("TID mask mismatch"),
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "TID mask"):
+                self.experiment(worker_cpu_ids=[0, 1], source_cpu_ids=[2, 3])
+        self.benchmark.assert_not_called()
+        self.assertTrue(all(child.waited for child in self.children))
+        self.assertEqual([0, 1, 2, 3], self.parent.affinity)
+
+    def test_changed_broker_evidence_invalidates_run_without_replacing_captured_bytes(self):
+        evidence = {
+            "format_version": 1,
+            "bootstrap_servers": "127.0.0.1:9092",
+            "image_digest": "sha256:" + "a" * 64,
+            "compose_configuration": {"services": {"kafka": {}}},
+            "resources": {
+                role: {"cpuset_cpus": "0-3", "cpu_max": "200000 100000", "memory_max": "2147483648"}
+                for role in ("broker", "runner")
+            },
+        }
+        path = self.root / "broker.json"
+        path.write_text(json.dumps(evidence))
+        original_hash = file_sha256(path)
+
+        def source(*_args, **_kwargs):
+            path.write_text(json.dumps({**evidence, "changed": True}))
+            return {"claim_valid": True, "counts": {"completed": 10}}
+
+        self.benchmark.side_effect = source
+        report = self.experiment(broker_environment_path=path)
+        self.assertFalse(report["claim_valid"])
+        self.assertFalse(report["experiment"]["broker_environment_unchanged"])
+        self.assertEqual(original_hash, report["experiment"]["broker_environment_sha256"])
+        self.assertEqual(evidence, report["experiment"]["broker_environment"])
 
     def test_shared_worker_mask_and_source_affinity_are_recorded_and_restored(self):
         result = self.experiment(
@@ -920,6 +989,259 @@ class LagSnapshotTests(unittest.TestCase):
             _fresh_lag_snapshot(observer, admin, "requests", clock_ns=lambda: clock[0])
         self.assertEqual(clock[0], 12_000_000_000)
         self.assertEqual(timeouts, [2.0, 0.5])
+
+
+class LinuxPlacementTests(unittest.TestCase):
+    @staticmethod
+    def broker_evidence():
+        return {
+            "format_version": 1,
+            "bootstrap_servers": "kafka:19092",
+            "image_digest": "apache/kafka@sha256:" + "a" * 64,
+            "compose_configuration": {"services": {"kafka": {"image": "pinned"}}},
+            "resources": {
+                role: {"cpuset_cpus": "0,2", "cpu_max": "200000 100000", "memory_max": "2147483648"}
+                for role in ("broker", "runner")
+            },
+            "inspect": {"actual": "retained"},
+        }
+
+    def test_malformed_overlapping_and_oversized_cpu_lists_fail_before_kernel_use(self):
+        self.assertEqual([0, 1, 2, 4, 6, 7], experiment_module._parse_cpu_ids("0-2,4,6-7\n"))
+        cases = (
+            ("empty", ""),
+            ("boolean", True),
+            ("nontext", [0, 2]),
+            ("duplicate", "0,0"),
+            ("overlap", "0-3,2"),
+            ("reverse", "3-1"),
+            ("negative", "-1"),
+            ("bad_separator", "0,,2"),
+            ("nonfinite", "NaN"),
+            ("fraction", "1.5"),
+            ("too_high_id", "65536"),
+            ("too_wide_range", "0-4096"),
+            ("too_many_union_ids", "0-2047,4096-6143,8192"),
+            ("too_long", "0" * 65537),
+        )
+        for name, value in cases:
+            with self.subTest(case=name), self.assertRaises(ValueError):
+                experiment_module._parse_cpu_ids(value)
+
+    def test_only_explicit_linux_budget_can_widen_the_original_mask(self):
+        declared = "0,2,4,6,8,10,12,14"
+        with (
+            patch("ctr_platform.experiment._is_linux", return_value=True),
+            patch.dict(os.environ, {"CTR_REFERENCE_CPU_IDS": declared}),
+            patch("ctr_platform.experiment._effective_cpuset", return_value="0-15"),
+        ):
+            budget = experiment_module._reference_cpu_budget([8, 10, 12, 14])
+            self.assertEqual([0, 2, 4, 6, 8, 10, 12, 14], budget["available_ids"])
+        with (
+            patch("ctr_platform.experiment._is_linux", return_value=False),
+            patch.dict(os.environ, {"CTR_REFERENCE_CPU_IDS": declared}),
+            patch("ctr_platform.experiment._effective_cpuset") as read,
+        ):
+            budget = experiment_module._reference_cpu_budget([8, 10, 12, 14])
+            self.assertEqual([8, 10, 12, 14], budget["available_ids"])
+            read.assert_not_called()
+        with (
+            patch("ctr_platform.experiment._is_linux", return_value=True),
+            patch.dict(os.environ, {}, clear=True),
+            patch("ctr_platform.experiment._effective_cpuset") as read,
+        ):
+            self.assertEqual([8], experiment_module._reference_cpu_budget([8])["available_ids"])
+            read.assert_not_called()
+
+    def test_declared_budget_outside_cgroup_or_parent_outside_budget_fails(self):
+        with (
+            patch("ctr_platform.experiment._is_linux", return_value=True),
+            patch.dict(os.environ, {"CTR_REFERENCE_CPU_IDS": "0,2,8"}),
+            patch("ctr_platform.experiment._effective_cpuset", return_value="0-7"),
+        ):
+            with self.assertRaisesRegex(ValueError, "cgroup"):
+                experiment_module._reference_cpu_budget([0])
+        with (
+            patch("ctr_platform.experiment._is_linux", return_value=True),
+            patch.dict(os.environ, {"CTR_REFERENCE_CPU_IDS": "0,2"}),
+            patch("ctr_platform.experiment._effective_cpuset", return_value="0-7"),
+        ):
+            with self.assertRaisesRegex(ValueError, "parent"):
+                experiment_module._reference_cpu_budget([4])
+
+    def test_all_live_tids_must_match_and_churn_is_not_silently_omitted(self):
+        process = SimpleNamespace(pid=100)
+        with (
+            patch("ctr_platform.experiment._thread_ids", side_effect=[{100, 101}, {100, 101}]),
+            patch(
+                "ctr_platform.experiment.os.sched_getaffinity",
+                create=True,
+                side_effect=[{0, 2}, {0, 2}],
+            ),
+        ):
+            report = experiment_module._verify_thread_affinity(process, [0, 2])
+            self.assertEqual({"100": [0, 2], "101": [0, 2]}, report["tids"])
+        with (
+            patch("ctr_platform.experiment._thread_ids", return_value={100, 101}),
+            patch(
+                "ctr_platform.experiment.os.sched_getaffinity",
+                create=True,
+                side_effect=[{0, 2}, {0, 1, 2, 3}],
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "TID"):
+                experiment_module._verify_thread_affinity(process, [0, 2])
+        with (
+            patch("ctr_platform.experiment._thread_ids", side_effect=[{100}, {100, 101}] * 3),
+            patch("ctr_platform.experiment.os.sched_getaffinity", create=True, return_value={0, 2}),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "stable"):
+                experiment_module._verify_thread_affinity(process, [0, 2])
+
+    def test_broker_capture_hash_and_endpoint_resource_validation(self):
+        evidence = self.broker_evidence()
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "broker.json"
+            path.write_text(json.dumps(evidence))
+            payload, digest = experiment_module._read_broker_environment(path, "kafka:19092")
+            self.assertEqual(file_sha256(path), digest)
+            self.assertEqual(evidence, payload)
+            with self.assertRaisesRegex(ValueError, "bootstrap"):
+                experiment_module._read_broker_environment(path, "127.0.0.1:9092")
+            evidence["resources"]["runner"]["cpu_max"] = "not captured"
+            path.write_text(json.dumps(evidence))
+            with self.assertRaises(ValueError):
+                experiment_module._read_broker_environment(path, "kafka:19092")
+
+    def test_broker_schema_cannot_substitute_booleans_or_empty_unpinned_evidence(self):
+        cases = (
+            ("format_version", True),
+            ("format_version", 1.0),
+            ("format_version", 2),
+            ("image_digest", ""),
+            ("image_digest", "sha256:abc"),
+            ("image_digest", "sha256:" + "A" * 64),
+            ("image_digest", True),
+            ("compose_configuration", {}),
+            ("compose_configuration", []),
+            ("compose_configuration", "captured"),
+            ("resources", None),
+            ("resources", []),
+            ("resources", {}),
+            ("resources", {"broker": True, "runner": {}}),
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "broker.json"
+            for number, (field, value) in enumerate(cases):
+                with self.subTest(case=number):
+                    evidence = self.broker_evidence()
+                    evidence[field] = value
+                    path.write_text(json.dumps(evidence), encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        experiment_module._read_broker_environment(path, "kafka:19092")
+            for field in ("resources", "compose_configuration", "image_digest"):
+                evidence = self.broker_evidence()
+                del evidence[field]
+                path.write_text(json.dumps(evidence), encoding="utf-8")
+                with self.subTest(missing=field), self.assertRaises(ValueError):
+                    experiment_module._read_broker_environment(path, "kafka:19092")
+            for raw in (
+                b'{"format_version":1,"format_version":1}',
+                b'{"format_version":NaN}',
+                b"not JSON",
+            ):
+                path.write_bytes(raw)
+                with self.subTest(raw=raw), self.assertRaises(ValueError):
+                    experiment_module._read_broker_environment(path, "kafka:19092")
+
+    def test_both_resource_roles_require_exact_cpu_and_memory_capture_strings(self):
+        cases = (
+            ("cpuset_cpus", True),
+            ("cpuset_cpus", ""),
+            ("cpuset_cpus", "0,0"),
+            ("cpu_max", True),
+            ("cpu_max", 200000),
+            ("cpu_max", "0 100000"),
+            ("cpu_max", "200000 0"),
+            ("cpu_max", "200000"),
+            ("cpu_max", "200000 100000 extra"),
+            ("cpu_max", "max NaN"),
+            ("cpu_max", "1.5 100000"),
+            ("cpu_max", "Infinity 100000"),
+            ("memory_max", True),
+            ("memory_max", 2147483648),
+            ("memory_max", "0"),
+            ("memory_max", "-1"),
+            ("memory_max", "1.5"),
+            ("memory_max", "NaN"),
+            ("memory_max", None),
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "broker.json"
+            for role in ("broker", "runner"):
+                for number, (field, value) in enumerate(cases):
+                    evidence = self.broker_evidence()
+                    evidence["resources"][role][field] = value
+                    path.write_text(json.dumps(evidence), encoding="utf-8")
+                    with self.subTest(role=role, case=number), self.assertRaises(ValueError):
+                        experiment_module._read_broker_environment(path, "kafka:19092")
+            # Kernel 'max' must remain visible as unbounded evidence, not be
+            # converted into an invented quota. Reference preflight checks its
+            # desired finite limits separately.
+            evidence = self.broker_evidence()
+            evidence["resources"]["runner"].update(cpu_max="max 100000", memory_max="max")
+            path.write_text(json.dumps(evidence), encoding="utf-8")
+            actual, _ = experiment_module._read_broker_environment(path, "kafka:19092")
+            self.assertEqual("max", actual["resources"]["runner"]["memory_max"])
+            evidence["unused_inspect_field"] = float("nan")
+            path.write_text(json.dumps(evidence), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                experiment_module._read_broker_environment(path, "kafka:19092")
+
+    def test_oversized_capture_is_rejected_before_parsing_and_after_file_growth(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "broker.json"
+            path.write_bytes(b" " * (4_194_304 + 1))
+            with patch(
+                "ctr_platform.experiment.Path.read_bytes",
+                side_effect=AssertionError("oversized read"),
+            ):
+                with self.assertRaisesRegex(ValueError, "4 MiB"):
+                    experiment_module._read_broker_environment(path, "kafka:19092")
+            # A capture that grows after stat must still fail its post-read
+            # bound rather than enter JSON parsing or become trusted evidence.
+            with patch(
+                "ctr_platform.experiment.Path.stat", return_value=SimpleNamespace(st_size=0)
+            ):
+                with self.assertRaisesRegex(ValueError, "4 MiB"):
+                    experiment_module._read_broker_environment(path, "kafka:19092")
+
+    def test_empty_tid_sets_fail_and_disappearing_tids_require_a_fresh_complete_snapshot(self):
+        process = SimpleNamespace(pid=100)
+        with (
+            patch("ctr_platform.experiment._thread_ids", return_value=set()),
+            patch("ctr_platform.experiment.os.sched_getaffinity", create=True) as affinity,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "no live TIDs"):
+                experiment_module._verify_thread_affinity(process, [0, 2])
+            affinity.assert_not_called()
+        with patch("ctr_platform.experiment._thread_ids") as tids:
+            with self.assertRaisesRegex(RuntimeError, "effective mask"):
+                experiment_module._verify_thread_affinity(process, [])
+            tids.assert_not_called()
+        with (
+            patch(
+                "ctr_platform.experiment._thread_ids", side_effect=[{100, 101}, {100}, {100}, {100}]
+            ),
+            patch(
+                "ctr_platform.experiment.os.sched_getaffinity",
+                create=True,
+                side_effect=[{0, 2}, ProcessLookupError("exited TID"), {0, 2}],
+            ) as affinity,
+        ):
+            actual = experiment_module._verify_thread_affinity(process, [0, 2])
+        self.assertEqual({"100": [0, 2]}, actual["tids"])
+        self.assertEqual(3, affinity.call_count)
 
 
 if __name__ == "__main__":

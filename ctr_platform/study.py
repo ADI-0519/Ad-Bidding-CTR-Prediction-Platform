@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ctr_platform.artifacts import file_sha256, write_json
 from ctr_platform.benchmark import validate_limits
-from ctr_platform.experiment import run_experiment
+from ctr_platform.experiment import _read_broker_environment, run_experiment
 from ctr_platform.kafka import TopicSet, delete_topics
 from ctr_platform.trace_io import validate_audit_buffer_bytes, validate_writer_mode
 from ctr_platform.worker import WorkerConfig
@@ -58,6 +58,7 @@ def _configuration(path: Path) -> tuple[dict, list[dict]]:
         "worker_cpu_ids",
         "source_cpu_ids",
         "cleanup_topics_after_run",
+        "broker_environment_path",
     }
     if (
         not isinstance(raw, dict)
@@ -72,6 +73,7 @@ def _configuration(path: Path) -> tuple[dict, list[dict]]:
         "worker_cpu_ids": None,
         "source_cpu_ids": None,
         "cleanup_topics_after_run": True,
+        "broker_environment_path": None,
         **raw,
     }
     if type(config["cleanup_topics_after_run"]) is not bool:
@@ -121,6 +123,15 @@ def _configuration(path: Path) -> tuple[dict, list[dict]]:
         config[name] = str(value.resolve() if value.is_absolute() else (root / value).resolve())
     if not Path(config["data"]).is_file() or not Path(config["bundle_path"]).is_dir():
         raise ValueError("study data and model bundle must exist")
+    broker = config["broker_environment_path"]
+    if broker is not None:
+        if not isinstance(broker, str) or not broker.strip():
+            raise ValueError("broker_environment_path must be a nonblank path")
+        value = Path(broker)
+        broker_path = value.resolve() if value.is_absolute() else (root / value).resolve()
+        _, digest = _read_broker_environment(broker_path, config["bootstrap_servers"])
+        config["broker_environment_path"] = str(broker_path)
+        config["broker_environment_sha256"] = digest
     return config, schedule
 
 
@@ -150,6 +161,14 @@ def run_study(config_path: Path | str, output_dir: Path | str) -> dict:
             record = {**planned, "started_at_ns": time.time_ns()}
             failure_stage = "experiment"
             try:
+                broker_path = config["broker_environment_path"]
+                if broker_path:
+                    try:
+                        current_broker_hash = file_sha256(Path(broker_path))
+                    except OSError as error:
+                        raise ValueError("frozen broker evidence is unavailable") from error
+                    if current_broker_hash != config["broker_environment_sha256"]:
+                        raise ValueError("broker evidence changed from the frozen study plan")
                 summary = run_experiment(
                     Path(config["data"]),
                     Path(config["bundle_path"]),
@@ -164,8 +183,17 @@ def run_study(config_path: Path | str, output_dir: Path | str) -> dict:
                     rate=case["rate"],
                     worker_cpu_ids=config["worker_cpu_ids"],
                     source_cpu_ids=config["source_cpu_ids"],
+                    broker_environment_path=Path(config["broker_environment_path"])
+                    if config["broker_environment_path"]
+                    else None,
                     **config["common"],
                 )
+                if (
+                    broker_path
+                    and summary.get("experiment", {}).get("broker_environment_sha256")
+                    != config["broker_environment_sha256"]
+                ):
+                    raise ValueError("returned broker evidence differs from the frozen study plan")
                 record.update({"status": "completed", "claim_valid": summary["claim_valid"]})
                 if not config["cleanup_topics_after_run"]:
                     record["topic_cleanup"] = {"status": "disabled"}

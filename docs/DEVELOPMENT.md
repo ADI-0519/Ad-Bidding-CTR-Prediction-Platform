@@ -1,5 +1,51 @@
 # Development progress
 
+## 2026-12-07: publish the platform and freeze Linux reference controls
+
+The foundation, expanded ML evaluation and reviewed capture checkpoint were merged
+into `main` through PRs 2, 1 and 3 respectively, retaining their ancestry and
+historical failed measurements. Further work uses `feat/linux-reference-validation`.
+
+Specs [038](specs/038-linux-reference-runner.md),
+[039](specs/039-study-environment-controls.md) and
+[040](specs/040-linux-process-placement.md) establish one optional Linux reference
+deployment and stronger comparison controls, without changing model inference,
+pacing, TTL, accounting, source-fidelity thresholds or the SLO. Source/data/bundles
+remain read-only; trace output uses a native Linux volume at `/output`. The broker
+retains its pinned image, two-CPU quota, 2 GiB limit and RF=1 development scope.
+
+Pre-import source/worker affinity is checked against actual cgroup CPU availability
+and stable complete live-thread snapshots. Captured broker evidence is raw-byte
+hashed, anchored in each study plan and checked before every scheduled run and
+after execution. Comparative analysis validates shared numeric controls with the
+same benchmark validator and accepts declared treatment differences only against
+their own cases. Missing, malformed, changed or heterogeneous controls keep finite
+metrics descriptive but cannot certify a comparison.
+
+Observed red phases covered absent deployment files, missing TLS trust, shared
+control/runtime mismatches, replacement of a frozen broker fingerprint, matching
+malformed phases/endpoints and nonfinite metadata poisoning the report writer.
+The actual initial container launch also exposed an invalid nested output mount
+under the read-only source; `/output` resolved it. A trusted public local CA was
+supplied only as an optional temporary BuildKit secret, with TLS verification and
+locked dependency hashes retained. No certificate or downloaded cache was committed.
+
+Actual Linux preflight verified Python 3.12.7, source provenance, source/worker/
+broker CPU allowances, finite quota/memory limits and native output storage.
+The original 25-tree bundle produced identical probabilities on the same 32
+systems-fixture rows on Windows and Linux (maximum absolute difference zero).
+These are functional/resource checks, not a sustained-throughput result; no ML
+final-test inference or model fitting was repeated.
+
+Final Windows validation with the real broker: **417 tests + 653 subtests passed,
+90.67% combined line/branch coverage**. Ruff lint/format and whitespace checks pass.
+The initial full Windows/Linux runs passed their tests but missed the unchanged
+90% coverage gate by a fraction; meaningful malformed-evidence and CPU/TID boundary
+cases were added, rather than lowering the floor. Independent reviews covered
+placement, environment comparison and the finite expanded-ML evidence. The
+[operational guide](LINUX_REFERENCE.md) separates preflight from gated pilot,
+sustained reference, randomized paired study and post-run extraction.
+
 ## 2026-12-06: expanded ML evaluation completed
 
 The user advanced this offline study before serving certification. The original

@@ -1,0 +1,10 @@
+# The reference image installs locked dependencies only. Runtime code, data and
+# model bundles are read-only mounts, never part of the image or build context.
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!README.md
+!infra/
+infra/*
+!infra/Dockerfile.reference
