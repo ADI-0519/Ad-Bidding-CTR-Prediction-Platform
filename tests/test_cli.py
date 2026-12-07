@@ -109,11 +109,14 @@ class WorkflowTests(unittest.TestCase):
                         str(broker),
                         "--source-encoding-mode",
                         "prepared",
+                        "--resource-monitor-mode",
+                        "process",
                     ]
                 )
             self.assertEqual(0, code)
             self.assertEqual(broker, run.call_args.kwargs["broker_environment_path"])
             self.assertEqual("prepared", run.call_args.kwargs["source_encoding_mode"])
+            self.assertEqual("process", run.call_args.kwargs["resource_monitor_mode"])
 
     def test_actual_cli_audits_trains_and_scores_through_one_bundle(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

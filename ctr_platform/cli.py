@@ -137,6 +137,9 @@ def _parser() -> argparse.ArgumentParser:
         if name == "experiment":
             command.add_argument("--workers", type=int, default=1)
             command.add_argument(
+                "--resource-monitor-mode", choices=("thread", "process"), default="thread"
+            )
+            command.add_argument(
                 "--broker-environment",
                 "--broker-environment-path",
                 dest="broker_environment_path",
@@ -406,6 +409,7 @@ def main(argv: list[str] | None = None) -> int:
                     worker_cpu_ids=args.worker_cpu_ids,
                     source_cpu_ids=args.source_cpu_ids,
                     broker_environment_path=args.broker_environment_path,
+                    resource_monitor_mode=args.resource_monitor_mode,
                     **options,
                 )
             print(
