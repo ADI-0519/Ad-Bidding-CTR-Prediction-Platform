@@ -1,0 +1,260 @@
+{
+  "CPU_population_caveat": "All-expired comparator CPU is resource use while serving no timely measured scores, not inference efficiency",
+  "config": {
+    "bootstrap_servers": "127.0.0.1:9094",
+    "bundle_path": "artifacts/ml-expanded-v1/development/bundle",
+    "cases": [
+      {
+        "audit_buffer_bytes": 1048576,
+        "audit_writer_mode": "queued",
+        "batch_size": 8,
+        "batch_wait_ms": 5,
+        "case_id": "transport-scalar-w1",
+        "rate": 2500,
+        "resource_monitor_mode": "process",
+        "scoring_mode": "per_record",
+        "source_encoding_mode": "prepared",
+        "source_poll_tail_ns": 500000,
+        "workers": 1
+      },
+      {
+        "audit_buffer_bytes": 1048576,
+        "audit_writer_mode": "queued",
+        "batch_size": 64,
+        "batch_wait_ms": 5,
+        "case_id": "b64-scalar-w1",
+        "rate": 2500,
+        "resource_monitor_mode": "process",
+        "scoring_mode": "per_record",
+        "source_encoding_mode": "prepared",
+        "source_poll_tail_ns": 500000,
+        "workers": 1
+      },
+      {
+        "audit_buffer_bytes": 1048576,
+        "audit_writer_mode": "queued",
+        "batch_size": 64,
+        "batch_wait_ms": 5,
+        "case_id": "b64-vector-w1",
+        "rate": 2500,
+        "resource_monitor_mode": "process",
+        "scoring_mode": "vectorized",
+        "source_encoding_mode": "prepared",
+        "source_poll_tail_ns": 500000,
+        "workers": 1
+      },
+      {
+        "audit_buffer_bytes": 1048576,
+        "audit_writer_mode": "queued",
+        "batch_size": 64,
+        "batch_wait_ms": 5,
+        "case_id": "b64-vector-w4",
+        "rate": 2500,
+        "resource_monitor_mode": "process",
+        "scoring_mode": "vectorized",
+        "source_encoding_mode": "prepared",
+        "source_poll_tail_ns": 500000,
+        "workers": 4
+      }
+    ],
+    "cleanup_topics_after_run": true,
+    "common": {
+      "drain_seconds": 15,
+      "max_records": 2000000,
+      "measure_seconds": 600,
+      "ttl_ms": 250,
+      "warmup_seconds": 120
+    },
+    "contrasts": [
+      {
+        "baseline_case": "transport-scalar-w1",
+        "contrast_id": "transport_batching",
+        "treatment_case": "b64-scalar-w1"
+      },
+      {
+        "baseline_case": "b64-scalar-w1",
+        "contrast_id": "vectorization",
+        "treatment_case": "b64-vector-w1"
+      },
+      {
+        "baseline_case": "b64-vector-w1",
+        "contrast_id": "parallel_workers",
+        "treatment_case": "b64-vector-w4"
+      }
+    ],
+    "data": "data/criteo-pilot/records.jsonl",
+    "random_seed": 20261665,
+    "repeats": 5,
+    "source_cpu_ids": [
+      8,
+      10,
+      12,
+      14
+    ],
+    "worker_cpu_ids": [
+      0,
+      2,
+      4,
+      6
+    ]
+  },
+  "config_path": "configs\\kafka-selected400-paired-study.json",
+  "config_sha256": "49ecbea3d2b0cc2c419df7aa57e70aebdfbadbee763fc6f5f6653c68acf8c96a",
+  "control_valid_comparator_is_not_SLO_valid": true,
+  "decision_archive_path": "artifacts\\selected400-stage-ab-decision-v1.json",
+  "decision_sha256": "f5d6b47a78149a058f6d3a6e5f550ef9f361105b3f190fc1ca50f82beb732caf",
+  "declared_at_utc": "2026-12-07T22:56:47.488046+00:00",
+  "formal_execution_started": false,
+  "format_version": 1,
+  "fresh_broker_environment": "Captured by the public native launcher before study creation, exact same ledger frozen for every formal case",
+  "implementation_commit": "7bcbd4ee3d6d84d5c2d43ab6e2d8b43e2a3d3556",
+  "missing_transport_p99_is_not_zero": true,
+  "no_selective_reruns_or_post_result_gate_changes": true,
+  "nominal_phase_seconds": 14700,
+  "pairwise_precedence_counts": {
+    "b64-scalar-w1 before b64-vector-w1": 3,
+    "b64-scalar-w1 before b64-vector-w4": 3,
+    "b64-vector-w1 before b64-vector-w4": 3,
+    "transport-scalar-w1 before b64-scalar-w1": 2,
+    "transport-scalar-w1 before b64-vector-w1": 2,
+    "transport-scalar-w1 before b64-vector-w4": 2
+  },
+  "position_counts": {
+    "b64-scalar-w1": {
+      "0": 2,
+      "1": 1,
+      "2": 1,
+      "3": 1
+    },
+    "b64-vector-w1": {
+      "0": 1,
+      "1": 2,
+      "2": 1,
+      "3": 1
+    },
+    "b64-vector-w4": {
+      "0": 1,
+      "1": 1,
+      "2": 2,
+      "3": 1
+    },
+    "transport-scalar-w1": {
+      "0": 1,
+      "1": 1,
+      "2": 1,
+      "3": 2
+    }
+  },
+  "prospective_order_archive_path": "artifacts\\selected-model-order-plan-v1.json",
+  "prospective_order_sha256": "8cab05eb8432ada41613273af9baf37454b7cdcde726324f3e57c3d9bfda150e",
+  "repetitions_are_blocks_not_independent_requests": true,
+  "root_selected_transport_cap": 8,
+  "schedule": [
+    {
+      "case_id": "b64-vector-w1",
+      "relative_output": "runs/b64-vector-w1/repeat-00",
+      "repeat": 0
+    },
+    {
+      "case_id": "b64-scalar-w1",
+      "relative_output": "runs/b64-scalar-w1/repeat-00",
+      "repeat": 0
+    },
+    {
+      "case_id": "b64-vector-w4",
+      "relative_output": "runs/b64-vector-w4/repeat-00",
+      "repeat": 0
+    },
+    {
+      "case_id": "transport-scalar-w1",
+      "relative_output": "runs/transport-scalar-w1/repeat-00",
+      "repeat": 0
+    },
+    {
+      "case_id": "b64-scalar-w1",
+      "relative_output": "runs/b64-scalar-w1/repeat-01",
+      "repeat": 1
+    },
+    {
+      "case_id": "b64-vector-w1",
+      "relative_output": "runs/b64-vector-w1/repeat-01",
+      "repeat": 1
+    },
+    {
+      "case_id": "transport-scalar-w1",
+      "relative_output": "runs/transport-scalar-w1/repeat-01",
+      "repeat": 1
+    },
+    {
+      "case_id": "b64-vector-w4",
+      "relative_output": "runs/b64-vector-w4/repeat-01",
+      "repeat": 1
+    },
+    {
+      "case_id": "transport-scalar-w1",
+      "relative_output": "runs/transport-scalar-w1/repeat-02",
+      "repeat": 2
+    },
+    {
+      "case_id": "b64-vector-w1",
+      "relative_output": "runs/b64-vector-w1/repeat-02",
+      "repeat": 2
+    },
+    {
+      "case_id": "b64-vector-w4",
+      "relative_output": "runs/b64-vector-w4/repeat-02",
+      "repeat": 2
+    },
+    {
+      "case_id": "b64-scalar-w1",
+      "relative_output": "runs/b64-scalar-w1/repeat-02",
+      "repeat": 2
+    },
+    {
+      "case_id": "b64-vector-w4",
+      "relative_output": "runs/b64-vector-w4/repeat-03",
+      "repeat": 3
+    },
+    {
+      "case_id": "transport-scalar-w1",
+      "relative_output": "runs/transport-scalar-w1/repeat-03",
+      "repeat": 3
+    },
+    {
+      "case_id": "b64-scalar-w1",
+      "relative_output": "runs/b64-scalar-w1/repeat-03",
+      "repeat": 3
+    },
+    {
+      "case_id": "b64-vector-w1",
+      "relative_output": "runs/b64-vector-w1/repeat-03",
+      "repeat": 3
+    },
+    {
+      "case_id": "b64-scalar-w1",
+      "relative_output": "runs/b64-scalar-w1/repeat-04",
+      "repeat": 4
+    },
+    {
+      "case_id": "b64-vector-w4",
+      "relative_output": "runs/b64-vector-w4/repeat-04",
+      "repeat": 4
+    },
+    {
+      "case_id": "b64-vector-w1",
+      "relative_output": "runs/b64-vector-w1/repeat-04",
+      "repeat": 4
+    },
+    {
+      "case_id": "transport-scalar-w1",
+      "relative_output": "runs/transport-scalar-w1/repeat-04",
+      "repeat": 4
+    }
+  ],
+  "scope": "Prospective formal declaration; qualification/feasibility is not pooled into formal estimates",
+  "selection_rule": "control-only, not SLO or favourable effect; every executed failure/outcome retained",
+  "unvisited_transport_caps": [
+    16
+  ],
+  "validated_files_unchanged": 112
+}

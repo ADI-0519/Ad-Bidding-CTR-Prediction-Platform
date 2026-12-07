@@ -11,6 +11,44 @@ from ctr_platform.study import build_schedule, run_study
 
 
 class StudyTests(unittest.TestCase):
+    def test_explicit_contrasts_are_frozen_before_execution(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            del config["baseline_case"]
+            config["contrasts"] = [
+                {
+                    "contrast_id": "batching",
+                    "baseline_case": "baseline",
+                    "treatment_case": "batched",
+                }
+            ]
+            path = root / "config.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            with patch(
+                "ctr_platform.study.run_experiment", return_value={"claim_valid": True}
+            ) as run:
+                run_study(path, root / "study")
+            plan = json.loads((root / "study/plan.json").read_text())
+            self.assertEqual(plan["config"]["contrasts"], config["contrasts"])
+            self.assertEqual(run.call_count, 4)
+
+    def test_invalid_contrast_refuses_output_and_experiment_side_effects(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            del config["baseline_case"]
+            config["contrasts"] = [
+                {"contrast_id": "bad", "baseline_case": "absent", "treatment_case": "batched"}
+            ]
+            path = root / "config.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            with patch("ctr_platform.study.run_experiment") as run:
+                with self.assertRaises(ValueError):
+                    run_study(path, root / "study")
+            run.assert_not_called()
+            self.assertFalse((root / "study").exists())
+
     def test_unjoinable_audit_writer_aborts_before_another_case_and_journals_incomplete_work(self):
         from ctr_platform.trace_io import FatalAuditCleanupError
 

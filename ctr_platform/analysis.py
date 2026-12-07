@@ -14,6 +14,7 @@ from ctr_platform.benchmark import (
     validate_source_poll_tail_ns,
 )
 from ctr_platform.resource_observer import validate_resource_monitor_mode
+from ctr_platform.study_design import resolve_contrasts
 
 
 def _finite(value: object) -> float | None:
@@ -62,16 +63,179 @@ def _lag_statistics(times: list[float], values: list[float]) -> dict:
     }
 
 
+def _cpu_cost(samples: list[dict], expected_pids: set[int] | None, errors: list[str]) -> dict:
+    """One interval/counter calculation for workers and optional client roles."""
+    result = {
+        "eligible": False,
+        "average_cores": None,
+        "interval": None,
+        "sample_count": sum(row["cpu_by_pid"] is not None for row in samples),
+        "errors": list(errors),
+    }
+    if expected_pids is None and not result["errors"]:
+        result["errors"].append("verified process identity is unavailable")
+    for row in samples:
+        counters = row["cpu_by_pid"]
+        if counters is None:
+            if not result["errors"]:
+                result["errors"].append("CPU sample is missing or invalid")
+        elif expected_pids is not None and set(counters) != expected_pids:
+            result["errors"].append(
+                f"PID set differs from verified identities at {row['monotonic_ns']}"
+            )
+    if len(samples) < 2 or samples[-1]["monotonic_ns"] <= samples[0]["monotonic_ns"]:
+        result["errors"].append(
+            "CPU requires at least two distinct sample timestamps and positive elapsed time"
+        )
+    elif not result["errors"]:
+        for left, right in zip(samples[:-1], samples[1:], strict=True):
+            if any(right["cpu_by_pid"][pid] < left["cpu_by_pid"][pid] for pid in expected_pids):
+                result["errors"].append("a verified process cumulative CPU counter reset")
+                break
+        if not result["errors"]:
+            elapsed = (samples[-1]["monotonic_ns"] - samples[0]["monotonic_ns"]) / 1e9
+            try:
+                delta = math.fsum(
+                    samples[-1]["cpu_by_pid"][pid] - samples[0]["cpu_by_pid"][pid]
+                    for pid in expected_pids
+                )
+                cores = _finite(delta / elapsed)
+            except OverflowError:
+                cores = None
+            if cores is None or cores < 0:
+                result["errors"].append("CPU delta is nonfinite or negative")
+            else:
+                result.update(
+                    eligible=True,
+                    average_cores=cores,
+                    interval={
+                        "start_monotonic_ns": samples[0]["monotonic_ns"],
+                        "end_monotonic_ns": samples[-1]["monotonic_ns"],
+                        "elapsed_seconds": elapsed,
+                        "cpu_core_seconds": delta,
+                        "verified_pids": sorted(expected_pids),
+                    },
+                )
+    return result
+
+
+def _process_record(value: object) -> dict | None:
+    if not isinstance(value, dict):
+        return None
+    pid = value.get("pid")
+    cpu, rss = _finite(value.get("cpu_seconds")), _finite(value.get("rss_bytes"))
+    return {
+        "pid": pid if type(pid) is int and pid > 0 else None,
+        "cpu_seconds": cpu if cpu is not None and cpu >= 0 else None,
+        "rss_bytes": rss if rss is not None and rss >= 0 else None,
+    }
+
+
+def _optional_process_cost(samples: list[dict], role: str, pid: int | None) -> dict:
+    rows, rss, errors = [], [], []
+    if pid is None:
+        errors.append(f"verified {role} identity is unavailable; row PIDs are not inferred")
+    for row in samples:
+        record = row["process_records"][role]
+        known = pid is not None and record is not None and record["pid"] == pid
+        counters = (
+            {pid: record["cpu_seconds"]} if known and record["cpu_seconds"] is not None else None
+        )
+        rows.append({"monotonic_ns": row["monotonic_ns"], "cpu_by_pid": counters})
+        rss.append(record["rss_bytes"] if known else None)
+    cpu = _cpu_cost(rows, {pid} if pid is not None else None, errors)
+    rss_known = bool(rss) and all(value is not None for value in rss)
+    return {
+        "pid": pid,
+        "identity_verified": pid is not None,
+        "included_in_source": False,
+        "cpu_eligible": cpu["eligible"],
+        "average_cores": cpu["average_cores"],
+        "cpu_observation_interval": cpu["interval"],
+        "cpu_sample_count": cpu["sample_count"],
+        "cpu_errors": cpu["errors"],
+        "rss_bytes": {"start": rss[0], "end": rss[-1], "peak": max(rss)}
+        if rss_known
+        else {"start": None, "end": None, "peak": None},
+        "rss_scope": "same bound process in complete in-window rows; RSS can double-count shared pages",
+    }
+
+
+def _process_costs(samples: list[dict], summary: dict) -> dict:
+    metadata = summary.get("experiment", {})
+    monitor = metadata.get("resource_monitor")
+    monitor = monitor if isinstance(monitor, dict) else {}
+    requested = metadata.get("requested", {})
+    requested = requested if isinstance(requested, dict) else {}
+    mode = monitor.get("mode", requested.get("resource_monitor_mode"))
+
+    def pid(value):
+        return value if type(value) is int and value > 0 else None
+
+    source_pid = observer_pid = None
+    if mode == "process":
+        identity = monitor.get("source_identity")
+        source_pid = pid(identity.get("pid")) if isinstance(identity, dict) else None
+        candidate = pid(monitor.get("pid"))
+        if (
+            candidate is not None
+            and pid(monitor.get("owned_spawn_pid")) == candidate
+            and candidate != source_pid
+        ):
+            observer_pid = candidate
+    elif mode == "thread":
+        source_pid = pid(monitor.get("pid"))
+    source = _optional_process_cost(samples, "source", source_pid)
+    observer = _optional_process_cost(samples, "observer", observer_pid)
+    if mode == "thread":
+        observer.update(
+            pid=source_pid,
+            identity_verified=source_pid is not None,
+            included_in_source=True,
+            cpu_errors=[],
+            reason="observer shares source process; use source cost once, not an extra zero process",
+        )
+    combined = {
+        "average_cores": None,
+        "cpu_observation_interval": None,
+        "scope": "source plus distinct process observer only when both eligible intervals match; excludes workers/broker; RSS not summed",
+    }
+    if source["cpu_eligible"] and observer["cpu_eligible"]:
+        a, b = source["cpu_observation_interval"], observer["cpu_observation_interval"]
+        if (a["start_monotonic_ns"], a["end_monotonic_ns"]) == (
+            b["start_monotonic_ns"],
+            b["end_monotonic_ns"],
+        ):
+            delta = a["cpu_core_seconds"] + b["cpu_core_seconds"]
+            cores = _finite(delta / a["elapsed_seconds"])
+            if cores is not None:
+                combined.update(
+                    average_cores=cores,
+                    cpu_observation_interval={
+                        "start_monotonic_ns": a["start_monotonic_ns"],
+                        "end_monotonic_ns": a["end_monotonic_ns"],
+                        "elapsed_seconds": a["elapsed_seconds"],
+                        "cpu_core_seconds": delta,
+                    },
+                )
+    return {"source": source, "observer": observer, "combined_client": combined}
+
+
 def _resources(path: Path, summary: dict) -> dict:
     result = {
         "available": path.is_file(),
         "complete_sample_count": 0,
         "errors": [],
+        "cpu_errors": [],
+        "cpu_eligible": False,
+        "cpu_sample_count": 0,
+        "cpu_observation_interval": None,
         "timeline": [],
         "worker_rss_sum_bytes": {"start": None, "end": None, "peak": None},
         "worker_cpu_core_seconds_per_elapsed_second": None,
         "cpu_population": "sum of worker process user+system CPU deltas / elapsed sample seconds; average cores, not percent",
         "rss_population": "sum of worker RSS; shared pages may be counted more than once",
+        "process_costs": _process_costs([], summary),
     }
     if not path.is_file():
         result["errors"].append("resource trace missing")
@@ -87,6 +251,31 @@ def _resources(path: Path, summary: dict) -> dict:
         result["partitions"] = {}
         return result
     expected_partitions = summary.get("experiment", {}).get("partitions")
+    metadata = summary.get("experiment", {})
+    verified = metadata.get("workers")
+    requested = metadata.get("requested", {})
+    requested_workers = requested.get("workers") if isinstance(requested, dict) else None
+    expected_pids = None
+    if (
+        not isinstance(verified, list)
+        or not verified
+        or type(requested_workers) is not int
+        or requested_workers < 1
+        or len(verified) != requested_workers
+        or any(
+            not isinstance(item, dict) or type(item.get("pid")) is not int or item["pid"] <= 0
+            for item in verified
+        )
+    ):
+        result["cpu_errors"].append(
+            "complete verified worker identities/count are missing or invalid"
+        )
+    else:
+        ids = [item["pid"] for item in verified]
+        if len(set(ids)) != len(ids):
+            result["cpu_errors"].append("verified worker PID set contains duplicates")
+        else:
+            expected_pids = set(ids)
     selected = []
     with path.open(encoding="utf-8") as stream:
         for line_number, line in enumerate(stream, 1):
@@ -114,17 +303,41 @@ def _resources(path: Path, summary: dict) -> dict:
                 if not workers:
                     raise ValueError("worker resource samples missing")
                 rss = [_finite(item.get("rss_bytes")) for item in workers]
-                cpu = [_finite(item.get("cpu_seconds")) for item in workers]
-                if any(value is None or value < 0 for value in rss + cpu):
+                if any(value is None or value < 0 for value in rss):
                     raise ValueError("invalid worker resource value")
+                rss_total = _finite(sum(rss))
+                if rss_total is None:
+                    raise ValueError("invalid summed worker RSS")
+                pids = [item.get("pid") for item in workers]
+                cpu = [_finite(item.get("cpu_seconds")) for item in workers]
+                row_cpu = None
+                if any(type(pid) is not int or pid <= 0 for pid in pids) or len(set(pids)) != len(
+                    pids
+                ):
+                    result["cpu_errors"].append(
+                        f"resource line {line_number}: worker PIDs are missing, invalid or repeated"
+                    )
+                elif any(value is None or value < 0 for value in cpu):
+                    result["cpu_errors"].append(
+                        f"resource line {line_number}: worker CPU counter is missing or invalid"
+                    )
+                else:
+                    row_cpu = dict(zip(pids, cpu, strict=True))
                 selected.append(
                     {
                         "seconds": (stamp - start) / 1e9,
                         "total_lag": sum(lags.values()),
                         "partitions": lags,
-                        "worker_rss_sum_bytes": sum(rss),
-                        "worker_cpu_seconds": sum(cpu),
-                        "worker_pids": sorted(item["pid"] for item in workers),
+                        "worker_rss_sum_bytes": rss_total,
+                        "worker_cpu_seconds": _finite(sum(row_cpu.values()))
+                        if row_cpu is not None
+                        else None,
+                        "worker_cpu_by_pid": row_cpu,
+                        "worker_pids": sorted(row_cpu) if row_cpu is not None else None,
+                        "monotonic_ns": stamp,
+                        "process_records": {
+                            role: _process_record(row.get(role)) for role in ("source", "observer")
+                        },
                     }
                 )
             except (ValueError, TypeError, KeyError, AttributeError) as error:
@@ -148,18 +361,27 @@ def _resources(path: Path, summary: dict) -> dict:
             "end": selected[-1]["worker_rss_sum_bytes"],
             "peak": max(row["worker_rss_sum_bytes"] for row in selected),
         }
-    if len(selected) >= 2 and times[-1] > times[0]:
-        same_pids = all(row["worker_pids"] == selected[0]["worker_pids"] for row in selected)
-        monotonic_cpu = all(
-            left["worker_cpu_seconds"] <= right["worker_cpu_seconds"]
-            for left, right in zip(selected[:-1], selected[1:], strict=True)
-        )
-        if same_pids and monotonic_cpu:
-            result["worker_cpu_core_seconds_per_elapsed_second"] = (
-                selected[-1]["worker_cpu_seconds"] - selected[0]["worker_cpu_seconds"]
-            ) / (times[-1] - times[0])
-        else:
-            result["errors"].append("worker PID set changed or cumulative CPU counter reset")
+    cpu = _cpu_cost(
+        [
+            {"monotonic_ns": row["monotonic_ns"], "cpu_by_pid": row["worker_cpu_by_pid"]}
+            for row in selected
+        ],
+        expected_pids,
+        result["cpu_errors"],
+    )
+    result["cpu_errors"], result["cpu_sample_count"], result["cpu_eligible"] = (
+        cpu["errors"],
+        cpu["sample_count"],
+        cpu["eligible"],
+    )
+    result["worker_cpu_core_seconds_per_elapsed_second"] = cpu["average_cores"]
+    if cpu["interval"] is not None:
+        result["cpu_observation_interval"] = {
+            **cpu["interval"],
+            "worker_cpu_core_seconds": cpu["interval"]["cpu_core_seconds"],
+            "verified_worker_pids": cpu["interval"]["verified_pids"],
+        }
+    result["process_costs"] = _process_costs(selected, summary)
     return result
 
 
@@ -344,6 +566,7 @@ def _read_run(root: Path, entry: dict, case: dict, study: dict) -> dict:
         "p99_ms": None,
         "deadline_success": None,
         "resources": None,
+        "score_support": None,
     }
     path = directory / "experiment.json"
     if not path.is_file():
@@ -355,11 +578,54 @@ def _read_run(root: Path, entry: dict, case: dict, study: dict) -> dict:
     result["experiment_sha256"] = file_sha256(path)
     try:
         summary = json.loads(path.read_text(encoding="utf-8"))
-        result["goodput"] = _finite(summary["rates_per_second"]["deadline_valid_goodput"])
-        result["p99_ms"] = _finite(summary["latency_ms"]["p99"])
-        result["deadline_success"] = _finite(summary["service_deadline_success"])
+        rates = summary.get("rates_per_second")
+        latencies = summary.get("latency_ms")
+        result["goodput"] = (
+            _finite(rates.get("deadline_valid_goodput")) if isinstance(rates, dict) else None
+        )
+        result["p99_ms"] = _finite(latencies.get("p99")) if isinstance(latencies, dict) else None
+        result["deadline_success"] = _finite(summary.get("service_deadline_success"))
+        counts = summary.get("counts", {})
+        result["score_support"] = {
+            name: counts.get(name)
+            if isinstance(counts, dict) and type(counts.get(name)) is int and counts[name] >= 0
+            else None
+            for name in (
+                "scheduled",
+                "sent",
+                "input_acknowledged",
+                "completed",
+                "expired",
+                "timely",
+                "invalid",
+                "unsent",
+            )
+        }
+        support = result["score_support"]
+        scored, timely = support["completed"], support["timely"]
+        support["late_scored"] = (
+            scored - timely
+            if scored is not None and timely is not None and timely <= scored
+            else None
+        )
+        for source_name, count_name in (
+            ("missing_acknowledged_ids", "unresolved_acknowledged_count"),
+            ("unknown_ack_ids", "unknown_ack_count"),
+        ):
+            values = summary.get(source_name)
+            support[count_name] = (
+                len(values)
+                if (
+                    isinstance(values, list)
+                    and all(isinstance(value, str) and bool(value.strip()) for value in values)
+                    and len(set(values)) == len(values)
+                )
+                else None
+            )
         if result["goodput"] is None:
-            raise ValueError("goodput is absent or nonfinite")
+            result["errors"].append("required goodput is absent or nonfinite")
+        if result["deadline_success"] is None or not 0 <= result["deadline_success"] <= 1:
+            result["errors"].append("required deadline success is absent or invalid")
         result["audit_valid"] = summary.get("claim_valid") is True
         result["valid"] = result["audit_valid"]
         metadata = summary.get("experiment", {})
@@ -425,6 +691,133 @@ def _read_run(root: Path, entry: dict, case: dict, study: dict) -> dict:
     return result
 
 
+_CPU_METRIC = "worker_cpu_core_seconds_per_elapsed_second"
+_METRIC_UNITS = {
+    "goodput": "predictions/second",
+    "p99_ms": "milliseconds",
+    _CPU_METRIC: "average CPU cores",
+}
+_METRIC_POPULATIONS = {
+    "goodput": "measurement-cohort timely scores observed inside the measurement window / declared measured seconds",
+    "p99_ms": "per-run p99 of scored measured-cohort outcomes observed by bounded drain; not pooled quantiles; expired/missing outcomes excluded",
+    _CPU_METRIC: "verified worker-only CPU delta / its actual in-window resource-sample elapsed interval; source and observer excluded; not CPU per prediction or pure model cost",
+}
+
+
+def _metric_value(run: dict | None, name: str) -> float | None:
+    if run is None:
+        return None
+    value = (run.get("resources") or {}).get(name) if name == _CPU_METRIC else run.get(name)
+    return _finite(value)
+
+
+def _metric_errors(run: dict, name: str, value: float | None) -> list[str]:
+    if value is None:
+        if name == _CPU_METRIC:
+            return list((run.get("resources") or {}).get("cpu_errors", [])) or [
+                "worker CPU metric is unavailable"
+            ]
+        return [f"{name} is unavailable or nonfinite"]
+    if value < 0:
+        return [f"{name} must be nonnegative"]
+    if name == _CPU_METRIC and (run.get("resources") or {}).get("cpu_eligible") is not True:
+        return ["worker CPU metric eligibility is missing or invalid"]
+    return []
+
+
+def _pair_metrics(baseline: dict, treatment: dict, repeats: list[int]) -> dict:
+    left_runs = {row["repeat"]: row for row in baseline["runs"]}
+    right_runs = {row["repeat"]: row for row in treatment["runs"]}
+    metrics = {
+        name: {
+            "planned_pair_count": len(repeats),
+            "pairs": [],
+            "missing_pair_repeats": [],
+            "missing_pair_details": [],
+            "unit": unit,
+            "direction": f"treatment minus baseline {unit}",
+            "population": _METRIC_POPULATIONS[name],
+        }
+        for name, unit in _METRIC_UNITS.items()
+    }
+    for repeat in repeats:
+        left, right = left_runs.get(repeat), right_runs.get(repeat)
+        comparison_errors = (
+            _comparison_errors(left, right) if left is not None and right is not None else []
+        )
+        run_errors = [
+            f"{role}: {error}"
+            for role, run in (("baseline", left), ("treatment", right))
+            if run is not None
+            for error in run["errors"]
+        ]
+        for name, metric in metrics.items():
+            a, b = _metric_value(left, name), _metric_value(right, name)
+            if left is None or right is None or a is None or b is None:
+                metric["missing_pair_repeats"].append(repeat)
+                metric["missing_pair_details"].append(
+                    {
+                        "repeat": repeat,
+                        "baseline_errors": ["run missing"]
+                        if left is None
+                        else _metric_errors(left, name, a),
+                        "treatment_errors": ["run missing"]
+                        if right is None
+                        else _metric_errors(right, name, b),
+                    }
+                )
+                continue
+            difference = _finite(b - a)
+            if difference is None:
+                metric["missing_pair_repeats"].append(repeat)
+                metric["missing_pair_details"].append(
+                    {"repeat": repeat, "error": "paired delta is nonfinite"}
+                )
+                continue
+            metric_errors = [
+                f"{role}: {error}"
+                for role, run, value in (("baseline", left, a), ("treatment", right, b))
+                for error in _metric_errors(run, name, value)
+            ]
+            metric["pairs"].append(
+                {
+                    "repeat": repeat,
+                    "baseline_value": a,
+                    "treatment_value": b,
+                    "difference": difference,
+                    "valid": left["valid"]
+                    and right["valid"]
+                    and not comparison_errors
+                    and not metric_errors,
+                    "controls_match": not comparison_errors,
+                    "comparison_errors": comparison_errors + run_errors,
+                    "metric_errors": metric_errors,
+                    "baseline_score_support": left["score_support"],
+                    "treatment_score_support": right["score_support"],
+                    **(
+                        {
+                            "baseline_cpu_observation_interval": left["resources"][
+                                "cpu_observation_interval"
+                            ],
+                            "treatment_cpu_observation_interval": right["resources"][
+                                "cpu_observation_interval"
+                            ],
+                        }
+                        if name == _CPU_METRIC
+                        else {}
+                    ),
+                }
+            )
+    for metric in metrics.values():
+        metric["n"] = metric["available_pair_count"] = len(metric["pairs"])
+        metric["valid_pair_count"] = sum(row["valid"] for row in metric["pairs"])
+        metric["difference_statistics"] = _statistics(
+            [row["difference"] for row in metric["pairs"]]
+        )
+        metric["evidence_complete"] = bool(repeats) and metric["valid_pair_count"] == len(repeats)
+    return metrics
+
+
 def analyze_study(root_dir: Path, output_dir: Path) -> dict:
     """Describe every scheduled run; incomplete/invalid cases cannot certify capacity."""
     root, output = Path(root_dir).resolve(), Path(output_dir)
@@ -441,11 +834,22 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
         if not isinstance(name, str) or not name.strip() or name in cases:
             raise ValueError("invalid or duplicate planned case ID")
         cases[name] = {"config": definition, "runs": []}
+    contrast_definitions = resolve_contrasts(plan["config"], list(cases))
+    declared_repeats = plan["config"].get("repeats")
+    if "repeats" in plan["config"] and (
+        type(declared_repeats) is not int or not 1 <= declared_repeats <= 20
+    ):
+        raise ValueError("repeats must be a builtin integer within [1,20]")
+    expected_repeats = (
+        range(declared_repeats) if type(declared_repeats) is int and declared_repeats > 0 else ()
+    )
     seen = set()
     for entry in plan["schedule"]:
         name, repeat = entry["case_id"], entry["repeat"]
         if name not in cases or type(repeat) is not int or repeat < 0:
             raise ValueError("schedule references an invalid case or repeat")
+        if expected_repeats and repeat not in expected_repeats:
+            raise ValueError("schedule repeat exceeds the declared repetition count")
         if (name, repeat) in seen:
             raise ValueError("duplicate case/repeat schedule entry")
         seen.add((name, repeat))
@@ -456,6 +860,9 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
         values = [row["goodput"] for row in runs if row["goodput"] is not None]
         p99 = [row["p99_ms"] for row in runs if row["p99_ms"] is not None]
         success = [row["deadline_success"] for row in runs if row["deadline_success"] is not None]
+        worker_cpu = [
+            value for row in runs if (value := _metric_value(row, _CPU_METRIC)) is not None
+        ]
         resource_complete = bool(runs) and all(
             row["resources"]
             and row["resources"]["complete_sample_count"] > 0
@@ -466,74 +873,59 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
         case.update(
             {
                 "n": len(runs),
+                "planned_count": len(expected_repeats) if expected_repeats else len(runs),
                 "observed_count": len(values),
                 "valid_count": sum(row["valid"] for row in runs),
                 "invalid_count": sum(row["status"] not in ("valid", "incomplete") for row in runs),
                 "incomplete_count": sum(row["status"] == "incomplete" for row in runs),
                 "goodput": _statistics(values),
                 "p99_ms_mean": mean(p99) if p99 else None,
+                "p99_ms": _statistics(p99),
                 "p99_run_count": len(p99),
                 "deadline_success_mean": mean(success) if success else None,
                 "deadline_success_run_count": len(success),
                 "resource_evidence_complete": resource_complete,
+                _CPU_METRIC: _statistics(worker_cpu),
+                "worker_cpu_run_count": len(worker_cpu),
+                "worker_cpu_valid_run_count": sum(
+                    row["valid"]
+                    and not _metric_errors(row, _CPU_METRIC, _metric_value(row, _CPU_METRIC))
+                    for row in runs
+                ),
                 "controls_unknown": controls_unknown,
                 "controls_consistent": controls_consistent,
                 "evidence_complete": resource_complete
                 and controls_consistent
+                and (not expected_repeats or len(runs) == len(expected_repeats))
                 and all(row["valid"] for row in runs),
             }
         )
     contrasts = {}
-    baseline_name = plan["config"].get("baseline_case")
-    if baseline_name is not None:
-        if baseline_name not in cases:
-            raise ValueError("baseline_case is not a planned case")
-        baseline = cases[baseline_name]
-        baseline_runs = {row["repeat"]: row for row in baseline["runs"]}
-        for name, case in cases.items():
-            if name == baseline_name:
-                continue
-            if case["config"].get("rate") != baseline["config"].get("rate"):
-                contrasts[name] = {
-                    "status": "not_comparable",
-                    "reason": "offered rates differ",
-                    "n": 0,
-                }
-                continue
-            available, missing = [], []
-            treatment = {row["repeat"]: row for row in case["runs"]}
-            for repeat in sorted(set(baseline_runs) | set(treatment)):
-                left, right = baseline_runs.get(repeat), treatment.get(repeat)
-                if (
-                    left is None
-                    or right is None
-                    or left["goodput"] is None
-                    or right["goodput"] is None
-                ):
-                    missing.append(repeat)
-                else:
-                    comparison_errors = _comparison_errors(left, right)
-                    available.append(
-                        {
-                            "repeat": repeat,
-                            "difference": right["goodput"] - left["goodput"],
-                            "valid": left["valid"] and right["valid"] and not comparison_errors,
-                            "controls_match": not comparison_errors,
-                            "comparison_errors": comparison_errors
-                            + [f"baseline: {error}" for error in left["errors"]]
-                            + [f"treatment: {error}" for error in right["errors"]],
-                        }
-                    )
-            contrasts[name] = {
-                "status": "descriptive",
-                "baseline_case": baseline_name,
-                "direction": "treatment minus baseline predictions/second",
-                "n": len(available),
-                "valid_pair_count": sum(row["valid"] for row in available),
-                "missing_pair_repeats": missing,
-                "pairs": available,
-                "goodput_difference": _statistics([row["difference"] for row in available]),
-            }
+    for name, (baseline_name, treatment_name) in contrast_definitions.items():
+        baseline, case = cases[baseline_name], cases[treatment_name]
+        if case["config"].get("rate") != baseline["config"].get("rate"):
+            contrasts[name] = {"status": "not_comparable", "reason": "offered rates differ", "n": 0}
+            continue
+        repeats = sorted(
+            {row["repeat"] for row in baseline["runs"] + case["runs"]} | set(expected_repeats)
+        )
+        metrics = _pair_metrics(baseline, case, repeats)
+        goodput = metrics["goodput"]
+        contrasts[name] = {
+            "status": "descriptive",
+            "baseline_case": baseline_name,
+            "treatment_case": treatment_name,
+            "direction": "treatment minus baseline predictions/second",
+            "planned_pair_count": len(repeats),
+            "n": goodput["n"],
+            "valid_pair_count": goodput["valid_pair_count"],
+            "missing_pair_repeats": goodput["missing_pair_repeats"],
+            "pairs": goodput["pairs"],
+            "goodput_difference": goodput["difference_statistics"],
+            "p99_ms_difference": metrics["p99_ms"]["difference_statistics"],
+            f"{_CPU_METRIC}_difference": metrics[_CPU_METRIC]["difference_statistics"],
+            "metrics": metrics,
+        }
     all_runs = [row for case in cases.values() for row in case["runs"]]
     controls, controls_unknown, controls_consistent = _control_inventory(all_runs)
     controller_status = None
@@ -552,6 +944,11 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
         except (ValueError, TypeError):
             controller_complete = False
             controller_status = {"error": "invalid controller status artifact"}
+    for contrast in contrasts.values():
+        for metric in contrast.get("metrics", {}).values():
+            metric["evidence_complete"] = (
+                metric["evidence_complete"] and controls_consistent and controller_complete
+            )
     report = {
         "format_version": 1,
         "study_root": str(root),
@@ -559,6 +956,14 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
         "study_config": plan["config"],
         "cases": cases,
         "contrasts": contrasts,
+        "metric_evidence_complete": {
+            name: bool(contrasts)
+            and all(
+                contrast.get("metrics", {}).get(name, {}).get("evidence_complete") is True
+                for contrast in contrasts.values()
+            )
+            for name in _METRIC_UNITS
+        },
         "controls": controls,
         "controls_consistent": controls_consistent,
         "controls_unknown": controls_unknown,

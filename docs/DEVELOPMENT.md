@@ -1,5 +1,62 @@
 # Development progress
 
+## 2026-12-07: selected 400-tree qualification and closed feasibility ladder
+
+The [selected-model qualification/feasibility report](results/SELECTED_MODEL_SYSTEMS.md)
+retains all five executed cases and their independent recounts. The exact
+400-tree calibrated bundle passed its 120-second qualification: **300,000
+scheduled/sent/ACK/scored/timely**, **100% success**, **61.4891 ms p99**. Both fixed
+B64/W1 cases passed controls and the SLO in 20-second measured feasibility
+windows; the scalar case's four late results remain visible.
+
+The predeclared control-only transport ladder ran B1 once, then B8 once. B1
+left all 50,000 accepted measured occurrences unresolved and was ineligible.
+B8 resolved all 50,000 as **expired**, with no scores: control-valid, SLO-failing,
+undefined p99 and explicitly not an inference-efficiency gain. The rule therefore
+selects T=8 without visiting B16. No failed candidate was retried, no drain/rate
+changed, and no SLO/effect was used to choose T. All 114 frozen executable and
+operator/guide files remained unchanged; owned brokers stopped and volumes stayed.
+
+The [formal declaration](results/selected-model-protocol-freeze.json) now anchors
+that decision to the [four-case configuration](../configs/kafka-selected400-paired-study.json)
+and the balanced seed declared before pilots: five blocks, 20 cases, 120-second
+warm-up / 600-second measurement / 15-second drain. Its validation rechecked all
+112 prior code/config/test/infra/lock files and the exact planned order. This is
+a prospective freeze, not completed formal results. Qualification and feasibility
+are not pooled into the later paired estimates.
+
+## 2026-12-07: explicit paired metrics and reusable native launch
+
+[Spec 048](specs/048-selected-model-paired-study.md) now has one pure contrast
+resolver shared by execution preflight and analysis, with historical baseline
+fallback preserved. Named adjacent comparisons pair goodput, per-run scored
+p99 and worker-process average cores separately. Missing metrics are not zero;
+finite audit-invalid observations remain descriptive, with their reasons and
+support. CPU requires verified PID sets, per-PID monotonic counters and two
+distinct in-window endpoints. A shared interval calculation retains separate
+source/observer costs without double-counting thread-mode monitoring.
+
+The [public native launcher and recipe](NATIVE_STUDY.md) wrap the existing study,
+not another benchmark. Original plan/broker captures remain immutable; generated
+native environment binding, initial CPU union and final affinity/environment
+restoration are explicit. Five static profiles predeclare selected-model
+qualification and bounded feasibility; no T-dependent formal plan is chosen
+from favourable results.
+
+Acceptance cases ran red before implementation. Independent review subsequently
+reproduced a missing-p99-field path that hid valid CPU, and identified omitted
+source/observer reporting. Both have regression coverage and independent
+re-verification against the closed reference. A Windows CI fixture compared
+8.3 and canonical TEMP spellings; canonicalising the fixture fixed that failure
+without changing launcher behaviour. Original validation/failure logs remain.
+
+The corrected commit `7bcbd4ee3d6d84d5c2d43ab6e2d8b43e2a3d3556` passed **568 tests**,
+including all seven actual-Kafka cases with no skips, at **90.55% combined
+coverage**. Ruff and all four Windows/Linux-real-Kafka push/PR checks passed.
+All 112 executable/config/test/script/infra/lock/CI files matched before/after
+the local run; its owned broker stopped and volume was retained. The separately
+declared selected-model workloads do not follow from these test results alone.
+
 ## 2026-12-07: qualified native pilot and ten-minute reference
 
 [Specs 046](specs/046-native-runner-environment-ledger.md) and

@@ -1,14 +1,17 @@
 # Spec 048: selected-model qualification and prospective paired study
 
-Status: prospective documentation only, before any selected-model qualification
-or formal results. Current reference executions remain unchanged. This draft is
-documentation only; implementation and execution follow after the active timed
-run closes, within the already authorised project scope.
+Status: protocol specified before any selected-model qualification or formal
+results. The public launcher is implemented and control-tested; qualification
+and formal execution remain prospective. Earlier reference executions remain
+unchanged. Implementation follows the closed-reference transition within the
+already authorised project scope, not an extra permission requirement.
 
 ## Frozen model and serving policy
 
-Use the already exported [development bundle](../../artifacts/ml-expanded-v1/development/bundle/manifest.json),
-not a new fit or a model selected for favourable serving results:
+Use the already exported development bundle, stored in the ignored local cache
+`artifacts/ml-expanded-v1/development/bundle`; its public identity/provenance is
+recorded in [the execution evidence](../results/ml-expanded-v1/execution.json).
+Do not fit again or select a model for favourable serving results:
 
 - Bundle ID / manifest SHA256:
   `5e364e27365a19ffee10461df33066615a399369845fe62bfde42f169161681b`.
@@ -103,6 +106,12 @@ balance. No seed selection using measured performance. Four cases mean 20 runs,
 4 h 05 min nominal phase time; three mean 15 runs, 3 h 03 min 45 s. Startup,
 qualification, feasibility and close/cleanup add time. No selective reruns.
 
+Before performance results, the first seed in `[20261207,20271207)` meeting those
+balance conditions was frozen: **20261665** for the four cases in table order,
+or **20261211** for the three fixed cases in table order. These came from order
+checks only, not performance selection. Verify and retain the actual final plan;
+changing case order requires rechecking balance, not assuming the seed suffices.
+
 ## Analysis contract before formal execution
 
 Add an optional explicit `contrasts` list to the study plan: 1–32 objects with
@@ -159,8 +168,9 @@ initial eight-CPU source/worker union, then invoke the existing study CLI with
 the frozen plan. Record native quota/memory/ancestor-job limits as unverified;
 never fabricate runner cgroups. Current ignored one-off wrappers are retained
 execution provenance, not a sufficient public reproduction interface. Do not
-clone another hardcoded wrapper per run. This bounded follow-up is required for
-reproduction, not implemented here; no extra architecture/spec is introduced.
+clone another hardcoded wrapper per run. The [native guide](../NATIVE_STUDY.md)
+and [launcher](../../ctr_platform/native_study.py) now provide that bounded path,
+with focused control/cleanup tests, not a new performance result or architecture.
 
 ### Bounded public launcher contract
 

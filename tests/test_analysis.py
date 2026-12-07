@@ -64,6 +64,7 @@ class AnalysisTests(unittest.TestCase):
             },
             "experiment": {
                 "partitions": 1,
+                "workers": [{"pid": 42 + index} for index in range(planned_case["workers"])],
                 "requested": {
                     **self.plan["config"]["common"],
                     **{
@@ -105,7 +106,10 @@ class AnalysisTests(unittest.TestCase):
                     "lag_sample_complete": True,
                     "total_committed_lag": lag,
                     "partitions": [{"partition": 0, "lag": lag}],
-                    "workers": [{"pid": 42, "cpu_seconds": cpu, "rss_bytes": rss}],
+                    "workers": [
+                        {"pid": 42 + index, "cpu_seconds": cpu, "rss_bytes": rss}
+                        for index in range(planned_case["workers"])
+                    ],
                 }
             )
         (run_dir / "resources.jsonl").write_text("".join(json.dumps(row) + "\n" for row in samples))
@@ -113,6 +117,18 @@ class AnalysisTests(unittest.TestCase):
     def analyze(self):
         (self.root / "plan.json").write_text(json.dumps(self.plan), encoding="utf-8")
         return analyze_study(self.root, self.output)
+
+    def set_worker_cores(self, case, repeat, cores):
+        path = self.root / f"runs/{case}/repeat-{repeat:02d}/resources.jsonl"
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        for row in rows:
+            for worker in row["workers"]:
+                worker["cpu_seconds"] = 10 + row["monotonic_ns"] / 1e9 * cores / len(row["workers"])
+            # These are deliberately unrelated process counters: never charge
+            # them to the aggregate worker-only metric.
+            row["source"] = {"pid": 100, "cpu_seconds": row["monotonic_ns"] / 1e6}
+            row["observer"] = {"pid": 101, "cpu_seconds": row["monotonic_ns"] / 1e6}
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows))
 
     def test_invalid_and_missing_runs_are_retained_without_imputation(self):
         self.add("baseline", 0, 100)
@@ -151,6 +167,383 @@ class AnalysisTests(unittest.TestCase):
         # t(.975,2)=4.30265; sample SD(10,20,30)=10, SE=10/sqrt(3).
         self.assertAlmostEqual(lower, -4.841377, places=5)
         self.assertAlmostEqual(upper, 44.841377, places=5)
+
+    def test_explicit_adjacent_contrasts_pair_each_metric_without_changing_goodput_aliases(self):
+        self.plan["config"]["baseline_case"] = None
+        self.plan["config"]["repeats"] = 2
+        self.plan["config"]["cases"] = [
+            {"case_id": "baseline", "rate": 100, "workers": 1, "batch_size": 1},
+            {"case_id": "batch", "rate": 100, "workers": 1, "batch_size": 64},
+            {"case_id": "vector", "rate": 100, "workers": 1, "batch_size": 64},
+            {"case_id": "parallel", "rate": 100, "workers": 4, "batch_size": 64},
+        ]
+        self.plan["config"]["contrasts"] = [
+            {"contrast_id": "transport", "baseline_case": "baseline", "treatment_case": "batch"},
+            {"contrast_id": "vectorization", "baseline_case": "batch", "treatment_case": "vector"},
+            {"contrast_id": "parallelism", "baseline_case": "vector", "treatment_case": "parallel"},
+        ]
+        for repeat in (0, 1):
+            for name, p99, cores in (
+                ("parallel", 8, 0.9 + repeat / 10),
+                ("baseline", 30, 0.8 + repeat / 10),
+                ("vector", 10, 0.5 + repeat / 10),
+                ("batch", 20, 0.7 + repeat / 10),
+            ):
+                self.add(name, repeat, 100, p99=p99)
+                self.set_worker_cores(name, repeat, cores)
+        report = self.analyze()
+        for name, cpu_difference, p99_difference in (
+            ("transport", -0.1, -10),
+            ("vectorization", -0.2, -10),
+            ("parallelism", 0.4, -2),
+        ):
+            with self.subTest(contrast=name):
+                contrast = report["contrasts"][name]
+                self.assertEqual(contrast["planned_pair_count"], 2)
+                self.assertEqual(contrast["n"], 2)
+                self.assertEqual(contrast["valid_pair_count"], 2)
+                self.assertEqual(contrast["goodput_difference"]["mean"], 0)
+                self.assertEqual(contrast["metrics"]["goodput"]["pairs"], contrast["pairs"])
+                self.assertEqual(contrast["p99_ms_difference"]["mean"], p99_difference)
+                self.assertAlmostEqual(
+                    contrast["worker_cpu_core_seconds_per_elapsed_second_difference"]["mean"],
+                    cpu_difference,
+                )
+                cpu_pair = contrast["metrics"]["worker_cpu_core_seconds_per_elapsed_second"][
+                    "pairs"
+                ][0]
+                self.assertEqual(
+                    cpu_pair["baseline_cpu_observation_interval"]["elapsed_seconds"], 2
+                )
+                self.assertEqual(
+                    cpu_pair["baseline_cpu_observation_interval"]["start_monotonic_ns"],
+                    1_000_000_000,
+                )
+                self.assertEqual(
+                    cpu_pair["baseline_cpu_observation_interval"]["end_monotonic_ns"], 3_000_000_000
+                )
+                for metric in contrast["metrics"].values():
+                    self.assertEqual(metric["valid_pair_count"], 2)
+                    self.assertEqual(metric["missing_pair_repeats"], [])
+
+    def test_metric_specific_missingness_keeps_all_finite_invalid_observations(self):
+        for repeat in range(3):
+            self.add("baseline", repeat, 100, p99=20)
+            self.add(
+                "treatment",
+                repeat,
+                110 + 10 * repeat,
+                valid=repeat != 2,
+                p99=None if repeat == 0 else 10 - 5 * (repeat - 1),
+            )
+            self.set_worker_cores("baseline", repeat, 1)
+            self.set_worker_cores("treatment", repeat, 0.5 if repeat != 2 else 0.4)
+        resource = self.root / "runs/treatment/repeat-01/resources.jsonl"
+        rows = [json.loads(line) for line in resource.read_text().splitlines()]
+        resource.write_text(json.dumps(rows[1]) + "\n")
+        contrast = self.analyze()["contrasts"]["treatment"]
+        expected = {
+            "goodput": (3, 2, [], 20),
+            "p99_ms": (2, 1, [0], -12.5),
+            "worker_cpu_core_seconds_per_elapsed_second": (2, 1, [1], -0.55),
+        }
+        for name, (available, valid, missing, average) in expected.items():
+            with self.subTest(metric=name):
+                metric = contrast["metrics"][name]
+                self.assertEqual(metric["planned_pair_count"], 3)
+                self.assertEqual(metric["n"], available)
+                self.assertEqual(metric["valid_pair_count"], valid)
+                self.assertEqual(metric["missing_pair_repeats"], missing)
+                self.assertAlmostEqual(metric["difference_statistics"]["mean"], average)
+                self.assertEqual(len(metric["pairs"]), available)
+
+    def test_missing_optional_p99_shapes_do_not_erase_cpu_or_goodput(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/treatment/repeat-00/experiment.json"
+        original = json.loads(path.read_text())
+        for index, corruption in enumerate(
+            ("missing_key", "missing_container", None, [], "bad", {"p99": None})
+        ):
+            with self.subTest(corruption=corruption):
+                summary = json.loads(json.dumps(original))
+                if corruption == "missing_key":
+                    summary["latency_ms"] = {}
+                elif corruption == "missing_container":
+                    del summary["latency_ms"]
+                else:
+                    summary["latency_ms"] = corruption
+                path.write_text(json.dumps(summary))
+                self.output = Path(self.temporary.name) / f"p99-shape-{index}"
+                report = self.analyze()
+                metrics = report["contrasts"]["treatment"]["metrics"]
+                self.assertEqual(metrics["goodput"]["valid_pair_count"], 1)
+                self.assertEqual(
+                    metrics["worker_cpu_core_seconds_per_elapsed_second"]["valid_pair_count"], 1
+                )
+                self.assertEqual(metrics["p99_ms"]["missing_pair_repeats"], [0])
+
+    def test_missing_required_summary_metric_retains_other_pairs_but_not_complete_evidence(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/treatment/repeat-00/experiment.json"
+        original = json.loads(path.read_text())
+        for field in ("service_deadline_success", "rates_per_second"):
+            with self.subTest(field=field):
+                summary = json.loads(json.dumps(original))
+                del summary[field]
+                path.write_text(json.dumps(summary))
+                self.output = Path(self.temporary.name) / f"missing-required-{field}"
+                report = self.analyze()
+                cpu = report["contrasts"]["treatment"]["metrics"][
+                    "worker_cpu_core_seconds_per_elapsed_second"
+                ]
+                self.assertEqual(cpu["available_pair_count"], 1)
+                self.assertEqual(cpu["valid_pair_count"], 0)
+                self.assertFalse(report["evidence_complete"])
+                self.assertEqual(
+                    report["contrasts"]["treatment"]["metrics"]["p99_ms"]["available_pair_count"], 1
+                )
+                if field == "service_deadline_success":
+                    self.assertEqual(report["contrasts"]["treatment"]["n"], 1)
+
+    def add_process_cost_records(self, case="baseline", *, mode="process"):
+        summary_path = self.root / f"runs/{case}/repeat-00/experiment.json"
+        summary = json.loads(summary_path.read_text())
+        summary["experiment"]["requested"]["resource_monitor_mode"] = mode
+        self.plan["config"]["cases"][0]["resource_monitor_mode"] = mode
+        summary["experiment"]["resource_monitor"] = (
+            {
+                "mode": "process",
+                "pid": 101,
+                "owned_spawn_pid": 101,
+                "source_identity": {"pid": 100, "created_at": 1.0},
+                "ready": {"pid": 101},
+                "final": {"pid": 101},
+            }
+            if mode == "process"
+            else {"mode": "thread", "pid": 100}
+        )
+        summary_path.write_text(json.dumps(summary))
+        resource_path = summary_path.parent / "resources.jsonl"
+        rows = [json.loads(line) for line in resource_path.read_text().splitlines()]
+        for row in rows:
+            seconds = row["monotonic_ns"] / 1e9
+            row["source"] = {
+                "pid": 100,
+                "cpu_seconds": 10 + seconds,
+                "rss_bytes": 1_000_000 + seconds * 100,
+            }
+            if mode == "process":
+                row["observer"] = {
+                    "pid": 101,
+                    "cpu_seconds": 5 + seconds / 4,
+                    "rss_bytes": 500_000 + seconds * 100,
+                }
+        resource_path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        return summary_path, resource_path
+
+    def test_source_and_observer_costs_are_bound_separate_and_not_worker_cpu(self):
+        self.add("baseline", 0, 100)
+        self.add_process_cost_records()
+        resources = self.analyze()["cases"]["baseline"]["runs"][0]["resources"]
+        costs = resources["process_costs"]
+        self.assertEqual(resources["worker_cpu_core_seconds_per_elapsed_second"], 1)
+        self.assertEqual(costs["source"]["average_cores"], 1)
+        self.assertEqual(costs["observer"]["average_cores"], 0.25)
+        self.assertEqual(costs["combined_client"]["average_cores"], 1.25)
+        self.assertEqual(costs["source"]["cpu_observation_interval"]["elapsed_seconds"], 2)
+        self.assertEqual(costs["source"]["rss_bytes"]["peak"], 1_000_300)
+        self.assertEqual(costs["observer"]["rss_bytes"]["peak"], 500_300)
+
+    def test_optional_process_cost_failures_are_local_and_history_is_not_guessed(self):
+        self.add("baseline", 0, 100)
+        summary_path, resource_path = self.add_process_cost_records()
+        original_summary = json.loads(summary_path.read_text())
+        original_rows = [json.loads(line) for line in resource_path.read_text().splitlines()]
+        for corruption in ("observer_pid", "source_reset", "observer_missing", "metadata_missing"):
+            with self.subTest(corruption=corruption):
+                summary = json.loads(json.dumps(original_summary))
+                rows = json.loads(json.dumps(original_rows))
+                if corruption == "observer_pid":
+                    rows[2]["observer"]["pid"] = 999
+                elif corruption == "source_reset":
+                    rows[2]["source"]["cpu_seconds"] = 0
+                elif corruption == "observer_missing":
+                    del rows[2]["observer"]
+                else:
+                    del summary["experiment"]["resource_monitor"]
+                summary_path.write_text(json.dumps(summary))
+                resource_path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+                self.output = Path(self.temporary.name) / f"process-cost-{corruption}"
+                run = self.analyze()["cases"]["baseline"]["runs"][0]
+                self.assertTrue(run["valid"])
+                self.assertEqual(run["resources"]["worker_cpu_core_seconds_per_elapsed_second"], 1)
+                costs = run["resources"]["process_costs"]
+                self.assertIsNone(costs["combined_client"]["average_cores"])
+                if corruption != "source_reset":
+                    self.assertIsNone(costs["observer"]["average_cores"])
+                if corruption == "source_reset" or corruption == "metadata_missing":
+                    self.assertIsNone(costs["source"]["average_cores"])
+                else:
+                    self.assertEqual(costs["source"]["average_cores"], 1)
+
+    def test_thread_observer_is_included_in_source_not_an_extra_zero_process(self):
+        self.add("baseline", 0, 100)
+        self.add_process_cost_records(mode="thread")
+        costs = self.analyze()["cases"]["baseline"]["runs"][0]["resources"]["process_costs"]
+        self.assertEqual(costs["source"]["average_cores"], 1)
+        self.assertTrue(costs["observer"]["included_in_source"])
+        self.assertIsNone(costs["observer"]["average_cores"])
+        self.assertIsNone(costs["combined_client"]["average_cores"])
+
+    def test_cpu_identity_counter_and_endpoint_errors_are_metric_local(self):
+        for case in self.plan["config"]["cases"]:
+            case["workers"] = 2
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        summary_path = self.root / "runs/treatment/repeat-00/experiment.json"
+        resource_path = summary_path.parent / "resources.jsonl"
+        original_summary = json.loads(summary_path.read_text())
+        original_rows = [json.loads(line) for line in resource_path.read_text().splitlines()]
+        for corruption in (
+            "missing_verified",
+            "duplicate_verified",
+            "wrong_verified_count",
+            "wrong_actual_pid",
+            "duplicate_actual_pid",
+            "missing_actual_worker",
+            "reset_hidden_by_sum",
+            "one_sample",
+            "same_timestamps",
+            "missing_cpu",
+        ):
+            with self.subTest(corruption=corruption):
+                summary = json.loads(json.dumps(original_summary))
+                rows = json.loads(json.dumps(original_rows))
+                if corruption == "missing_verified":
+                    del summary["experiment"]["workers"]
+                elif corruption == "duplicate_verified":
+                    summary["experiment"]["workers"][1]["pid"] = 42
+                elif corruption == "wrong_verified_count":
+                    summary["experiment"]["workers"].pop()
+                elif corruption == "wrong_actual_pid":
+                    rows[2]["workers"][0]["pid"] = 99
+                elif corruption == "duplicate_actual_pid":
+                    for row in rows:
+                        row["workers"][1]["pid"] = 42
+                elif corruption == "missing_actual_worker":
+                    for row in rows:
+                        row["workers"].pop()
+                elif corruption == "reset_hidden_by_sum":
+                    rows[2]["workers"][0]["cpu_seconds"] = 0.5
+                    rows[2]["workers"][1]["cpu_seconds"] = 3
+                elif corruption == "one_sample":
+                    rows = [rows[1]]
+                elif corruption == "same_timestamps":
+                    rows = [rows[1], rows[2]]
+                    rows[1]["monotonic_ns"] = rows[0]["monotonic_ns"]
+                else:
+                    rows[2]["workers"][0]["cpu_seconds"] = None
+                summary_path.write_text(json.dumps(summary))
+                resource_path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+                self.output = Path(self.temporary.name) / f"cpu-{corruption}"
+                report = self.analyze()
+                run = report["cases"]["treatment"]["runs"][0]
+                self.assertTrue(run["valid"])
+                self.assertTrue(run["resources"]["cpu_errors"])
+                self.assertIsNone(run["resources"]["worker_cpu_core_seconds_per_elapsed_second"])
+                self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 1)
+                metric = report["contrasts"]["treatment"]["metrics"][
+                    "worker_cpu_core_seconds_per_elapsed_second"
+                ]
+                self.assertEqual(metric["valid_pair_count"], 0)
+                self.assertEqual(metric["missing_pair_repeats"], [0])
+
+    def test_invalid_explicit_contrasts_do_not_silently_fall_back(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        self.plan["config"]["baseline_case"] = None
+        self.plan["config"]["contrasts"] = []
+        with self.assertRaises(ValueError):
+            self.analyze()
+        self.assertFalse(self.output.exists())
+
+    def test_negative_operand_invalidates_only_its_metric_not_a_signed_improvement(self):
+        self.add("baseline", 0, 100, p99=20)
+        self.add("treatment", 0, 90, p99=-1)
+        report = self.analyze()
+        contrast = report["contrasts"]["treatment"]
+        self.assertEqual(contrast["goodput_difference"]["mean"], -10)
+        self.assertEqual(contrast["valid_pair_count"], 1)
+        p99 = contrast["metrics"]["p99_ms"]
+        self.assertEqual(p99["n"], 1)
+        self.assertEqual(p99["valid_pair_count"], 0)
+        self.assertEqual(p99["difference_statistics"]["mean"], -21)
+
+    def test_explicit_repetition_count_is_strict_and_never_invents_legacy_trials(self):
+        self.add("baseline", 0, 100)
+        for value in (True, False, None, 0, 21, 2.0, "2"):
+            with self.subTest(value=value):
+                self.plan["config"]["repeats"] = value
+                self.output = Path(self.temporary.name) / f"bad-repeats-{value!s}"
+                with self.assertRaisesRegex(ValueError, "repeats"):
+                    self.analyze()
+                self.assertFalse(self.output.exists())
+        del self.plan["config"]["repeats"]
+        self.output = Path(self.temporary.name) / "legacy-repeats"
+        case = self.analyze()["cases"]["baseline"]
+        self.assertEqual(case["planned_count"], 1)
+
+    def test_score_support_is_bounded_explicit_and_kept_in_invalid_observations(self):
+        self.add("baseline", 0, 100, valid=False)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/baseline/repeat-00/experiment.json"
+        summary = json.loads(path.read_text())
+        summary["counts"] = {
+            "scheduled": 40,
+            "sent": 40,
+            "input_acknowledged": 38,
+            "completed": 30,
+            "timely": 25,
+            "expired": 4,
+            "invalid": 2,
+            "unsent": 0,
+        }
+        summary["missing_acknowledged_ids"] = ["unresolved-1", "unresolved-2"]
+        summary["unknown_ack_ids"] = ["ambiguous-1", "ambiguous-2"]
+        path.write_text(json.dumps(summary))
+        report = self.analyze()
+        support = report["cases"]["baseline"]["runs"][0]["score_support"]
+        self.assertEqual(support["completed"], 30)
+        self.assertEqual(support["late_scored"], 5)
+        self.assertEqual(support["unresolved_acknowledged_count"], 2)
+        self.assertEqual(support["unknown_ack_count"], 2)
+        self.assertNotIn("missing_acknowledged_ids", support)
+        pair = report["contrasts"]["treatment"]["metrics"]["p99_ms"]["pairs"][0]
+        self.assertFalse(pair["valid"])
+        self.assertEqual(pair["baseline_score_support"], support)
+        # A later change to the source artifact cannot alter a completed report.
+        summary["missing_acknowledged_ids"].append("later")
+        path.write_text(json.dumps(summary))
+        self.assertEqual(support["unresolved_acknowledged_count"], 2)
+
+    def test_missing_or_malformed_score_support_is_unknown_not_zero(self):
+        self.add("baseline", 0, 100)
+        path = self.root / "runs/baseline/repeat-00/experiment.json"
+        original = json.loads(path.read_text())
+        for index, value in enumerate((None, [""], [True], ["duplicate", "duplicate"])):
+            with self.subTest(value=value):
+                summary = json.loads(json.dumps(original))
+                summary["counts"] = {"completed": 2, "timely": 3}
+                summary["missing_acknowledged_ids"] = value
+                summary["unknown_ack_ids"] = value
+                path.write_text(json.dumps(summary))
+                self.output = Path(self.temporary.name) / f"unknown-support-{index}"
+                support = self.analyze()["cases"]["baseline"]["runs"][0]["score_support"]
+                self.assertIsNone(support["late_scored"])
+                self.assertIsNone(support["unresolved_acknowledged_count"])
+                self.assertIsNone(support["unknown_ack_count"])
 
     def test_resources_use_only_measurement_window_and_correct_units(self):
         self.add("baseline", 0, 100)
@@ -733,19 +1126,13 @@ class AnalysisTests(unittest.TestCase):
         path = self.root / "runs/baseline/repeat-00/resources.jsonl"
         original = [json.loads(line) for line in path.read_text().splitlines()]
         for corruption in (
-            "pid_change",
-            "cpu_reset",
             "partition_coverage",
             "negative_rss",
             "missing_timestamp",
         ):
             with self.subTest(corruption=corruption):
                 rows = json.loads(json.dumps(original))
-                if corruption == "pid_change":
-                    rows[2]["workers"][0]["pid"] = 99
-                elif corruption == "cpu_reset":
-                    rows[2]["workers"][0]["cpu_seconds"] = 0
-                elif corruption == "partition_coverage":
+                if corruption == "partition_coverage":
                     rows[2]["partitions"] = []
                 elif corruption == "negative_rss":
                     rows[2]["workers"][0]["rss_bytes"] = -1
