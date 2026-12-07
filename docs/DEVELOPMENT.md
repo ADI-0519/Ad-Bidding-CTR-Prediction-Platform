@@ -1,5 +1,36 @@
 # Development progress
 
+## 2026-12-07: Linux pilot fails; exact clock audit and stopping rule retained
+
+The [frozen Linux pilot](results/LINUX_REFERENCE_PILOT.md) ran at 2,500 planned
+starts/s for 120 s measurement after 120 s warm-up. Its measured sent cohort had
+299,995 acknowledged/timely scores and 53.61 ms p99; five starts were unsent and
+10/100 ms source burst limits failed. Worker exits `[1,1,0,2]`, failed batch
+diagnostics and two warm-up clock-accounting violations also invalidate the run.
+All 268 lag observations completed without errors, but this cannot override the
+failed execution controls. The independent Node recount matched all measured
+counts, rates and latency statistics across 1,800,006 raw trace lines.
+
+An exact-integer post-hoc audit found direct backward epoch readings with no
+backward monotonic readings, including an episode inside the failed worker batch.
+A separate 120 s standard-library-only probe reproduced backward epoch samples
+on both CPU groups without Kafka/model inference. Its overlapping-category
+truncation-flag bug is explicitly disclosed; raw output is unmodified and all
+individual counters reconcile to the retained events. Neither diagnosis attributes
+the responsible host/guest clock component or changes the deadline contract.
+
+The [computed report](results/linux-reference-pilot.json) retains source/model/
+protocol/broker hashes, failure status, independent accounting and bounded clock
+findings. Raw traces/logs and volumes remain locally preserved; the owned broker
+was stopped. The prospective valid-pilot prerequisite was not met, so the long
+reference and paired study remain unexecuted, not quietly rerun or labelled done.
+No expanded-ML training or holdout evaluation was repeated.
+
+The implementation's GitHub Windows and real-Kafka Linux checks both passed
+after two test-only portability corrections: explicit/omitted false Compose
+fields and canonical Windows temporary-junction paths. Runtime source remained
+unchanged during the pilot. Application/CV wording was outside this increment.
+
 ## 2026-12-07: publish the platform and freeze Linux reference controls
 
 The foundation, expanded ML evaluation and reviewed capture checkpoint were merged

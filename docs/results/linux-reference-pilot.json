@@ -1,0 +1,1601 @@
+{
+  "format_version": 1,
+  "status": "failed_pilot_not_capacity_certification",
+  "implementation_commit": "15fd023e7bc2498983fa5726f093cad421b4eb53",
+  "later_test_only_commit": "71f7c26",
+  "protocol_sha256": "0cf0ded97fc79fd9c264c2d90f99fedbd7f6886720513fbb6331050e7a382264",
+  "run_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd",
+  "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+  "source_sha256": "9398361a3454c19852515b5c8e605f02bf0c28eeaf026bb5cd0a70ff0a511d6e",
+  "source_tree_sha256": "8463f176462f63e3c5798bccb170d0bad524bf8a4adc0ef8713770a09f231cea",
+  "source_tree_unchanged": true,
+  "broker_environment_sha256": "986525d3668d0cb61836036217d942f50363d9aa989ef2c0f6a3ece15e14176c",
+  "broker_environment_unchanged": true,
+  "runtime": {
+    "executable": "/opt/venv/bin/python",
+    "librdkafka": "2.16.0",
+    "logical_cpus": 32,
+    "packages": {
+      "confluent-kafka": "2.16.2",
+      "numpy": "2.5.5",
+      "psutil": "7.2.2",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1",
+      "xgboost": "3.4.1"
+    },
+    "physical_cpus_reported": 16,
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+    "processor": "",
+    "python": "3.12.7 (main, Dec  3 2024, 02:26:04) [GCC 12.2.0]",
+    "ram_bytes": 32404332544
+  },
+  "requested": {
+    "audit_buffer_bytes": 1048576,
+    "audit_writer_mode": "shared",
+    "batch_size": 64,
+    "batch_wait_ms": 5,
+    "bootstrap_servers": "kafka:19092",
+    "drain_seconds": 15,
+    "max_records": 2000000,
+    "measure_seconds": 120,
+    "rate": 2500,
+    "scoring_mode": "vectorized",
+    "source_cpu_ids": [
+      8,
+      10,
+      12,
+      14
+    ],
+    "ttl_ms": 250,
+    "warmup_seconds": 120,
+    "worker_cpu_ids": [
+      0,
+      2,
+      4,
+      6
+    ],
+    "workers": 4
+  },
+  "counts": {
+    "attempted": 299995,
+    "completed": 299995,
+    "duplicate_scores": 0,
+    "enqueue_failed": 0,
+    "expired": 0,
+    "foreign_results": 0,
+    "goodput_completions": 299917,
+    "input_acknowledged": 299995,
+    "invalid": 0,
+    "mixed_outcomes": 0,
+    "producer_errors": 0,
+    "scheduled": 300000,
+    "sent": 299995,
+    "timely": 299995,
+    "unsent": 5,
+    "window_completions": 299917
+  },
+  "rates_per_second": {
+    "attempted": 2499.9583333333335,
+    "completed_in_window": 2499.3083333333334,
+    "deadline_valid_goodput": 2499.3083333333334,
+    "input_acknowledged_cohort": 2499.9583333333335,
+    "scheduled": 2500.0,
+    "sent": 2499.9583333333335
+  },
+  "latency_ms": {
+    "p50": 31.219114,
+    "p95": 43.273621,
+    "p99": 53.614047
+  },
+  "service_deadline_success": 1.0,
+  "delivery_accounting_valid": false,
+  "measurement_claim_valid": false,
+  "arrival_fidelity": {
+    "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+    "buckets": {
+      "100ms": {
+        "allowed_max_count": 314,
+        "buckets_exceeding_limit": 1,
+        "full_bucket_count": 1200,
+        "max_count": 340,
+        "max_count_to_target": 1.36,
+        "target_count": 250.0,
+        "trailing_partial": {
+          "duration_ns": 0,
+          "sent_count": 0
+        },
+        "width_ns": 100000000
+      },
+      "10ms": {
+        "allowed_max_count": 51,
+        "buckets_exceeding_limit": 4,
+        "full_bucket_count": 12000,
+        "max_count": 140,
+        "max_count_to_target": 5.6,
+        "target_count": 25.0,
+        "trailing_partial": {
+          "duration_ns": 0,
+          "sent_count": 0
+        },
+        "width_ns": 10000000
+      }
+    },
+    "checks": {
+      "100ms_full_bucket_present": true,
+      "100ms_peak_within_limit": false,
+      "10ms_full_bucket_present": true,
+      "10ms_peak_within_limit": false,
+      "lateness_p99_within_limit": true,
+      "rate_known": true,
+      "scheduled_count_matches_rate": true,
+      "zero_early": true,
+      "zero_outside_window": true,
+      "zero_unsent": false
+    },
+    "counts": {
+      "early": 0,
+      "outside_window": 0,
+      "scheduled": 300000,
+      "sent": 299995,
+      "unsent": 5
+    },
+    "expected_rate_per_second": 2500,
+    "expected_scheduled_count": 300000,
+    "interarrival_ns": {
+      "count": 299994,
+      "max": 46661328,
+      "mean": 400000.033850677,
+      "min": 19007,
+      "p50": 389948,
+      "p95": 416605,
+      "p99": 7323516
+    },
+    "lateness_ns": {
+      "count": 299995,
+      "max": 50356171,
+      "mean": 1822320.3360856015,
+      "min": 282,
+      "p50": 95399,
+      "p95": 6853471,
+      "p99": 8601115
+    },
+    "policy": "constant_arrival_v1",
+    "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+    "short_gaps": {
+      "below_100us_count": 120702,
+      "below_100us_fraction": 0.40234804696093923,
+      "below_quarter_nominal_count": 120702
+    },
+    "status": "failed",
+    "thresholds": {
+      "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+      "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+      "lateness_p99_max_ns": 10000000
+    },
+    "valid": false
+  },
+  "audit_errors": [
+    "ee0d504dec1b4fc5ac15fde95d8ba8dd-21216: collector observation precedes worker completion; check clocks",
+    "ee0d504dec1b4fc5ac15fde95d8ba8dd-21217: collector observation precedes worker completion; check clocks"
+  ],
+  "controller_status": {
+    "all_evidence_valid": false,
+    "failed": 1,
+    "format_version": 1,
+    "incomplete": 0,
+    "interrupted": false,
+    "interruption": null,
+    "runs": [
+      {
+        "case_id": "vector-worker4",
+        "claim_valid": false,
+        "error": "RuntimeError: experiment cleanup failed: ['one or more workers did not exit normally']",
+        "failure_stage": "experiment",
+        "finished_at_ns": 1796608557871311888,
+        "relative_output": "runs/vector-worker4/repeat-00",
+        "repeat": 0,
+        "started_at_ns": 1796608279217113494,
+        "status": "failed"
+      }
+    ],
+    "scheduled": 1
+  },
+  "worker_exits": [
+    {
+      "actual_exited": true,
+      "launcher_pid": 15,
+      "pid": 15,
+      "returncode": 1
+    },
+    {
+      "actual_exited": true,
+      "launcher_pid": 16,
+      "pid": 16,
+      "returncode": 1
+    },
+    {
+      "actual_exited": true,
+      "launcher_pid": 17,
+      "pid": 17,
+      "returncode": 0
+    },
+    {
+      "actual_exited": true,
+      "launcher_pid": 18,
+      "pid": 18,
+      "returncode": 2
+    }
+  ],
+  "worker_diagnostics_valid": false,
+  "monitoring": {
+    "resource_samples": 268,
+    "complete_lag_samples": 268,
+    "monitor_errors": []
+  },
+  "independent_audit": {
+    "ok": true,
+    "actual": {
+      "counts": {
+        "scheduled": 300000,
+        "attempted": 299995,
+        "sent": 299995,
+        "input_acknowledged": 299995,
+        "unsent": 5,
+        "enqueue_failed": 0,
+        "producer_errors": 0,
+        "completed": 299995,
+        "timely": 299995,
+        "goodput_completions": 299917,
+        "window_completions": 299917,
+        "expired": 0,
+        "invalid": 0,
+        "duplicate_scores": 0,
+        "mixed_outcomes": 0,
+        "foreign_results": 0
+      },
+      "latency_ms": {
+        "p50": 31.219114,
+        "p95": 43.273621,
+        "p99": 53.614047
+      },
+      "rates_per_second": {
+        "scheduled": 2500,
+        "attempted": 2499.9583333333335,
+        "sent": 2499.9583333333335,
+        "input_acknowledged_cohort": 2499.9583333333335,
+        "completed_in_window": 2499.3083333333334,
+        "deadline_valid_goodput": 2499.3083333333334
+      },
+      "service_deadline_success": 1,
+      "workload_fulfillment": 0.9999833333333333,
+      "missing_acknowledged_ids": [],
+      "unknown_ack_ids": []
+    },
+    "errors": [],
+    "error_count": 0,
+    "mismatches": [],
+    "diagnostics": {
+      "trace_lines": 1800006,
+      "unique_ids_including_warmup": 600000,
+      "duplicate_source_records": 0,
+      "duplicate_ack_records": 0,
+      "duplicate_expiry_records": 0,
+      "unknown_source_ids": [],
+      "max_events": 2000000,
+      "float_absolute_tolerance": 1e-09
+    },
+    "summary_claim_valid": false,
+    "scope": "Independent streaming source/ACK/result recount; exact safe-integer monotonic timing only. Nanosecond epoch precision/deadline equality, monitor health, authenticity and capacity certification are NOT validated.",
+    "latency_population": "unique measured-phase scored outcomes observed at collector; expiry excluded",
+    "goodput_population": "timely measured-cohort outcomes observed inside the half-open measurement window"
+  },
+  "input_evidence": {
+    "raw_trace": {
+      "sha256": "e283580b2d51d49643b2e378c4594118c9775b843ab0c3d2c0bc299919d104cd",
+      "bytes": 836876745
+    },
+    "measurement_summary": {
+      "sha256": "d8a058189956ba897b355bf0463e6da5909cb90b9ef3c440c0fab1dac6d03532",
+      "bytes": 17633
+    },
+    "experiment_failure": {
+      "sha256": "185679bd38109188411064d1a65019a8e21fea2ec98a78f1f134d17a126b0347",
+      "bytes": 19678
+    },
+    "frozen_plan": {
+      "sha256": "f526713c878eee0667762dd6244058fd84f5273c41b3365616ad106bdec02383",
+      "bytes": 996
+    },
+    "study_status": {
+      "sha256": "772e20c414862b847e5935331fe61718f849ca5d5674e6417b98ff991db056c4",
+      "bytes": 464
+    },
+    "independent_audit": {
+      "sha256": "33fe49978b8b963a77f07038aa6fbeb10f35211c819e522c18872d71d44c906f",
+      "bytes": 1485
+    },
+    "broker_environment": {
+      "sha256": "986525d3668d0cb61836036217d942f50363d9aa989ef2c0f6a3ece15e14176c",
+      "bytes": 6486
+    },
+    "clock_audit": {
+      "sha256": "6e70f4471a19e702d254105d7f89cb131712b53f6b8e790c468191e3c00b0ed2",
+      "bytes": 38645
+    },
+    "prospective_clock_probe": {
+      "sha256": "f27b96b7aeca27986d67736086dc6e1f46460921f5ea871661c6966193ac6043",
+      "bytes": 3939
+    },
+    "prospective_clock_probe_source": {
+      "sha256": "443e11c1f29cb83f511a682724542c937dae8f0d160e848928ba5c85ffb39cf2",
+      "bytes": 3525
+    }
+  },
+  "consequences": {
+    "long_reference_executed": false,
+    "paired_study_executed": false,
+    "reason": "Prospectively gated on a valid pilot; clock, source and worker controls failed",
+    "retraining_or_holdout_evaluation": false
+  },
+  "scope": [
+    "Original 25-tree bundle; no transfer to the expanded 400-tree ML bundle",
+    "Single RF=1 development broker inside a Docker Desktop Linux VM",
+    "Logical CPU allowances are not exclusive physical-core reservations",
+    "Observed sent-cohort success does not override missed starts or failed controls",
+    "Independent auditor does not validate epoch precision, monitor health or authenticity",
+    "No maximum-capacity, controlled speedup, production or HTTP claim"
+  ],
+  "clock_audit": {
+    "format_version": 1,
+    "scope": "Post-hoc clock diagnosis of all closed raw rows, including warm-up. Not a capacity certificate or OS-effect estimate.",
+    "precision": "JSON.parse reviver context.source recovers nanosecond integer text directly into BigInt; output ns values are decimal strings, never rounded epoch Numbers.",
+    "method": {
+      "script": "artifacts/linux-reference-session-v3/clock-audit/scan-clock.mjs",
+      "script_sha256": "cd7d381f1a7128891409bc0e39c7e3db7a6c05d9dfe1a043875372e335474e26",
+      "node": "v24.22.3",
+      "clock_comparison": "Within-role chronological epoch reads versus the same role monotonic reads; no cross-host clock subtraction.",
+      "offset_drop_diagnostic_threshold_ns": "1000000",
+      "threshold_scope": "Post-hoc diagnostic grouping threshold only, not a relaxed validity or latency gate.",
+      "bounds": "At most32 direct regressions per role and32 large offset drops; source neighborhood limited to +/-1s around failed consume, maximum10000 rows.",
+      "paired_read_limit": "Monotonic then epoch reads are not simultaneous; a negative offset change alone can contain preemption/read skew. Direct backwards epoch reads provide separate corroboration."
+    },
+    "inputs": {
+      "summary": {
+        "path": "artifacts/linux-reference-session-v3/pilot/runs/vector-worker4/repeat-00/measurement/summary.json",
+        "bytes": 17633,
+        "sha256": "d8a058189956ba897b355bf0463e6da5909cb90b9ef3c440c0fab1dac6d03532"
+      },
+      "worker3_telemetry": {
+        "path": "artifacts/linux-reference-session-v3/pilot/runs/vector-worker4/repeat-00/worker-3-telemetry.jsonl",
+        "bytes": 7282020,
+        "sha256": "ee7b15316704b552b76f0fa457faa909354942a357859ff17d7dc769668fb467"
+      },
+      "worker3_log": {
+        "path": "artifacts/linux-reference-session-v3/pilot/runs/vector-worker4/repeat-00/worker-3.log",
+        "bytes": 64,
+        "sha256": "e18dbf5c0b469fc4398e9abef5679016f1d94e2536b841a0c637ed397369daeb"
+      },
+      "frozen_sources": {
+        "ctr_platform/benchmark.py": {
+          "path": "artifacts/linux-reference-session-v3/pilot/runs/vector-worker4/repeat-00/measurement/source_snapshot/ctr_platform/benchmark.py",
+          "bytes": 31217,
+          "sha256": "b2f219c602f15a7766ac9ab11f0d17d80a8f5c614943657e60e37bf8803d9eda"
+        },
+        "ctr_platform/worker.py": {
+          "path": "artifacts/linux-reference-session-v3/pilot/runs/vector-worker4/repeat-00/measurement/source_snapshot/ctr_platform/worker.py",
+          "bytes": 16393,
+          "sha256": "0c76e42799b79c95cf4b93f15798252ee5181627f37dce7a7ea6a1c344498694"
+        },
+        "ctr_platform/wire.py": {
+          "path": "artifacts/linux-reference-session-v3/pilot/runs/vector-worker4/repeat-00/measurement/source_snapshot/ctr_platform/wire.py",
+          "bytes": 9625,
+          "sha256": "1c088b34ad75d8238831d08b51e62aca6e24ee255e8dbfd66056c71611b2ff84"
+        },
+        "ctr_platform/telemetry.py": {
+          "path": "artifacts/linux-reference-session-v3/pilot/runs/vector-worker4/repeat-00/measurement/source_snapshot/ctr_platform/telemetry.py",
+          "bytes": 13925,
+          "sha256": "686844a19ed3a48123514c70ae165a1875e21c64e338d85f6d53040200d02d15"
+        }
+      },
+      "raw_trace": {
+        "path": "artifacts/linux-reference-session-v3/pilot/runs/vector-worker4/repeat-00/measurement/observations.jsonl",
+        "bytes": 836876745,
+        "sha256": "e283580b2d51d49643b2e378c4594118c9775b843ab0c3d2c0bc299919d104cd"
+      }
+    },
+    "measurement_window": {
+      "warmup_start_monotonic_ns": "39423936600836",
+      "start_monotonic_ns": "39543936600836",
+      "end_monotonic_ns": "39663936600836",
+      "summary_net_epoch_monotonic_drift_ns": "-14062188"
+    },
+    "rows": {
+      "total": 1800006,
+      "kinds": {
+        "source": 600000,
+        "input_ack": 599995,
+        "result": 600011
+      },
+      "population": "Physical raw rows, not deduplicated logical predictions; independent event auditing is separate."
+    },
+    "source": {
+      "sent_rows": 599995,
+      "backwards_epoch_count": 4,
+      "backwards_monotonic_count": 0,
+      "direct_regressions": [
+        {
+          "previous": {
+            "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-21239",
+            "monotonic_ns": "39432432292544",
+            "epoch_ns": "1796608303029607349"
+          },
+          "current": {
+            "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-21240",
+            "monotonic_ns": "39432432683969",
+            "epoch_ns": "1796608303028368627"
+          },
+          "epoch_delta_ns": "-1238722",
+          "monotonic_delta_ns": "391425",
+          "phase": "warmup",
+          "since_warmup_start_ns": "8496083133",
+          "since_measurement_start_ns": "-111503916867"
+        },
+        {
+          "previous": {
+            "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-396411",
+            "monotonic_ns": "39582501084209",
+            "epoch_ns": "1796608453090518420"
+          },
+          "current": {
+            "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-396412",
+            "monotonic_ns": "39582501850586",
+            "epoch_ns": "1796608453089583190"
+          },
+          "epoch_delta_ns": "-935230",
+          "monotonic_delta_ns": "766377",
+          "phase": "measurement",
+          "since_warmup_start_ns": "158565249750",
+          "since_measurement_start_ns": "38565249750"
+        },
+        {
+          "previous": {
+            "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-471421",
+            "monotonic_ns": "39612505091934",
+            "epoch_ns": "1796608483092824448"
+          },
+          "current": {
+            "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-471422",
+            "monotonic_ns": "39612505488994",
+            "epoch_ns": "1796608483091953877"
+          },
+          "epoch_delta_ns": "-870571",
+          "monotonic_delta_ns": "397060",
+          "phase": "measurement",
+          "since_warmup_start_ns": "188568888158",
+          "since_measurement_start_ns": "68568888158"
+        },
+        {
+          "previous": {
+            "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-546427",
+            "monotonic_ns": "39642507489426",
+            "epoch_ns": "1796608513093954318"
+          },
+          "current": {
+            "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-546428",
+            "monotonic_ns": "39642507888982",
+            "epoch_ns": "1796608513092925995"
+          },
+          "epoch_delta_ns": "-1028323",
+          "monotonic_delta_ns": "399556",
+          "phase": "measurement",
+          "since_warmup_start_ns": "218571288146",
+          "since_measurement_start_ns": "98571288146"
+        }
+      ]
+    },
+    "collector": {
+      "result_rows": 600011,
+      "backwards_epoch_count": 5,
+      "backwards_monotonic_count": 0,
+      "direct_regressions": [
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-21217",
+          "previous": {
+            "monotonic_ns": "39432432555324",
+            "epoch_ns": "1796608303029870691"
+          },
+          "current": {
+            "monotonic_ns": "39432432905704",
+            "epoch_ns": "1796608303028590842"
+          },
+          "epoch_delta_ns": "-1279849",
+          "monotonic_delta_ns": "350380",
+          "offset_change_ns": "-1630229",
+          "phase": "warmup",
+          "since_warmup_start_ns": "8496304868",
+          "since_measurement_start_ns": "-111503695132",
+          "interval_since_previous_drop_ns": null,
+          "corroborating_direct_regressions": [
+            {
+              "role": "source",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-21240",
+              "epoch_delta_ns": "-1238722",
+              "monotonic_delta_ns": "391425"
+            },
+            {
+              "role": "collector",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-21217",
+              "epoch_delta_ns": "-1279849",
+              "monotonic_delta_ns": "350380"
+            }
+          ]
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96327",
+          "previous": {
+            "monotonic_ns": "39462485984453",
+            "epoch_ns": "1796608333081669772"
+          },
+          "current": {
+            "monotonic_ns": "39462486264740",
+            "epoch_ns": "1796608333080067641"
+          },
+          "epoch_delta_ns": "-1602131",
+          "monotonic_delta_ns": "280287",
+          "offset_change_ns": "-1882418",
+          "phase": "warmup",
+          "since_warmup_start_ns": "38549663904",
+          "since_measurement_start_ns": "-81450336096",
+          "interval_since_previous_drop_ns": "30053359036",
+          "corroborating_direct_regressions": [
+            {
+              "role": "collector",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96327",
+              "epoch_delta_ns": "-1602131",
+              "monotonic_delta_ns": "280287"
+            }
+          ]
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-171300",
+          "previous": {
+            "monotonic_ns": "39492488978398",
+            "epoch_ns": "1796608363082781188"
+          },
+          "current": {
+            "monotonic_ns": "39492489144760",
+            "epoch_ns": "1796608363081630287"
+          },
+          "epoch_delta_ns": "-1150901",
+          "monotonic_delta_ns": "166362",
+          "offset_change_ns": "-1317263",
+          "phase": "warmup",
+          "since_warmup_start_ns": "68552543924",
+          "since_measurement_start_ns": "-51447456076",
+          "interval_since_previous_drop_ns": "30002880020",
+          "corroborating_direct_regressions": [
+            {
+              "role": "collector",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-171300",
+              "epoch_delta_ns": "-1150901",
+              "monotonic_delta_ns": "166362"
+            }
+          ]
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-246332",
+          "previous": {
+            "monotonic_ns": "39522492373012",
+            "epoch_ns": "1796608393084858539"
+          },
+          "current": {
+            "monotonic_ns": "39522492556748",
+            "epoch_ns": "1796608393083244563"
+          },
+          "epoch_delta_ns": "-1613976",
+          "monotonic_delta_ns": "183736",
+          "offset_change_ns": "-1797712",
+          "phase": "warmup",
+          "since_warmup_start_ns": "98555955912",
+          "since_measurement_start_ns": "-21444044088",
+          "interval_since_previous_drop_ns": "30003411988",
+          "corroborating_direct_regressions": [
+            {
+              "role": "collector",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-246332",
+              "epoch_delta_ns": "-1613976",
+              "monotonic_delta_ns": "183736"
+            }
+          ]
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-321290",
+          "previous": {
+            "monotonic_ns": "39552495963834",
+            "epoch_ns": "1796608423086651609"
+          },
+          "current": {
+            "monotonic_ns": "39552496368865",
+            "epoch_ns": "1796608423085803597"
+          },
+          "epoch_delta_ns": "-848012",
+          "monotonic_delta_ns": "405031",
+          "offset_change_ns": "-1253043",
+          "phase": "measurement",
+          "since_warmup_start_ns": "128559768029",
+          "since_measurement_start_ns": "8559768029",
+          "interval_since_previous_drop_ns": "30003812117",
+          "corroborating_direct_regressions": [
+            {
+              "role": "collector",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-321290",
+              "epoch_delta_ns": "-848012",
+              "monotonic_delta_ns": "405031"
+            }
+          ]
+        }
+      ],
+      "large_negative_offset_count": 8,
+      "large_negative_offset_drops": [
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-21217",
+          "previous": {
+            "monotonic_ns": "39432432555324",
+            "epoch_ns": "1796608303029870691"
+          },
+          "current": {
+            "monotonic_ns": "39432432905704",
+            "epoch_ns": "1796608303028590842"
+          },
+          "epoch_delta_ns": "-1279849",
+          "monotonic_delta_ns": "350380",
+          "offset_change_ns": "-1630229",
+          "phase": "warmup",
+          "since_warmup_start_ns": "8496304868",
+          "since_measurement_start_ns": "-111503695132",
+          "interval_since_previous_drop_ns": null,
+          "corroborating_direct_regressions": [
+            {
+              "role": "source",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-21240",
+              "epoch_delta_ns": "-1238722",
+              "monotonic_delta_ns": "391425"
+            },
+            {
+              "role": "collector",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-21217",
+              "epoch_delta_ns": "-1279849",
+              "monotonic_delta_ns": "350380"
+            }
+          ]
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96327",
+          "previous": {
+            "monotonic_ns": "39462485984453",
+            "epoch_ns": "1796608333081669772"
+          },
+          "current": {
+            "monotonic_ns": "39462486264740",
+            "epoch_ns": "1796608333080067641"
+          },
+          "epoch_delta_ns": "-1602131",
+          "monotonic_delta_ns": "280287",
+          "offset_change_ns": "-1882418",
+          "phase": "warmup",
+          "since_warmup_start_ns": "38549663904",
+          "since_measurement_start_ns": "-81450336096",
+          "interval_since_previous_drop_ns": "30053359036",
+          "corroborating_direct_regressions": [
+            {
+              "role": "collector",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96327",
+              "epoch_delta_ns": "-1602131",
+              "monotonic_delta_ns": "280287"
+            }
+          ]
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-171300",
+          "previous": {
+            "monotonic_ns": "39492488978398",
+            "epoch_ns": "1796608363082781188"
+          },
+          "current": {
+            "monotonic_ns": "39492489144760",
+            "epoch_ns": "1796608363081630287"
+          },
+          "epoch_delta_ns": "-1150901",
+          "monotonic_delta_ns": "166362",
+          "offset_change_ns": "-1317263",
+          "phase": "warmup",
+          "since_warmup_start_ns": "68552543924",
+          "since_measurement_start_ns": "-51447456076",
+          "interval_since_previous_drop_ns": "30002880020",
+          "corroborating_direct_regressions": [
+            {
+              "role": "collector",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-171300",
+              "epoch_delta_ns": "-1150901",
+              "monotonic_delta_ns": "166362"
+            }
+          ]
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-246332",
+          "previous": {
+            "monotonic_ns": "39522492373012",
+            "epoch_ns": "1796608393084858539"
+          },
+          "current": {
+            "monotonic_ns": "39522492556748",
+            "epoch_ns": "1796608393083244563"
+          },
+          "epoch_delta_ns": "-1613976",
+          "monotonic_delta_ns": "183736",
+          "offset_change_ns": "-1797712",
+          "phase": "warmup",
+          "since_warmup_start_ns": "98555955912",
+          "since_measurement_start_ns": "-21444044088",
+          "interval_since_previous_drop_ns": "30003411988",
+          "corroborating_direct_regressions": [
+            {
+              "role": "collector",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-246332",
+              "epoch_delta_ns": "-1613976",
+              "monotonic_delta_ns": "183736"
+            }
+          ]
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-321290",
+          "previous": {
+            "monotonic_ns": "39552495963834",
+            "epoch_ns": "1796608423086651609"
+          },
+          "current": {
+            "monotonic_ns": "39552496368865",
+            "epoch_ns": "1796608423085803597"
+          },
+          "epoch_delta_ns": "-848012",
+          "monotonic_delta_ns": "405031",
+          "offset_change_ns": "-1253043",
+          "phase": "measurement",
+          "since_warmup_start_ns": "128559768029",
+          "since_measurement_start_ns": "8559768029",
+          "interval_since_previous_drop_ns": "30003812117",
+          "corroborating_direct_regressions": [
+            {
+              "role": "collector",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-321290",
+              "epoch_delta_ns": "-848012",
+              "monotonic_delta_ns": "405031"
+            }
+          ]
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-396356",
+          "previous": {
+            "monotonic_ns": "39582495130889",
+            "epoch_ns": "1796608453084565511"
+          },
+          "current": {
+            "monotonic_ns": "39582506263315",
+            "epoch_ns": "1796608453093996379"
+          },
+          "epoch_delta_ns": "9430868",
+          "monotonic_delta_ns": "11132426",
+          "offset_change_ns": "-1701558",
+          "phase": "measurement",
+          "since_warmup_start_ns": "158569662479",
+          "since_measurement_start_ns": "38569662479",
+          "interval_since_previous_drop_ns": "30009894450",
+          "corroborating_direct_regressions": [
+            {
+              "role": "source",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-396412",
+              "epoch_delta_ns": "-935230",
+              "monotonic_delta_ns": "766377"
+            }
+          ]
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-471357",
+          "previous": {
+            "monotonic_ns": "39612502834998",
+            "epoch_ns": "1796608483090567932"
+          },
+          "current": {
+            "monotonic_ns": "39612514944428",
+            "epoch_ns": "1796608483101409852"
+          },
+          "epoch_delta_ns": "10841920",
+          "monotonic_delta_ns": "12109430",
+          "offset_change_ns": "-1267510",
+          "phase": "measurement",
+          "since_warmup_start_ns": "188578343592",
+          "since_measurement_start_ns": "68578343592",
+          "interval_since_previous_drop_ns": "30008681113",
+          "corroborating_direct_regressions": [
+            {
+              "role": "source",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-471422",
+              "epoch_delta_ns": "-870571",
+              "monotonic_delta_ns": "397060"
+            }
+          ]
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-546363",
+          "previous": {
+            "monotonic_ns": "39642504769521",
+            "epoch_ns": "1796608513091234824"
+          },
+          "current": {
+            "monotonic_ns": "39642515704722",
+            "epoch_ns": "1796608513100742276"
+          },
+          "epoch_delta_ns": "9507452",
+          "monotonic_delta_ns": "10935201",
+          "offset_change_ns": "-1427749",
+          "phase": "measurement",
+          "since_warmup_start_ns": "218579103886",
+          "since_measurement_start_ns": "98579103886",
+          "interval_since_previous_drop_ns": "30000760294",
+          "corroborating_direct_regressions": [
+            {
+              "role": "source",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-546428",
+              "epoch_delta_ns": "-1028323",
+              "monotonic_delta_ns": "399556"
+            }
+          ]
+        }
+      ],
+      "wire_ordering_violation_count": 0,
+      "observed_before_worker_completion_count": 2,
+      "observed_before_worker_completion": [
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-21217",
+          "source": {
+            "offset": 1728,
+            "partition": 0,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "observed": {
+            "monotonic_ns": "39432432905704",
+            "epoch_ns": "1796608303028590842"
+          },
+          "emitted_at_ns": "1796608303020828103",
+          "timings": {
+            "batch_size": 5,
+            "completed_at_ns": "1796608303029034016",
+            "received_at_ns": "1796608303027953909",
+            "scoring_ns": "824901"
+          },
+          "negative_completion_gap_ns": "-443174",
+          "phase": "warmup",
+          "since_warmup_start_ns": "8496304868",
+          "since_measurement_start_ns": "-111503695132"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-21216",
+          "source": {
+            "offset": 1794,
+            "partition": 10,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "observed": {
+            "monotonic_ns": "39432433481432",
+            "epoch_ns": "1796608303029166400"
+          },
+          "emitted_at_ns": "1796608303020404154",
+          "timings": {
+            "batch_size": 5,
+            "completed_at_ns": "1796608303029687524",
+            "received_at_ns": "1796608303028594332",
+            "scoring_ns": "849209"
+          },
+          "negative_completion_gap_ns": "-521124",
+          "phase": "warmup",
+          "since_warmup_start_ns": "8496880596",
+          "since_measurement_start_ns": "-111503119404"
+        }
+      ],
+      "offset_from_first_min_ns": "-12278413",
+      "offset_from_first_max_ns": "24518"
+    },
+    "worker3_failure": {
+      "batch_id": "18:3659",
+      "pid": 18,
+      "consumed_count": 9,
+      "status": "failed",
+      "error_type": "ValueError",
+      "logged_error": "error: completion/receipt precedes original emission or receipt",
+      "consume_start_ns": "39462480066883",
+      "consume_return_ns": "39462485821110",
+      "stages": {
+        "position_validation": {
+          "count": 1,
+          "first_start_ns": "39462485834586",
+          "last_end_ns": "39462485853904",
+          "total_ns": "19318"
+        },
+        "validation": {
+          "count": 9,
+          "first_start_ns": "39462485867109",
+          "last_end_ns": "39462486161380",
+          "total_ns": "286987"
+        }
+      },
+      "prediction": {
+        "call_count": 1,
+        "model_call_total_ns": "351332",
+        "postprocess_total_ns": "20970",
+        "row_count": 9,
+        "transform_total_ns": "842135"
+      },
+      "source_ranges": [
+        {
+          "first_offset": 8075,
+          "last_offset": 8077,
+          "partition": 1,
+          "record_count": 3,
+          "topic": "experiment-a26f4a0686e54aea.requests"
+        },
+        {
+          "first_offset": 8020,
+          "last_offset": 8023,
+          "partition": 4,
+          "record_count": 4,
+          "topic": "experiment-a26f4a0686e54aea.requests"
+        },
+        {
+          "first_offset": 8153,
+          "last_offset": 8154,
+          "partition": 7,
+          "record_count": 2,
+          "topic": "experiment-a26f4a0686e54aea.requests"
+        }
+      ],
+      "delivery_callbacks": {
+        "count": 0,
+        "error_count": 0,
+        "first_observed_ns": null,
+        "last_observed_ns": null
+      },
+      "exact_failed_epoch_values": null,
+      "missing_epoch_reason": "ScoreResult constructor raised before serialization; the failed receipt/completion epoch values were not logged.",
+      "receipt_monotonic_upper_bound_ns": "39462485867109",
+      "first_completion_monotonic_lower_bound_ns": "39462487375817",
+      "receipt_to_completion_elapsed_lower_bound_ns": "1508708",
+      "bound_scope": "Receipt precedes first validation; the first result follows all validation and sequential transform/model/postprocess durations. Excludes positive intervening overhead.",
+      "clock_drops_between_receipt_and_first_completion": [
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96327",
+          "previous": {
+            "monotonic_ns": "39462485984453",
+            "epoch_ns": "1796608333081669772"
+          },
+          "current": {
+            "monotonic_ns": "39462486264740",
+            "epoch_ns": "1796608333080067641"
+          },
+          "epoch_delta_ns": "-1602131",
+          "monotonic_delta_ns": "280287",
+          "offset_change_ns": "-1882418",
+          "phase": "warmup",
+          "since_warmup_start_ns": "38549663904",
+          "since_measurement_start_ns": "-81450336096",
+          "interval_since_previous_drop_ns": "30053359036",
+          "corroborating_direct_regressions": [
+            {
+              "role": "collector",
+              "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96327",
+              "epoch_delta_ns": "-1602131",
+              "monotonic_delta_ns": "280287"
+            }
+          ]
+        }
+      ]
+    },
+    "replay": {
+      "target_positions": [
+        "1:8075",
+        "1:8076",
+        "1:8077",
+        "4:8020",
+        "4:8021",
+        "4:8022",
+        "4:8023",
+        "7:8153",
+        "7:8154"
+      ],
+      "acknowledgements": [
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96334",
+          "source": {
+            "offset": 8153,
+            "partition": 7,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "acked_monotonic_ns": "39462472301720"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96344",
+          "source": {
+            "offset": 8020,
+            "partition": 4,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "acked_monotonic_ns": "39462476232512"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96346",
+          "source": {
+            "offset": 8021,
+            "partition": 4,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "acked_monotonic_ns": "39462476246650"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96343",
+          "source": {
+            "offset": 8154,
+            "partition": 7,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "acked_monotonic_ns": "39462476254916"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96352",
+          "source": {
+            "offset": 8022,
+            "partition": 4,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "acked_monotonic_ns": "39462480797060"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96354",
+          "source": {
+            "offset": 8075,
+            "partition": 1,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "acked_monotonic_ns": "39462481298032"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96356",
+          "source": {
+            "offset": 8076,
+            "partition": 1,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "acked_monotonic_ns": "39462481313502"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96359",
+          "source": {
+            "offset": 8023,
+            "partition": 4,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "acked_monotonic_ns": "39462484025696"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96361",
+          "source": {
+            "offset": 8077,
+            "partition": 1,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "acked_monotonic_ns": "39462484071314"
+        }
+      ],
+      "later_results": [
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96356",
+          "status": "expired",
+          "reason": "deadline_expired",
+          "probability": null,
+          "source": {
+            "offset": 8076,
+            "partition": 1,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "observed": {
+            "monotonic_ns": "39466091104030",
+            "epoch_ns": "1796608336684906720"
+          },
+          "timings": {
+            "batch_size": 1,
+            "completed_at_ns": "1796608336671497318",
+            "received_at_ns": "1796608336670046703",
+            "scoring_ns": "0"
+          },
+          "emitted_at_ns": "1796608333074770543",
+          "receipt_after_original_emission_ns": "3595276160"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96361",
+          "status": "expired",
+          "reason": "deadline_expired",
+          "probability": null,
+          "source": {
+            "offset": 8077,
+            "partition": 1,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "observed": {
+            "monotonic_ns": "39466092281956",
+            "epoch_ns": "1796608336686084656"
+          },
+          "timings": {
+            "batch_size": 1,
+            "completed_at_ns": "1796608336671516646",
+            "received_at_ns": "1796608336670046703",
+            "scoring_ns": "0"
+          },
+          "emitted_at_ns": "1796608333076888207",
+          "receipt_after_original_emission_ns": "3593158496"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96354",
+          "status": "expired",
+          "reason": "deadline_expired",
+          "probability": null,
+          "source": {
+            "offset": 8075,
+            "partition": 1,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "observed": {
+            "monotonic_ns": "39466094586708",
+            "epoch_ns": "1796608336688389579"
+          },
+          "timings": {
+            "batch_size": 1,
+            "completed_at_ns": "1796608336671450387",
+            "received_at_ns": "1796608336670046703",
+            "scoring_ns": "0"
+          },
+          "emitted_at_ns": "1796608333074188653",
+          "receipt_after_original_emission_ns": "3595858050"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96352",
+          "status": "expired",
+          "reason": "deadline_expired",
+          "probability": null,
+          "source": {
+            "offset": 8022,
+            "partition": 4,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "observed": {
+            "monotonic_ns": "39466259655466",
+            "epoch_ns": "1796608336853458167"
+          },
+          "timings": {
+            "batch_size": 1,
+            "completed_at_ns": "1796608336755532384",
+            "received_at_ns": "1796608336753568163",
+            "scoring_ns": "0"
+          },
+          "emitted_at_ns": "1796608333073169917",
+          "receipt_after_original_emission_ns": "3680398246"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96346",
+          "status": "expired",
+          "reason": "deadline_expired",
+          "probability": null,
+          "source": {
+            "offset": 8021,
+            "partition": 4,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "observed": {
+            "monotonic_ns": "39466262376678",
+            "epoch_ns": "1796608336856179388"
+          },
+          "timings": {
+            "batch_size": 1,
+            "completed_at_ns": "1796608336755523247",
+            "received_at_ns": "1796608336753568163",
+            "scoring_ns": "0"
+          },
+          "emitted_at_ns": "1796608333070771813",
+          "receipt_after_original_emission_ns": "3682796350"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96344",
+          "status": "expired",
+          "reason": "deadline_expired",
+          "probability": null,
+          "source": {
+            "offset": 8020,
+            "partition": 4,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "observed": {
+            "monotonic_ns": "39466263178263",
+            "epoch_ns": "1796608336856981024"
+          },
+          "timings": {
+            "batch_size": 1,
+            "completed_at_ns": "1796608336755513498",
+            "received_at_ns": "1796608336753568163",
+            "scoring_ns": "0"
+          },
+          "emitted_at_ns": "1796608333069953736",
+          "receipt_after_original_emission_ns": "3683614427"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96359",
+          "status": "expired",
+          "reason": "deadline_expired",
+          "probability": null,
+          "source": {
+            "offset": 8023,
+            "partition": 4,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "observed": {
+            "monotonic_ns": "39466265893572",
+            "epoch_ns": "1796608336859696263"
+          },
+          "timings": {
+            "batch_size": 1,
+            "completed_at_ns": "1796608336755541382",
+            "received_at_ns": "1796608336753568163",
+            "scoring_ns": "0"
+          },
+          "emitted_at_ns": "1796608333075890270",
+          "receipt_after_original_emission_ns": "3677677893"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96334",
+          "status": "expired",
+          "reason": "deadline_expired",
+          "probability": null,
+          "source": {
+            "offset": 8153,
+            "partition": 7,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "observed": {
+            "monotonic_ns": "39466432819324",
+            "epoch_ns": "1796608337026622014"
+          },
+          "timings": {
+            "batch_size": 1,
+            "completed_at_ns": "1796608336835233060",
+            "received_at_ns": "1796608336833367049",
+            "scoring_ns": "0"
+          },
+          "emitted_at_ns": "1796608333065971743",
+          "receipt_after_original_emission_ns": "3767395306"
+        },
+        {
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96343",
+          "status": "expired",
+          "reason": "deadline_expired",
+          "probability": null,
+          "source": {
+            "offset": 8154,
+            "partition": 7,
+            "topic": "experiment-a26f4a0686e54aea.requests"
+          },
+          "observed": {
+            "monotonic_ns": "39466434257865",
+            "epoch_ns": "1796608337028060566"
+          },
+          "timings": {
+            "batch_size": 1,
+            "completed_at_ns": "1796608336835243651",
+            "received_at_ns": "1796608336833367049",
+            "scoring_ns": "0"
+          },
+          "emitted_at_ns": "1796608333069873480",
+          "receipt_after_original_emission_ns": "3763493569"
+        }
+      ],
+      "sources": [
+        {
+          "attempted_monotonic_ns": "39462470287175",
+          "emitted_at_ns": "1796608333065971743",
+          "enqueue_error": null,
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96334",
+          "kind": "source",
+          "phase": "warmup",
+          "scheduled_monotonic_ns": "39462470200836",
+          "sent_monotonic_ns": "39462470287175",
+          "source_id": "criteo/2015-02-16/part-00053-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet/6334"
+        },
+        {
+          "attempted_monotonic_ns": "39462474269038",
+          "emitted_at_ns": "1796608333069953736",
+          "enqueue_error": null,
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96344",
+          "kind": "source",
+          "phase": "warmup",
+          "scheduled_monotonic_ns": "39462474200836",
+          "sent_monotonic_ns": "39462474269038",
+          "source_id": "criteo/2015-02-16/part-00053-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet/6344"
+        },
+        {
+          "attempted_monotonic_ns": "39462475087155",
+          "emitted_at_ns": "1796608333070771813",
+          "enqueue_error": null,
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96346",
+          "kind": "source",
+          "phase": "warmup",
+          "scheduled_monotonic_ns": "39462475000836",
+          "sent_monotonic_ns": "39462475087155",
+          "source_id": "criteo/2015-02-16/part-00053-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet/6346"
+        },
+        {
+          "attempted_monotonic_ns": "39462474188832",
+          "emitted_at_ns": "1796608333069873480",
+          "enqueue_error": null,
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96343",
+          "kind": "source",
+          "phase": "warmup",
+          "scheduled_monotonic_ns": "39462473800836",
+          "sent_monotonic_ns": "39462474188832",
+          "source_id": "criteo/2015-02-16/part-00053-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet/6343"
+        },
+        {
+          "attempted_monotonic_ns": "39462477485339",
+          "emitted_at_ns": "1796608333073169917",
+          "enqueue_error": null,
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96352",
+          "kind": "source",
+          "phase": "warmup",
+          "scheduled_monotonic_ns": "39462477400836",
+          "sent_monotonic_ns": "39462477485339",
+          "source_id": "criteo/2015-02-16/part-00053-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet/6352"
+        },
+        {
+          "attempted_monotonic_ns": "39462478504006",
+          "emitted_at_ns": "1796608333074188653",
+          "enqueue_error": null,
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96354",
+          "kind": "source",
+          "phase": "warmup",
+          "scheduled_monotonic_ns": "39462478200836",
+          "sent_monotonic_ns": "39462478504006",
+          "source_id": "criteo/2015-02-16/part-00053-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet/6354"
+        },
+        {
+          "attempted_monotonic_ns": "39462479085965",
+          "emitted_at_ns": "1796608333074770543",
+          "enqueue_error": null,
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96356",
+          "kind": "source",
+          "phase": "warmup",
+          "scheduled_monotonic_ns": "39462479000836",
+          "sent_monotonic_ns": "39462479085965",
+          "source_id": "criteo/2015-02-16/part-00053-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet/6356"
+        },
+        {
+          "attempted_monotonic_ns": "39462480205622",
+          "emitted_at_ns": "1796608333075890270",
+          "enqueue_error": null,
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96359",
+          "kind": "source",
+          "phase": "warmup",
+          "scheduled_monotonic_ns": "39462480200836",
+          "sent_monotonic_ns": "39462480205622",
+          "source_id": "criteo/2015-02-16/part-00053-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet/6359"
+        },
+        {
+          "attempted_monotonic_ns": "39462481203549",
+          "emitted_at_ns": "1796608333076888207",
+          "enqueue_error": null,
+          "event_id": "ee0d504dec1b4fc5ac15fde95d8ba8dd-96361",
+          "kind": "source",
+          "phase": "warmup",
+          "scheduled_monotonic_ns": "39462481000836",
+          "sent_monotonic_ns": "39462481203549",
+          "source_id": "criteo/2015-02-16/part-00053-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet/6361"
+        }
+      ],
+      "all_failed_positions_later_expired": true
+    },
+    "summary_audit_errors": [
+      "ee0d504dec1b4fc5ac15fde95d8ba8dd-21216: collector observation precedes worker completion; check clocks",
+      "ee0d504dec1b4fc5ac15fde95d8ba8dd-21217: collector observation precedes worker completion; check clocks"
+    ],
+    "summary_claim_valid": false,
+    "bounded_examples_complete": true,
+    "interpretation": {
+      "observation": "Direct backwards epoch reads occur in producer and collector, while their recorded monotonic reads do not regress. A corroborated epoch rollback lies within worker3 failed-batch processing.",
+      "inference": "The stable-epoch assumption is violated. Periodic wall-clock correction is consistent with the approximately30s cadence, but the responsible host/guest component is not identified.",
+      "limits": "Failed result epoch values were not serialized. Offset-pair sampling is not simultaneous. This diagnosis does not relax temporal validation, certify the pilot or establish a Linux/WSL performance effect."
+    },
+    "sources": [
+      {
+        "title": "Python3.12 time(): may decrease after a system-clock adjustment",
+        "url": "https://docs.python.org/3.12/library/time.html#time.time"
+      },
+      {
+        "title": "Linux kernel timekeeping: realtime can jump; monotonic used for intervals",
+        "url": "https://www.kernel.org/doc/html/latest/core-api/timekeeping.html"
+      },
+      {
+        "title": "Linux clock_gettime manual: CLOCK_REALTIME versus CLOCK_MONOTONIC",
+        "url": "https://man7.org/linux/man-pages/man3/clock_gettime.3.html"
+      }
+    ]
+  },
+  "prospective_clock_probe": {
+    "scope": "Separate 120-second, 500-Hz-per-actor stdlib probe; no Kafka/model process",
+    "raw_observation": {
+      "format_version": 1,
+      "python": "3.12.7 (main, Dec  3 2024, 02:26:04) [GCC 12.2.0]",
+      "kernel": [
+        "Linux",
+        "71fed2b58931",
+        "6.18.58.1-microsoft-standard-WSL2",
+        "#1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026",
+        "x86_64"
+      ],
+      "clocksource": "tsc",
+      "boot_id": "1351cc3a-1fc4-4729-b581-8293a07898ef",
+      "time_namespace": "time:[4026532480]",
+      "results": [
+        {
+          "role": "source",
+          "samples": 60000,
+          "duration_ns": 120000081740,
+          "intended_hz": 500,
+          "affinity": [
+            8,
+            10,
+            12,
+            14
+          ],
+          "negative_epoch_samples": 1,
+          "negative_monotonic_samples": 0,
+          "offset_interval_drops_over_100us": 4,
+          "events": [
+            {
+              "sample": 11627,
+              "since_start_ns": 23252119772,
+              "epoch_first": "1796609113680860171",
+              "epoch_last": "1796609113680860491",
+              "monotonic_before": "40243156746965",
+              "monotonic_after": "40243156747907",
+              "previous_epoch_last": "1796609113680534047",
+              "epoch_reversed": false,
+              "monotonic_reversed": false,
+              "offset_interval_gap_ns": 1721969,
+              "bracket_ns": 942
+            },
+            {
+              "sample": 26631,
+              "since_start_ns": 53260086637,
+              "epoch_first": "1796609143687174806",
+              "epoch_last": "1796609143687174946",
+              "monotonic_before": "40273164714301",
+              "monotonic_after": "40273164714772",
+              "previous_epoch_last": "1796609143686840177",
+              "epoch_reversed": false,
+              "monotonic_reversed": false,
+              "offset_interval_gap_ns": 1651639,
+              "bracket_ns": 471
+            },
+            {
+              "sample": 41634,
+              "since_start_ns": 83266083700,
+              "epoch_first": "1796609173690826285",
+              "epoch_last": "1796609173690826425",
+              "monotonic_before": "40303170711365",
+              "monotonic_after": "40303170711835",
+              "previous_epoch_last": "1796609173691177364",
+              "epoch_reversed": true,
+              "monotonic_reversed": false,
+              "offset_interval_gap_ns": 2344945,
+              "bracket_ns": 470
+            },
+            {
+              "sample": 56636,
+              "since_start_ns": 113270078192,
+              "epoch_first": "1796609203693445193",
+              "epoch_last": "1796609203693445354",
+              "monotonic_before": "40333174705806",
+              "monotonic_after": "40333174706327",
+              "previous_epoch_last": "1796609203692824766",
+              "epoch_reversed": false,
+              "monotonic_reversed": false,
+              "offset_interval_gap_ns": 1374872,
+              "bracket_ns": 521
+            }
+          ],
+          "events_truncated": true,
+          "maximum_clock_read_bracket_ns": 36230,
+          "scope": "Bounded diagnostic; absence of anomalies does not certify clock stability"
+        },
+        {
+          "role": "worker",
+          "samples": 60000,
+          "duration_ns": 120000086440,
+          "intended_hz": 500,
+          "affinity": [
+            0,
+            2,
+            4,
+            6
+          ],
+          "negative_epoch_samples": 1,
+          "negative_monotonic_samples": 0,
+          "offset_interval_drops_over_100us": 4,
+          "events": [
+            {
+              "sample": 11627,
+              "since_start_ns": 23252077663,
+              "epoch_first": "1796609113682242038",
+              "epoch_last": "1796609113682242169",
+              "monotonic_before": "40243158129023",
+              "monotonic_after": "40243158129464",
+              "previous_epoch_last": "1796609113681991316",
+              "epoch_reversed": false,
+              "monotonic_reversed": false,
+              "offset_interval_gap_ns": 1722318,
+              "bracket_ns": 441
+            },
+            {
+              "sample": 26630,
+              "since_start_ns": 53258093229,
+              "epoch_first": "1796609143686605045",
+              "epoch_last": "1796609143686605235",
+              "monotonic_before": "40273164144530",
+              "monotonic_after": "40273164145030",
+              "previous_epoch_last": "1796609143686245151",
+              "epoch_reversed": false,
+              "monotonic_reversed": false,
+              "offset_interval_gap_ns": 1651810,
+              "bracket_ns": 500
+            },
+            {
+              "sample": 41633,
+              "since_start_ns": 83264092605,
+              "epoch_first": "1796609173690258746",
+              "epoch_last": "1796609173690258936",
+              "monotonic_before": "40303170143795",
+              "monotonic_after": "40303170144406",
+              "previous_epoch_last": "1796609173690619884",
+              "epoch_reversed": true,
+              "monotonic_reversed": false,
+              "offset_interval_gap_ns": 2344834,
+              "bracket_ns": 611
+            },
+            {
+              "sample": 56635,
+              "since_start_ns": 113268089682,
+              "epoch_first": "1796609203692880329",
+              "epoch_last": "1796609203692880450",
+              "monotonic_before": "40333174141002",
+              "monotonic_after": "40333174141483",
+              "previous_epoch_last": "1796609203692270974",
+              "epoch_reversed": false,
+              "monotonic_reversed": false,
+              "offset_interval_gap_ns": 1374952,
+              "bracket_ns": 481
+            }
+          ],
+          "events_truncated": true,
+          "maximum_clock_read_bracket_ns": 41100,
+          "scope": "Bounded diagnostic; absence of anomalies does not certify clock stability"
+        }
+      ]
+    },
+    "event_counters_reconciled": true,
+    "reporting_caveat": "Raw events_truncated double-counts overlapping anomaly categories. It is not used as an omission verdict: each role retained four events below its 64-event cap, and those records reconcile independently to every anomaly counter. Raw bytes are unchanged.",
+    "interpretation": "Backward epoch samples recur without Kafka or model inference. The responsible clock component is not established; source-fidelity failures remain separate."
+  }
+}

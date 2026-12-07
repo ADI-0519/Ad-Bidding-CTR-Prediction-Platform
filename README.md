@@ -13,9 +13,10 @@ superiority, 12% reliability gain or new-model throughput is claimed.
 
 The [Linux reference deployment](docs/LINUX_REFERENCE.md) adds pinned execution,
 native-volume trace storage, every-thread CPU-placement verification and frozen
-broker/environment controls. Actual runtime/resource preflight and cross-platform
-prediction parity passed; sustained reference and optimisation results are separate
-measurements, not implied by these checks.
+broker/environment controls. Actual preflight and cross-platform prediction
+parity passed, but the [timed pilot failed](docs/results/LINUX_REFERENCE_PILOT.md)
+source, clock and worker controls. The long reference and optimisation study were
+not advanced; observed sent-cohort success is not capacity certification.
 
 **Evidence status:** all twenty comparison trials and a ten-minute, 1.5-million-request run are complete. The latter observed **2,305.89 timely predictions/s**, but **92.237% deadline success and 305.48 ms scored-result p99 failed the declared 99% / 250 ms SLO**; monitoring also recorded timeouts. This is not clean capacity certification. See the [full streaming report](docs/results/KAFKA_STUDY.md). No 12% reliability gain, real exchange integration, distributed budget guarantee or commercial uplift is claimed.
 
