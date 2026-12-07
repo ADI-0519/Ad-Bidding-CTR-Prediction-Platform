@@ -92,6 +92,46 @@ def test_component_reuses_shared_absolute_pacer_for_frames_and_final_boundary(tm
     assert all(len(call.args) == 2 for call in pacer.call_args_list)
 
 
+def test_capture_cpu_spans_are_opt_in_and_always_component_diagnostic(tmp_path):
+    report = run_small(tmp_path, capture_cpu_spans=True)
+    assert report["capture_valid"] and not report["service_rate_evidence_valid"]
+    assert report["config"]["capture_cpu_spans"] is True
+    evidence = report["capture_cpu_attribution"]
+    assert evidence["valid"]
+    for role, count in (("source", 6), ("collector", 3)):
+        assert evidence["roles"][role]["timed_calls"] == count
+        assert evidence["roles"][role]["native_thread_id"] > 0
+
+
+def test_disabled_capture_cpu_keeps_exact_existing_trace_path(tmp_path):
+    from ctr_platform.capture_benchmark import _MeasuredTrace
+
+    assert _MeasuredTrace.write is AuditTrace.write
+    with patch(
+        "ctr_platform.capture_benchmark.CaptureAttribution",
+        side_effect=AssertionError("disabled attribution was allocated"),
+    ):
+        report = run_small(tmp_path)
+    assert report["config"]["capture_cpu_spans"] is False
+    assert report["capture_cpu_attribution"] is None
+
+
+def test_instrumented_trace_delegates_to_actual_super_write_exactly_once(tmp_path):
+    from ctr_platform.capture_attribution import CaptureAttribution
+    from ctr_platform.capture_benchmark import _CpuMeasuredTrace
+
+    wall, cpu = iter([100, 150]), iter([1000, 1010])
+    evidence = CaptureAttribution(
+        wall_ns=lambda: next(wall), cpu_ns=lambda: next(cpu), native_id=lambda: 123
+    )
+    with patch("ctr_platform.capture_benchmark.CaptureAttribution", return_value=evidence):
+        trace = _CpuMeasuredTrace(tmp_path, profile=False)
+    with patch.object(AuditTrace, "write", return_value="sentinel") as baseline:
+        assert trace.write("source", "source", {"event_id": "one"}) == "sentinel"
+    baseline.assert_called_once_with("source", "source", {"event_id": "one"})
+    assert evidence.summary()["roles"]["source"]["timed_calls"] == 1
+
+
 @pytest.mark.parametrize(
     "kwargs",
     [
@@ -101,6 +141,7 @@ def test_component_reuses_shared_absolute_pacer_for_frames_and_final_boundary(tm
         {"audit_writer_mode": "memory"},
         {"audit_buffer_bytes": True},
         {"profile": 1},
+        {"capture_cpu_spans": 1},
         {"profile": True, "profile_role": "actor"},
         {"profile_role": "unknown"},
     ],

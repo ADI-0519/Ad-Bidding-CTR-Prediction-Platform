@@ -556,7 +556,7 @@ def run_benchmark(
                 consumer.subscribe([output_topic])
                 while not stop.is_set():
                     message = consumer.poll(0.05)
-                    if consumer.assignment():
+                    if not ready.is_set() and consumer.assignment():
                         ready.set()
                     if message is None:
                         continue
