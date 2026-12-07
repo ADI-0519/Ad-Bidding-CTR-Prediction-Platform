@@ -7,11 +7,13 @@ A reproducible CPU CTR modelling and serving project using **Kafka, XGBoost, log
 | Experiment | Observed result | Scope |
 |---|---|---|
 | Expanded ML evaluation | 800k records, 15 development trials, one 300k-record future test; LR/raw/calibrated XGBoost log loss **0.131414 / 0.131058 / 0.131073** | Conditional shard intervals include zero; calibration effects vary by day. [Full report](docs/results/EXPANDED_ML.md). |
+| Selected 400-tree model qualification | **300,000 measured requests**, all sent, acknowledged and scored within deadline; **61.49 ms p99**, **100% deadline success** | Two-minute qualification at 2,500 offered/s, not a ten-minute reference or paired speedup. [Qualification and retained feasibility failures](docs/results/SELECTED_MODEL_SYSTEMS.md). |
 | Native Kafka reference | **1.5 million measured requests**, all sent, acknowledged and scored within deadline; **59.81 ms p99**, **100% deadline success**, **2,499.795 timely completions/s** in the measurement window | One ten-minute run at 2,500 offered/s with the **original 25-tree bundle**; all source/accounting/monitoring gates and an independent 5.4-million-line recount passed. [Full report](docs/results/NATIVE_REFERENCE.md). |
 
-Validation at the native-reference implementation checkpoint: **541 tests,
-90.31% combined line/branch coverage**, including real Kafka; Windows and
-Linux/real-Kafka CI passed. Tests establish behaviour, not throughput.
+Current code validation: **568 tests, 90.55% combined line/branch coverage**,
+including all seven real-Kafka tests; Windows and Linux/real-Kafka CI passed.
+The native-reference report records its separate executable checkpoint.
+Tests establish behaviour, not throughput.
 
 The native reference uses prepared replay, queued audit capture, an
 [owned observer process](docs/RESOURCE_OBSERVER.md) and an explicit
@@ -23,10 +25,13 @@ This is a measured operating point, **not maximum capacity**, synchronous HTTP
 bidding throughput, SQLite persistence throughput or production resilience.
 
 The [selected-model study protocol](docs/specs/048-selected-model-paired-study.md)
-predeclares separate qualification of the expanded evaluation's 400-tree calibrated
-bundle before paired batching/vectorisation/parallelism experiments. The 25-tree reference
-cannot establish that larger model's serving performance. No new fitting or
-held-out evaluation is part of those systems experiments.
+separates model qualification from paired batching/vectorisation/parallelism
+experiments. Its [formal configuration](configs/kafka-selected400-paired-study.json)
+and [prospective freeze](docs/results/selected-model-protocol-freeze.json) retain
+the control-valid but all-expired B8 comparator; no formal effects are reported
+yet. No new fitting or held-out evaluation is part of these systems experiments. The
+[native-runner guide](docs/NATIVE_STUDY.md) uses the same study harness with a
+single reusable launcher, frozen environment binding and owned affinity restoration.
 
 ## Implementation and retained evidence
 
