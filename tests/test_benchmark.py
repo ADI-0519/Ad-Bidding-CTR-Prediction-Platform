@@ -18,6 +18,7 @@ from ctr_platform.benchmark import (
     run_benchmark,
     summarize,
     validate_limits,
+    validate_source_poll_tail_ns,
 )
 from ctr_platform.model import load_bundle
 from ctr_platform.training import TrainingConfig, train
@@ -407,6 +408,143 @@ class BenchmarkTests(unittest.TestCase):
         )
         self.assertEqual(polls, [0])
 
+    def test_source_poll_tail_bounds_are_strict_integers(self):
+        for value in (0, 500_000, 1_000_000):
+            self.assertEqual(validate_source_poll_tail_ns(value), value)
+        for value in (True, False, None, "500000", 0.0, 500_000.0, -1, 1_000_001):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_source_poll_tail_ns(value)
+
+    def test_zero_poll_tail_preserves_legacy_clock_poll_sleep_order(self):
+        from ctr_platform.benchmark import _wait_until
+
+        now, calls = [0], []
+
+        def clock():
+            calls.append(("clock", now[0]))
+            return now[0]
+
+        def sleep(seconds):
+            calls.append(("sleep", seconds))
+            now[0] += round(seconds * 1e9)
+
+        class Producer:
+            def poll(self, timeout):
+                calls.append(("poll", timeout))
+
+        self.assertTrue(
+            _wait_until(400_000, Event(), Producer(), clock=clock, sleep=sleep, poll_tail_ns=0)
+        )
+        self.assertEqual(
+            calls,
+            [("clock", 0), ("poll", 0), ("clock", 0), ("sleep", 0.0004), ("clock", 400_000)],
+        )
+
+    def test_native_poll_tail_sleeps_only_before_tail_and_never_returns_early(self):
+        from ctr_platform.benchmark import _wait_until
+
+        class ClockProducer:
+            def __init__(self):
+                self.now, self.sleeps, self.polls = 0, [], []
+
+            def clock(self):
+                return self.now
+
+            def poll(self, timeout):
+                self.polls.append(timeout)
+                self.now += 100_000
+
+            def sleep(self, seconds):
+                self.sleeps.append(seconds)
+                self.now += round(seconds * 1e9)
+
+        for target, expected_sleeps in ((1_000_000, [0.0004]), (400_000, [])):
+            with self.subTest(target=target):
+                timer = ClockProducer()
+                self.assertTrue(
+                    _wait_until(
+                        target,
+                        Event(),
+                        timer,
+                        clock=timer.clock,
+                        sleep=timer.sleep,
+                        poll_tail_ns=500_000,
+                    )
+                )
+                self.assertEqual(timer.sleeps, expected_sleeps)
+                self.assertTrue(timer.polls and all(timeout == 0 for timeout in timer.polls))
+                self.assertEqual(timer.now, target)
+
+    def test_tail_callback_overrun_adds_no_wait_and_cancellation_wins(self):
+        from ctr_platform.benchmark import _wait_until
+
+        class ClockProducer:
+            def __init__(self, cancel):
+                self.now, self.polls, self.stop, self.cancel = 0, [], Event(), cancel
+
+            def clock(self):
+                return self.now
+
+            def poll(self, timeout):
+                self.polls.append(timeout)
+                self.now += 2_000_000
+                if self.cancel:
+                    self.stop.set()
+
+        for cancel in (False, True):
+            with self.subTest(cancel=cancel):
+                timer = ClockProducer(cancel)
+                reached = _wait_until(
+                    1_000_000,
+                    timer.stop,
+                    timer,
+                    clock=timer.clock,
+                    sleep=lambda _seconds: self.fail("callback overrun added a sleep"),
+                    poll_tail_ns=500_000,
+                )
+                self.assertEqual(reached, not cancel)
+                self.assertEqual(timer.polls, [0])
+
+    def test_tail_oversleep_keeps_original_absolute_target(self):
+        from ctr_platform.benchmark import _wait_until
+
+        now, sleeps, polls = [0], [], []
+
+        class Producer:
+            def poll(self, timeout):
+                polls.append(timeout)
+                now[0] += 100_000
+
+        def oversleep(seconds):
+            sleeps.append(seconds)
+            now[0] += round(seconds * 1e9) + 1_000_000
+
+        self.assertTrue(
+            _wait_until(
+                2_000_000,
+                Event(),
+                Producer(),
+                clock=lambda: now[0],
+                sleep=oversleep,
+                poll_tail_ns=500_000,
+            )
+        )
+        self.assertEqual(sleeps, [0.0014])
+        self.assertEqual(polls, [0])
+        self.assertEqual(now[0], 2_500_000)
+
+    def test_positive_tail_requires_producer_even_if_target_is_already_due(self):
+        from ctr_platform.benchmark import _wait_until
+
+        with self.assertRaisesRegex(ValueError, "producer"):
+            _wait_until(
+                0,
+                Event(),
+                clock=lambda: self.fail("invalid tail sampled the clock"),
+                sleep=lambda _seconds: self.fail("invalid tail slept"),
+                poll_tail_ns=500_000,
+            )
+
     def test_bounded_source_gc_policy_restores_enabled_disabled_and_exception_states(self):
         from ctr_platform.benchmark import GCPauseTrace
 
@@ -590,6 +728,7 @@ class BenchmarkHarnessTests(unittest.TestCase):
         encode_failure=False,
         audit_writer_mode="shared",
         source_encoding_mode="per_record",
+        source_poll_tail_ns=0,
     ):
         # The fake clock controls scheduling. Thread Events/Queue establish
         # completion order; watchdog timeouts detect deadlocks, not performance.
@@ -657,6 +796,7 @@ class BenchmarkHarnessTests(unittest.TestCase):
                 drain_seconds=0.1,
                 audit_writer_mode=audit_writer_mode,
                 source_encoding_mode=source_encoding_mode,
+                source_poll_tail_ns=source_poll_tail_ns,
             )
 
     def test_prepared_replay_preserves_original_deadlines_and_accounting(self):
@@ -715,6 +855,35 @@ class BenchmarkHarnessTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "source_encoding_mode"),
             ):
                 self.run_controlled(_LifecycleBackend(self.bundle), source_encoding_mode=value)
+
+    def test_invalid_source_poll_tail_fails_before_transport_or_output(self):
+        for value in (True, False, None, "500000", 500_000.0, -1, 1_000_001):
+            with self.subTest(value=value):
+                backend = _LifecycleBackend(self.bundle)
+                with self.assertRaisesRegex(ValueError, "source_poll_tail_ns"):
+                    self.run_controlled(backend, source_poll_tail_ns=value)
+                backend.producer_factory.assert_not_called()
+                self.assertFalse((self.root / "measurement").exists())
+
+    def test_poll_tail_optin_propagates_without_resetting_deadlines_or_accounting(self):
+        legacy_backend = _LifecycleBackend(self.bundle)
+        legacy = self.run_controlled(legacy_backend, name="legacy")
+        backend = _LifecycleBackend(self.bundle)
+        original_pace = backend.pace
+
+        def accept_tail(scheduled, stop, producer, *, poll_tail_ns):
+            self.assertEqual(poll_tail_ns, 500_000)
+            return original_pace(scheduled, stop, producer)
+
+        backend.pace = MagicMock(side_effect=accept_tail)
+        report = self.run_controlled(backend, name="tail", source_poll_tail_ns=500_000)
+        self.assertEqual(report["config"]["source_poll_tail_ns"], 500_000)
+        self.assertEqual(legacy["config"]["source_poll_tail_ns"], 0)
+        self.assertEqual(backend.inputs[0].deadline, legacy_backend.inputs[0].deadline)
+        for field in ("counts", "arrival_fidelity", "claim_valid"):
+            self.assertEqual(report[field], legacy[field])
+        self.assertEqual(backend.pace.call_count, 1)
+        self.assertEqual(backend.pace.call_args.kwargs, {"poll_tail_ns": 500_000})
 
     def test_real_bundle_and_controlled_transport_reconcile_without_sending_labels(self):
         backend = _LifecycleBackend(self.bundle)

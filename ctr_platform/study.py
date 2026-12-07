@@ -7,7 +7,11 @@ import time
 from pathlib import Path
 
 from ctr_platform.artifacts import file_sha256, write_json
-from ctr_platform.benchmark import validate_limits, validate_source_encoding_mode
+from ctr_platform.benchmark import (
+    validate_limits,
+    validate_source_encoding_mode,
+    validate_source_poll_tail_ns,
+)
 from ctr_platform.experiment import _read_broker_environment, run_experiment
 from ctr_platform.kafka import TopicSet, delete_topics
 from ctr_platform.resource_observer import validate_resource_monitor_mode
@@ -99,6 +103,7 @@ def _configuration(path: Path) -> tuple[dict, list[dict]]:
                     "audit_buffer_bytes",
                     "source_encoding_mode",
                     "resource_monitor_mode",
+                    "source_poll_tail_ns",
                 }
             )
         ):
@@ -123,6 +128,9 @@ def _configuration(path: Path) -> tuple[dict, list[dict]]:
         )
         case["resource_monitor_mode"] = validate_resource_monitor_mode(
             case.get("resource_monitor_mode", "thread")
+        )
+        case["source_poll_tail_ns"] = validate_source_poll_tail_ns(
+            case.get("source_poll_tail_ns", 0)
         )
     schedule = build_schedule(
         [case["case_id"] for case in cases], repeats=config["repeats"], seed=config["random_seed"]
@@ -194,6 +202,7 @@ def run_study(config_path: Path | str, output_dir: Path | str) -> dict:
                     scoring_mode=case.get("scoring_mode", "vectorized"),
                     source_encoding_mode=case["source_encoding_mode"],
                     resource_monitor_mode=case["resource_monitor_mode"],
+                    source_poll_tail_ns=case["source_poll_tail_ns"],
                     audit_writer_mode=case.get("audit_writer_mode", "shared"),
                     audit_buffer_bytes=case.get("audit_buffer_bytes", 8192),
                     rate=case["rate"],

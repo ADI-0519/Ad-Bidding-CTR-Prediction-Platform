@@ -8,7 +8,11 @@ from statistics import mean, median, stdev
 from scipy.stats import t
 
 from ctr_platform.artifacts import canonical_json, file_sha256, write_json
-from ctr_platform.benchmark import validate_limits, validate_source_encoding_mode
+from ctr_platform.benchmark import (
+    validate_limits,
+    validate_source_encoding_mode,
+    validate_source_poll_tail_ns,
+)
 from ctr_platform.resource_observer import validate_resource_monitor_mode
 
 
@@ -169,6 +173,7 @@ _CASE_DEFAULTS = {
     "scoring_mode": "vectorized",
     "source_encoding_mode": "per_record",
     "resource_monitor_mode": "thread",
+    "source_poll_tail_ns": 0,
     "audit_writer_mode": "shared",
     "audit_buffer_bytes": 8192,
 }
@@ -272,6 +277,11 @@ def _environment_controls(metadata: dict, errors: list[str]) -> dict:
 
 
 def _matches_planned(name: str, actual: object, expected: object) -> bool:
+    if name == "source_poll_tail_ns":
+        try:
+            return validate_source_poll_tail_ns(actual) == validate_source_poll_tail_ns(expected)
+        except (ValueError, TypeError):
+            return False
     if name in ("source_encoding_mode", "resource_monitor_mode"):
         validator = (
             validate_source_encoding_mode

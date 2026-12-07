@@ -106,6 +106,7 @@ def _parser() -> argparse.ArgumentParser:
         command = commands.add_parser(name)
         command.add_argument("--bootstrap", default="127.0.0.1:9092")
         if name in ("replay", "experiment"):
+            command.add_argument("--source-poll-tail-ns", type=int, default=0)
             command.add_argument(
                 "--source-encoding-mode", choices=("per_record", "prepared"), default="per_record"
             )
@@ -384,6 +385,7 @@ def main(argv: list[str] | None = None) -> int:
                 "audit_writer_mode": args.audit_writer_mode,
                 "audit_buffer_bytes": args.audit_buffer_bytes,
                 "source_encoding_mode": args.source_encoding_mode,
+                "source_poll_tail_ns": args.source_poll_tail_ns,
             }
             if args.command == "replay":
                 topics = TopicSet.named(args.topic_prefix)
