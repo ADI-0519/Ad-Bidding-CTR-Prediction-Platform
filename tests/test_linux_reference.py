@@ -128,7 +128,7 @@ class LinuxReferenceComposeTests(unittest.TestCase):
         mounts = {mount["target"]: mount for mount in runner["volumes"]}
         self.assertEqual(set(mounts), {"/workspace", "/output"})
         self.assertEqual(mounts["/workspace"]["type"], "bind")
-        self.assertFalse(mounts["/workspace"]["bind"]["create_host_path"])
+        self.assertIs(mounts["/workspace"]["bind"].get("create_host_path", False), False)
         self.assertTrue(mounts["/workspace"]["read_only"])
         self.assertEqual(Path(mounts["/workspace"]["source"]).resolve(), ROOT)
         self.assertFalse(mounts["/output"].get("read_only", False))

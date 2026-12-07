@@ -101,10 +101,13 @@ class StudyTests(unittest.TestCase):
             ) as run:
                 run_study(path, root / "study")
             self.assertTrue(
-                all(call.kwargs["broker_environment_path"] == broker for call in run.call_args_list)
+                all(
+                    call.kwargs["broker_environment_path"] == broker.resolve()
+                    for call in run.call_args_list
+                )
             )
             plan = json.loads((root / "study/plan.json").read_text())
-            self.assertEqual(str(broker), plan["config"]["broker_environment_path"])
+            self.assertEqual(str(broker.resolve()), plan["config"]["broker_environment_path"])
 
     def test_changed_broker_capture_is_a_failed_scheduled_case_not_a_new_frozen_control(self):
         with tempfile.TemporaryDirectory() as temporary:
