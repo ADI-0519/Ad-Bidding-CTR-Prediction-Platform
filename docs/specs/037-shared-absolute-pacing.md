@@ -1,6 +1,9 @@
 # Spec 037: share the existing explicit-sleep absolute pacer
 
-Status: specification/acceptance tests before the narrow implementation change.
+Status: implemented after observed preimplementation failures for the optional
+producer and component-reuse contracts. Independent backward-compatibility review
+found no blocker; focused execution and prospective timed results are recorded
+separately. The specification and acceptance tests preceded the narrow change.
 
 The completed first capture-component matrix preserved every admitted frame but
 failed physical arrival-fidelity gates. Both lightly utilized paced roles had
