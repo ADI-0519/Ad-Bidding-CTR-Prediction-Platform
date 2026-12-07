@@ -411,7 +411,7 @@ def validate_limits(
 def _wait_until(
     scheduled_ns: int,
     stop: threading.Event,
-    producer,
+    producer=None,
     *,
     clock=time.perf_counter_ns,
     sleep=time.sleep,
@@ -420,7 +420,8 @@ def _wait_until(
     while not stop.is_set():
         if scheduled_ns - clock() <= 0:
             return True
-        producer.poll(0)
+        if producer is not None:
+            producer.poll(0)
         remaining_ns = scheduled_ns - clock()
         if stop.is_set():
             return False

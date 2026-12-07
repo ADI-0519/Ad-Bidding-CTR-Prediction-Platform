@@ -8,11 +8,66 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from ctr_platform.cli import main
+from ctr_platform.cli import _parser, main
 from ctr_platform.worker import BatchStats
 
 
 class StreamingCliTests(unittest.TestCase):
+    def test_capture_cli_forwards_profile_role_and_returns_failed_capture_status(self):
+        for valid in (True, False):
+            with (
+                self.subTest(valid=valid),
+                patch(
+                    "ctr_platform.capture_benchmark.run_capture_benchmark",
+                    return_value={"capture_valid": valid, "service_rate_evidence_valid": False},
+                ) as run,
+            ):
+                stream = io.StringIO()
+                with contextlib.redirect_stdout(stream):
+                    code = main(
+                        [
+                            "capture-benchmark",
+                            "--templates",
+                            "frames.json",
+                            "--output",
+                            "out",
+                            "--audit-writer-mode",
+                            "queued",
+                            "--profile",
+                            "--profile-role",
+                            "actor",
+                        ]
+                    )
+                self.assertEqual(code, 0 if valid else 1)
+                self.assertEqual(run.call_args.args, (Path("frames.json"), Path("out")))
+                self.assertEqual(run.call_args.kwargs["profile_role"], "actor")
+                self.assertTrue(run.call_args.kwargs["profile"])
+                self.assertFalse(json.loads(stream.getvalue())["service_rate_evidence_valid"])
+
+    def test_capture_component_cli_has_separate_physical_workload_controls(self):
+        args = _parser().parse_args(
+            [
+                "capture-benchmark",
+                "--templates",
+                "frames.json",
+                "--output",
+                "out",
+                "--rate",
+                "2500",
+                "--audit-writer-mode",
+                "queued",
+                "--audit-buffer-bytes",
+                "1048576",
+                "--profile",
+                "--profile-role",
+                "actor",
+            ]
+        )
+        self.assertEqual(args.rate, 2500)
+        self.assertEqual(args.audit_buffer_bytes, 1048576)
+        self.assertTrue(args.profile)
+        self.assertEqual(args.profile_role, "actor")
+
     def invoke(self, args):
         stream = io.StringIO()
         with contextlib.redirect_stdout(stream):

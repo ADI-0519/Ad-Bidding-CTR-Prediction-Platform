@@ -15,6 +15,31 @@ from ctr_platform.training import TrainingConfig, train
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    capture = commands.add_parser(
+        "capture-benchmark", help="profile audit frame capture, not model or Kafka capacity"
+    )
+    capture.add_argument("--templates", type=Path, required=True)
+    capture.add_argument("--output", type=Path, required=True)
+    capture.add_argument(
+        "--rate",
+        type=int,
+        default=2500,
+        help="Logical rate; physical source/collector frame rates are 2r/r",
+    )
+    capture.add_argument("--warmup-seconds", type=float, default=5)
+    capture.add_argument("--measure-seconds", type=float, default=30)
+    capture.add_argument("--audit-writer-mode", choices=AUDIT_WRITER_MODES, default="shared")
+    capture.add_argument("--audit-buffer-bytes", type=int, default=8192)
+    capture.add_argument(
+        "--max-records",
+        type=int,
+        default=1_000_000,
+        help="Total physical frame cap including warm-up",
+    )
+    capture.add_argument("--profile", action="store_true")
+    capture.add_argument(
+        "--profile-role", choices=("source", "collector", "actor"), default="source"
+    )
     for name in ("ml-prepare", "ml-fit", "ml-evaluate"):
         command = commands.add_parser(name, help="sealed chronological ML evaluation stage")
         command.add_argument("--output", type=Path, required=True)
@@ -120,7 +145,32 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        if args.command.startswith("ml-"):
+        if args.command == "capture-benchmark":
+            from ctr_platform.capture_benchmark import run_capture_benchmark
+
+            report = run_capture_benchmark(
+                args.templates,
+                args.output,
+                rate=args.rate,
+                warmup_seconds=args.warmup_seconds,
+                measure_seconds=args.measure_seconds,
+                audit_writer_mode=args.audit_writer_mode,
+                audit_buffer_bytes=args.audit_buffer_bytes,
+                max_records=args.max_records,
+                profile=args.profile,
+                profile_role=args.profile_role,
+            )
+            print(
+                json.dumps(
+                    {
+                        "output": str(args.output),
+                        "capture_valid": report["capture_valid"],
+                        "service_rate_evidence_valid": report["service_rate_evidence_valid"],
+                    }
+                )
+            )
+            return 0 if report["capture_valid"] else 1
+        elif args.command.startswith("ml-"):
             from ctr_platform.ml_experiment import (
                 evaluate_experiment,
                 fit_experiment,
