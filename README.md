@@ -6,7 +6,7 @@ A reproducible CPU CTR modelling and serving project using **Kafka, XGBoost, log
 and one 300k-record future test. LR/raw/calibrated XGBoost log loss was
 **0.131414 / 0.131058 / 0.131073**; conditional shard intervals include zero and
 calibration effects vary by day. See the [full empirical report](docs/results/EXPANDED_ML.md).
-Current validation: **482 tests + 697 subtests, 90.87% coverage** (Windows, including real Kafka). No clear
+Current validation: **512 tests + 703 subtests, 90.08% coverage** (Windows, including real Kafka). No clear
 superiority, 12% reliability gain or new-model throughput is claimed.
 
 **Implemented:** pinned real-data acquisition, chronological audit, baseline training/calibration, versioned inference bundles, prediction/bidding APIs, batched Kafka workers, deadline/result accounting, a durable SQLite result collector, process/resource supervision, repeated-study analysis and automated tests.
@@ -33,6 +33,13 @@ sent, acknowledged and scored all 300,000 measured requests within deadline
 component measurements from causal claims; every remaining long source gap
 overlapped process-stat sampling, motivating monitoring isolation rather than
 weaker gates.
+
+An opt-in [owned observer process](docs/RESOURCE_OBSERVER.md) preserves full
+monitoring within the source CPU allowance. Its [120-second pilot](docs/results/PROCESS_MONITOR_PILOT.md)
+passed all input/accounting/monitoring/SLO controls. The subsequent
+[600-second reference and queued follow-up](docs/results/PROCESS_MONITOR_REFERENCE.md)
+still failed source controls despite meeting the sent-cohort deadline SLO;
+neither is presented as sustained certification.
 
 **Evidence status:** all twenty comparison trials and a ten-minute, 1.5-million-request run are complete. The latter observed **2,305.89 timely predictions/s**, but **92.237% deadline success and 305.48 ms scored-result p99 failed the declared 99% / 250 ms SLO**; monitoring also recorded timeouts. This is not clean capacity certification. See the [full streaming report](docs/results/KAFKA_STUDY.md). No 12% reliability gain, real exchange integration, distributed budget guarantee or commercial uplift is claimed.
 

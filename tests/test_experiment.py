@@ -670,6 +670,44 @@ class ExperimentTests(unittest.TestCase):
         self.assertTrue(self.children[0].waited)
         self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
 
+    def test_process_monitor_uses_verified_worker_identities_and_existing_source_mask(self):
+        with patch("ctr_platform.experiment.ProcessResourceMonitor", create=True) as isolated:
+            monitor = isolated.return_value
+            monitor.errors = []
+            monitor.sample_count = monitor.complete_lag_samples = 3
+            monitor.metadata = {"pid": 9001, "scope": "lifecycle_double"}
+            result = self.experiment(
+                resource_monitor_mode="process",
+                source_cpu_ids=[2, 3],
+                worker_cpu_ids=[0, 1],
+            )
+            self.monitor.assert_not_called()
+            monitor.start.assert_called_once_with()
+            monitor.finish.assert_called_once_with()
+            self.assertEqual([2, 3], isolated.call_args.kwargs["source_mask"])
+            identities = isolated.call_args.args[4]
+            self.assertEqual(
+                [row["pid"] for row in result["experiment"]["workers"]],
+                [row.pid for row in identities],
+            )
+            self.assertEqual(self.parent.pid, isolated.call_args.args[5].pid)
+            self.assertEqual("process", result["experiment"]["requested"]["resource_monitor_mode"])
+            self.assertEqual(9001, result["experiment"]["resource_monitor"]["pid"])
+            self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
+
+    def test_observer_startup_failure_cannot_publish_or_skip_worker_cleanup(self):
+        with patch("ctr_platform.experiment.ProcessResourceMonitor", create=True) as isolated:
+            monitor = isolated.return_value
+            monitor.start.side_effect = RuntimeError("child rejected PID identity")
+            monitor.errors = ["ready failed"]
+            monitor.sample_count = monitor.complete_lag_samples = 0
+            monitor.metadata = {"scope": "failed lifecycle_double"}
+            with self.assertRaisesRegex(RuntimeError, "child rejected PID identity"):
+                self.experiment(resource_monitor_mode="process", source_cpu_ids=[2, 3])
+        self.benchmark.assert_not_called()
+        self.assertTrue(all(child.waited for child in self.children))
+        self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
+
     def test_hung_monitor_shutdown_cannot_skip_workers_or_affinity_restore(self):
         self.monitor.return_value.finish.side_effect = RuntimeError(
             "resource monitor did not stop within its bound"
@@ -682,6 +720,45 @@ class ExperimentTests(unittest.TestCase):
         self.assertTrue(
             any("monitor shutdown" in error for error in failure["experiment"]["cleanup_errors"])
         )
+
+    def test_fatal_monitor_cleanup_is_deferred_until_owned_workers_are_reaped(self):
+        class ObserverFatal(BaseException):
+            pass
+
+        fatal = ObserverFatal("observer could not be reaped")
+        self.monitor.return_value.finish.side_effect = fatal
+        with self.assertRaises(ObserverFatal) as raised:
+            self.experiment(source_cpu_ids=[2])
+        self.assertIs(fatal, raised.exception)
+        self.assertTrue(all(child.waited for child in self.children))
+        self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
+
+    def test_observer_fatal_escalates_ordinary_failure_without_losing_its_cause(self):
+        class ObserverFatal(BaseException):
+            pass
+
+        original = ValueError("source operation failed")
+        fatal = ObserverFatal("observer could not be reaped")
+        self.benchmark.side_effect = original
+        self.monitor.return_value.finish.side_effect = fatal
+        with self.assertRaises(ObserverFatal) as raised:
+            self.experiment(source_cpu_ids=[2])
+        self.assertIs(fatal, raised.exception)
+        self.assertIs(original, fatal.__cause__)
+        self.assertTrue(all(child.waited for child in self.children))
+        self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
+
+    def test_original_fatal_remains_authoritative_when_monitor_cleanup_also_fails(self):
+        from ctr_platform.trace_io import FatalAuditCleanupError
+
+        fatal = FatalAuditCleanupError("source writer still active")
+        self.benchmark.side_effect = fatal
+        self.monitor.return_value.finish.side_effect = KeyboardInterrupt()
+        with self.assertRaises(FatalAuditCleanupError) as raised:
+            self.experiment(source_cpu_ids=[2])
+        self.assertIs(fatal, raised.exception)
+        self.assertTrue(all(child.waited for child in self.children))
+        self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
 
     def test_resource_monitor_watchdog_reports_thread_that_did_not_stop(self):
         monitor = _ResourceMonitor(
@@ -702,6 +779,7 @@ class ExperimentTests(unittest.TestCase):
             "requests",
             [Process(102)],
             self.parent,
+            observer_process=Process(333),
         )
         observer = Mock()
         observer.committed.return_value = [
@@ -734,6 +812,8 @@ class ExperimentTests(unittest.TestCase):
         self.assertFalse(sample["lag_sample_complete"])
         self.assertIn("partition coordinates", sample["error"])
         self.assertEqual(sample["workers"][0]["pid"], 102)
+        self.assertEqual(sample["observer"]["pid"], 333)
+        self.assertAlmostEqual(sample["observer"]["cpu_seconds"], 0.3)
         for method in (observer.subscribe, observer.assign, observer.poll):
             method.assert_not_called()
         observer.close.assert_called_once()

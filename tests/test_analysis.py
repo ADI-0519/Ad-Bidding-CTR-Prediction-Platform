@@ -73,6 +73,7 @@ class AnalysisTests(unittest.TestCase):
                     "batch_wait_ms": 5,
                     "scoring_mode": "vectorized",
                     "source_encoding_mode": "per_record",
+                    "resource_monitor_mode": "thread",
                     "audit_writer_mode": "shared",
                     "audit_buffer_bytes": 8192,
                     **{name: value for name, value in planned_case.items() if name != "case_id"},
@@ -287,6 +288,56 @@ class AnalysisTests(unittest.TestCase):
                 changed["experiment"]["requested"]["source_encoding_mode"] = value
                 path.write_text(json.dumps(changed), encoding="utf-8")
                 self.output = Path(self.temporary.name) / f"invalid-source-mode-{index}"
+                report = self.analyze()
+                self.assertFalse(report["evidence_complete"])
+                self.assertEqual(report["cases"]["treatment"]["goodput"]["mean"], 110)
+                self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 0)
+
+    def test_resource_monitor_mode_mismatch_or_missing_is_not_inferred_from_history(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/treatment/repeat-00/experiment.json"
+        original = json.loads(path.read_text(encoding="utf-8"))
+        for actual in ("process", None):
+            with self.subTest(actual=actual):
+                changed = json.loads(json.dumps(original))
+                if actual is None:
+                    del changed["experiment"]["requested"]["resource_monitor_mode"]
+                else:
+                    changed["experiment"]["requested"]["resource_monitor_mode"] = actual
+                path.write_text(json.dumps(changed), encoding="utf-8")
+                self.output = Path(self.temporary.name) / f"resource-mode-{actual}"
+                report = self.analyze()
+                case = report["cases"]["treatment"]
+                self.assertEqual(case["valid_count"], 0)
+                self.assertEqual(case["goodput"]["mean"], 110)
+                self.assertFalse(report["evidence_complete"])
+                self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 0)
+                self.assertTrue(
+                    any("resource_monitor_mode" in error for error in case["runs"][0]["errors"])
+                )
+
+    def test_declared_resource_monitor_treatment_difference_is_comparable(self):
+        self.plan["config"]["cases"][1]["resource_monitor_mode"] = "process"
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        report = self.analyze()
+        self.assertTrue(report["evidence_complete"])
+        self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 1)
+        self.assertEqual(report["contrasts"]["treatment"]["goodput_difference"]["mean"], 10)
+
+    def test_matching_invalid_resource_monitor_modes_are_not_valid_controls(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/treatment/repeat-00/experiment.json"
+        original = json.loads(path.read_text(encoding="utf-8"))
+        for index, value in enumerate(("untracked", "", True, None)):
+            with self.subTest(value=value):
+                self.plan["config"]["cases"][1]["resource_monitor_mode"] = value
+                changed = json.loads(json.dumps(original))
+                changed["experiment"]["requested"]["resource_monitor_mode"] = value
+                path.write_text(json.dumps(changed), encoding="utf-8")
+                self.output = Path(self.temporary.name) / f"invalid-resource-mode-{index}"
                 report = self.analyze()
                 self.assertFalse(report["evidence_complete"])
                 self.assertEqual(report["cases"]["treatment"]["goodput"]["mean"], 110)

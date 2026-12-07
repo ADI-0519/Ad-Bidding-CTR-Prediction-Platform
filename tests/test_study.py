@@ -196,6 +196,9 @@ class StudyTests(unittest.TestCase):
                 ("source_encoding_mode", "untracked"),
                 ("source_encoding_mode", None),
                 ("source_encoding_mode", True),
+                ("resource_monitor_mode", "untracked"),
+                ("resource_monitor_mode", None),
+                ("resource_monitor_mode", True),
             ):
                 changed = json.loads(json.dumps(config))
                 changed["cases"][0][field] = value
@@ -208,12 +211,13 @@ class StudyTests(unittest.TestCase):
                 self.assertFalse((root / "study").exists())
                 experiment.assert_not_called()
 
-    def test_source_encoding_mode_is_frozen_and_forwarded_for_every_case(self):
+    def test_execution_modes_are_frozen_and_forwarded_for_every_case(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             config = self.config(root)
             config["cleanup_topics_after_run"] = False
             config["cases"][1]["source_encoding_mode"] = "prepared"
+            config["cases"][1]["resource_monitor_mode"] = "process"
             path = root / "config.json"
             path.write_text(json.dumps(config), encoding="utf-8")
             with patch(
@@ -233,6 +237,17 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(
                 [case["source_encoding_mode"] for case in plan["config"]["cases"]],
                 ["per_record", "prepared"],
+            )
+            self.assertTrue(
+                all(
+                    call.kwargs["resource_monitor_mode"]
+                    == ("thread" if call.kwargs["workers"] == 1 else "process")
+                    for call in experiment.call_args_list
+                )
+            )
+            self.assertEqual(
+                [case["resource_monitor_mode"] for case in plan["config"]["cases"]],
+                ["thread", "process"],
             )
 
     def test_existing_study_cannot_be_overwritten(self):

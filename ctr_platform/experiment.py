@@ -23,6 +23,11 @@ from confluent_kafka.admin import AdminClient, OffsetSpec
 from ctr_platform.artifacts import canonical_json, file_sha256, write_json
 from ctr_platform.benchmark import run_benchmark, validate_limits, validate_source_encoding_mode
 from ctr_platform.kafka import TopicSet, connection_settings, consumer_settings, create_topics
+from ctr_platform.resource_observer import (
+    ProcessIdentity,
+    ProcessResourceMonitor,
+    validate_resource_monitor_mode,
+)
 from ctr_platform.sampling import _json
 from ctr_platform.trace_io import validate_audit_buffer_bytes, validate_writer_mode
 from ctr_platform.worker import WorkerConfig
@@ -386,10 +391,19 @@ class _ResourceMonitor:
     """One bounded, unsubscribed lag observer plus process snapshots."""
 
     def __init__(
-        self, path: Path, bootstrap: str, group: str, topic: str, worker_processes: list, parent
+        self,
+        path: Path,
+        bootstrap: str,
+        group: str,
+        topic: str,
+        worker_processes: list,
+        parent,
+        *,
+        observer_process=None,
     ):
         self.path, self.bootstrap, self.group, self.topic = path, bootstrap, group, topic
         self.worker_processes, self.parent = worker_processes, parent
+        self.observer_process = observer_process
         self.errors: list[str] = []
         self.sample_count = 0
         self.complete_lag_samples = 0
@@ -425,6 +439,8 @@ class _ResourceMonitor:
                     try:
                         sample["source"] = _process_sample(self.parent)
                         sample["workers"] = [_process_sample(handle) for handle in handles]
+                        if self.observer_process is not None:
+                            sample["observer"] = _process_sample(self.observer_process)
                         sample.update(_fresh_lag_snapshot(observer, admin, self.topic))
                     except Exception as error:
                         message = f"{type(error).__name__}: {error}"
@@ -732,6 +748,7 @@ def run_experiment(
     audit_buffer_bytes: int = 8192,
     broker_environment_path: Path | None = None,
     source_encoding_mode: str = "per_record",
+    resource_monitor_mode: str = "thread",
 ) -> dict:
     """Run separate real worker processes with reproducible local evidence."""
     data, bundle_path, output_dir = (
@@ -749,6 +766,7 @@ def run_experiment(
     validate_writer_mode(audit_writer_mode)
     validate_audit_buffer_bytes(audit_buffer_bytes)
     source_encoding_mode = validate_source_encoding_mode(source_encoding_mode)
+    resource_monitor_mode = validate_resource_monitor_mode(resource_monitor_mode)
     prefix = f"experiment-{uuid4().hex[:16]}"
     topics = TopicSet.named(prefix)
     group = f"{prefix}-workers"
@@ -808,6 +826,7 @@ def run_experiment(
             "audit_writer_mode": audit_writer_mode,
             "audit_buffer_bytes": audit_buffer_bytes,
             "source_encoding_mode": source_encoding_mode,
+            "resource_monitor_mode": resource_monitor_mode,
             "worker_cpu_ids": worker_mask,
             "source_cpu_ids": source_mask,
         },
@@ -835,6 +854,19 @@ def run_experiment(
     failure = None
     summary = None
     cleanup_errors = []
+
+    def record_cleanup_error(stage: str, error: BaseException) -> None:
+        nonlocal failure
+        try:
+            description = str(error)
+        except BaseException:
+            description = "<error message unavailable>"
+        cleanup_errors.append(f"{stage}: {type(error).__name__}: {description}")
+        if not isinstance(error, Exception) and (failure is None or isinstance(failure, Exception)):
+            if failure is not None:
+                error.__cause__ = failure
+            failure = error
+
     try:
         create_topics(bootstrap_servers, topics, partitions=PARTITIONS)
         for index in range(workers):
@@ -950,14 +982,29 @@ def run_experiment(
                 parent, source_mask or original_affinity
             )
         write_json(output_dir / "configuration.json", metadata)
-        monitor = _ResourceMonitor(
-            output_dir / "resources.jsonl",
-            bootstrap_servers,
-            group,
-            topics.input,
-            list(actual_workers.values()),
-            parent,
-        )
+        if resource_monitor_mode == "process":
+            monitor = ProcessResourceMonitor(
+                output_dir / "resources.jsonl",
+                bootstrap_servers,
+                group,
+                topics.input,
+                [
+                    ProcessIdentity(handle.pid, handle.create_time())
+                    for handle in actual_workers.values()
+                ],
+                ProcessIdentity(parent.pid, parent.create_time()),
+                source_mask=source_mask or original_affinity,
+            )
+            metadata["resource_monitor"] = monitor.metadata
+        else:
+            monitor = _ResourceMonitor(
+                output_dir / "resources.jsonl",
+                bootstrap_servers,
+                group,
+                topics.input,
+                list(actual_workers.values()),
+                parent,
+            )
         monitor.start()
         summary = run_benchmark(
             data,
@@ -982,24 +1029,24 @@ def run_experiment(
         if monitor is not None:
             try:
                 monitor.finish()
-            except Exception as error:
-                cleanup_errors.append(f"monitor shutdown: {error}")
+            except BaseException as error:
+                record_cleanup_error("monitor shutdown", error)
         try:
             cleanup_errors.extend(
                 _stop_children(children, stop_file, worker_processes=list(actual_workers.values()))
             )
-        except Exception as error:
-            cleanup_errors.append(f"worker shutdown: {error}")
+        except BaseException as error:
+            record_cleanup_error("worker shutdown", error)
         for log in logs:
             try:
                 log.close()
-            except Exception as error:
-                cleanup_errors.append(f"worker log close: {error}")
+            except BaseException as error:
+                record_cleanup_error("worker log close", error)
         if original_affinity is not None:
             try:
                 parent.cpu_affinity(original_affinity)
-            except Exception as error:
-                cleanup_errors.append(f"source affinity restore: {error}")
+            except BaseException as error:
+                record_cleanup_error("source affinity restore", error)
     if failure is not None and not isinstance(failure, Exception):
         # An unjoinable audit actor (or process interruption) must reach the
         # controller unchanged. Fallible reporting must not turn it into an
@@ -1044,6 +1091,22 @@ def run_experiment(
     metadata["monitor_errors"] = list(monitor.errors) if monitor is not None else []
     metadata["resource_samples"] = monitor.sample_count if monitor is not None else 0
     metadata["complete_lag_samples"] = monitor.complete_lag_samples if monitor is not None else 0
+    if resource_monitor_mode == "process":
+        metadata["resource_monitor"] = (
+            monitor.metadata
+            if monitor is not None
+            else {
+                "mode": "process",
+                "started": False,
+                "cost_scope": "observer never constructed",
+            }
+        )
+    else:
+        metadata["resource_monitor"] = {
+            "mode": "thread",
+            "pid": parent.pid,
+            "cost_scope": "included in source-process CPU/RSS, not an additive process",
+        }
     metadata["source_tree_unchanged"] = snapshot == _source_snapshot()
     try:
         metadata["broker_environment_unchanged"] = (

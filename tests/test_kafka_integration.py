@@ -390,6 +390,7 @@ class KafkaIntegrationTests(unittest.TestCase):
             drain_seconds=5,
             ttl_ms=5000,
             source_encoding_mode="prepared",
+            resource_monitor_mode="process",
         )
         self.assertEqual(report["counts"]["scheduled"], 20)
         self.assertEqual(report["counts"]["sent"], 20)
@@ -404,6 +405,9 @@ class KafkaIntegrationTests(unittest.TestCase):
         self.assertEqual("prepared", report["experiment"]["requested"]["source_encoding_mode"])
         self.assertEqual("prepared", report["config"]["source_encoding_mode"])
         self.assertGreater(report["source_encoding"]["prepared_rows"], 0)
+        self.assertEqual("process", report["experiment"]["requested"]["resource_monitor_mode"])
+        observer_pid = report["experiment"]["resource_monitor"]["pid"]
+        self.assertNotEqual(observer_pid, os.getpid())
         worker = report["experiment"]["workers"][0]
         samples = [
             json.loads(line)
@@ -415,4 +419,7 @@ class KafkaIntegrationTests(unittest.TestCase):
                 for sample in samples
                 if "workers" in sample
             )
+        )
+        self.assertTrue(
+            any(sample.get("observer", {}).get("pid") == observer_pid for sample in samples)
         )

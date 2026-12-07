@@ -1,0 +1,534 @@
+{
+  "format_version": 1,
+  "status": "passed_predeclared_pilot_not_final_capacity_certificate",
+  "implementation_commit": "1cc2f6a",
+  "source_tree_sha256": "3749cbe63fd6c3b564c8fab3adc1920f342d34a050030c9fe8dd1212a4db01a5",
+  "source_tree_unchanged": true,
+  "metrics": {
+    "run_id": "c4edab2e5ede44bd8709ec8a6bb9ddff",
+    "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+    "source_sha256": "9398361a3454c19852515b5c8e605f02bf0c28eeaf026bb5cd0a70ff0a511d6e",
+    "counts": {
+      "attempted": 300000,
+      "completed": 300000,
+      "duplicate_scores": 0,
+      "enqueue_failed": 0,
+      "expired": 0,
+      "foreign_results": 0,
+      "goodput_completions": 299952,
+      "input_acknowledged": 300000,
+      "invalid": 0,
+      "mixed_outcomes": 0,
+      "producer_errors": 0,
+      "scheduled": 300000,
+      "sent": 300000,
+      "timely": 299980,
+      "unsent": 0,
+      "window_completions": 299972
+    },
+    "latency_ms": {
+      "p50": 11.6515,
+      "p95": 47.607,
+      "p99": 68.298
+    },
+    "rates_per_second": {
+      "attempted": 2500,
+      "completed_in_window": 2499.766666666667,
+      "deadline_valid_goodput": 2499.6,
+      "input_acknowledged_cohort": 2500,
+      "scheduled": 2500,
+      "sent": 2500
+    },
+    "service_deadline_success": 0.9999333333333333,
+    "workload_fulfillment": 0.9999333333333333,
+    "delivery_accounting_valid": true,
+    "claim_valid": true,
+    "arrival_fidelity": {
+      "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+      "buckets": {
+        "100ms": {
+          "allowed_max_count": 314,
+          "buckets_exceeding_limit": 0,
+          "full_bucket_count": 1200,
+          "max_count": 251,
+          "max_count_to_target": 1.004,
+          "target_count": 250,
+          "trailing_partial": {
+            "duration_ns": "0",
+            "sent_count": 0
+          },
+          "width_ns": "100000000"
+        },
+        "10ms": {
+          "allowed_max_count": 51,
+          "buckets_exceeding_limit": 0,
+          "full_bucket_count": 12000,
+          "max_count": 30,
+          "max_count_to_target": 1.2,
+          "target_count": 25,
+          "trailing_partial": {
+            "duration_ns": "0",
+            "sent_count": 0
+          },
+          "width_ns": "10000000"
+        }
+      },
+      "checks": {
+        "100ms_full_bucket_present": true,
+        "100ms_peak_within_limit": true,
+        "10ms_full_bucket_present": true,
+        "10ms_peak_within_limit": true,
+        "lateness_p99_within_limit": true,
+        "rate_known": true,
+        "scheduled_count_matches_rate": true,
+        "zero_early": true,
+        "zero_outside_window": true,
+        "zero_unsent": true
+      },
+      "counts": {
+        "early": 0,
+        "outside_window": 0,
+        "scheduled": 300000,
+        "sent": 300000,
+        "unsent": 0
+      },
+      "expected_rate_per_second": 2500,
+      "expected_scheduled_count": 300000,
+      "interarrival_ns": {
+        "count": 299999,
+        "max": 3385900,
+        "mean": 400000.0476668255,
+        "min": 9500,
+        "p50": 490800,
+        "p95": 652600,
+        "p99": 873900
+      },
+      "lateness_ns": {
+        "count": 300000,
+        "max": 4061800,
+        "mean": 226255.87,
+        "min": 200,
+        "p50": 208600,
+        "p95": 463700,
+        "p99": 608500
+      },
+      "policy": "constant_arrival_v1",
+      "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+      "short_gaps": {
+        "below_100us_count": 62436,
+        "below_100us_fraction": 0.2081206937356458,
+        "below_quarter_nominal_count": 62436
+      },
+      "status": "passed",
+      "thresholds": {
+        "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+        "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+        "lateness_p99_max_ns": "10000000"
+      },
+      "valid": true
+    },
+    "source_encoding": {
+      "cache_budget_bytes": 268435456,
+      "cache_bytes": 22176709,
+      "mode": "prepared",
+      "prepared_rows": 40000,
+      "scope": "Immutable normalized feature bytes only; IDs/deadlines encoded per occurrence before enqueue"
+    },
+    "audit_errors": [],
+    "warmup": {
+      "scheduled": 300000,
+      "sent": 300000
+    },
+    "window_population": "measurement-cohort IDs observed in the window; warm-up IDs excluded",
+    "latency_population": "unique measured-phase scores observed by bounded drain; includes late scores"
+  },
+  "configuration": {
+    "audit_buffer_bytes": 1048576,
+    "audit_writer_mode": "split",
+    "batch_size": 64,
+    "batch_wait_ms": 5,
+    "bootstrap_servers": "127.0.0.1:9094",
+    "drain_seconds": 15,
+    "max_records": 2000000,
+    "measure_seconds": 120,
+    "rate": 2500,
+    "resource_monitor_mode": "process",
+    "scoring_mode": "vectorized",
+    "source_cpu_ids": [
+      8,
+      10,
+      12,
+      14
+    ],
+    "source_encoding_mode": "prepared",
+    "ttl_ms": 250,
+    "warmup_seconds": 120,
+    "worker_cpu_ids": [
+      0,
+      2,
+      4,
+      6
+    ],
+    "workers": 4
+  },
+  "controller_status": {
+    "all_evidence_valid": true,
+    "failed": 0,
+    "format_version": 1,
+    "incomplete": 0,
+    "interrupted": false,
+    "interruption": null,
+    "runs": [
+      {
+        "case_id": "process-monitor-worker4",
+        "claim_valid": true,
+        "finished_at_ns": "1796675138501828700",
+        "relative_output": "runs/process-monitor-worker4/repeat-00",
+        "repeat": 0,
+        "started_at_ns": "1796674862998118600",
+        "status": "completed",
+        "topic_cleanup": {
+          "status": "deleted",
+          "topic_prefix": "experiment-149ced5f98b244ee",
+          "topics": [
+            "experiment-149ced5f98b244ee.requests",
+            "experiment-149ced5f98b244ee.results",
+            "experiment-149ced5f98b244ee.dlq"
+          ]
+        }
+      }
+    ],
+    "scheduled": 1
+  },
+  "worker_exits": [
+    {
+      "actual_exited": true,
+      "launcher_pid": 30392,
+      "pid": 49692,
+      "returncode": 0
+    },
+    {
+      "actual_exited": true,
+      "launcher_pid": 2416,
+      "pid": 36024,
+      "returncode": 0
+    },
+    {
+      "actual_exited": true,
+      "launcher_pid": 48044,
+      "pid": 47928,
+      "returncode": 0
+    },
+    {
+      "actual_exited": true,
+      "launcher_pid": 14008,
+      "pid": 38872,
+      "returncode": 0
+    }
+  ],
+  "worker_diagnostics_valid": true,
+  "resource_monitor": {
+    "affinity": [
+      8,
+      10,
+      12,
+      14
+    ],
+    "cleanup_errors": [],
+    "cost_scope": "Separate observer process CPU/RSS is recorded in sampler rows/final status; shares the source allowance, no added CPU budget. Startup inherited mask is observed, not proof all prior imports were pinned.",
+    "created_at": 1796674867.6264117,
+    "exitcode": 0,
+    "expected_source_hashes": {
+      "experiment.py": "7e255526a0efb41328e2ada1323ffa86d96a4abb14c6daa03a22c2867b96afbd",
+      "resource_observer.py": "bfbdd24953fe77aa791d1eccce342b6a7a0977cf72723e43983289e5402aa788"
+    },
+    "final": {
+      "affinity": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "complete_lag_samples": 265,
+      "created_at": 1796674867.6264117,
+      "error_count": 0,
+      "errors": [],
+      "errors_omitted": 0,
+      "format_version": 1,
+      "inherited_affinity": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "kind": "final",
+      "observer": {
+        "cpu_seconds": 7.828125,
+        "pid": 41296,
+        "rss_bytes": 134598656
+      },
+      "pid": 41296,
+      "sample_count": 265,
+      "sampler_override": false,
+      "source_hashes": {
+        "experiment.py": "7e255526a0efb41328e2ada1323ffa86d96a4abb14c6daa03a22c2867b96afbd",
+        "resource_observer.py": "bfbdd24953fe77aa791d1eccce342b6a7a0977cf72723e43983289e5402aa788"
+      },
+      "stopped_cleanly": true
+    },
+    "forced_termination": false,
+    "inherited_affinity": [
+      8,
+      10,
+      12,
+      14
+    ],
+    "mode": "process",
+    "owned_spawn_pid": 41296,
+    "pid": 41296,
+    "ready": {
+      "affinity": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "complete_lag_samples": 1,
+      "created_at": 1796674867.6264117,
+      "error_count": 0,
+      "errors": [],
+      "errors_omitted": 0,
+      "format_version": 1,
+      "inherited_affinity": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "kind": "ready",
+      "pid": 41296,
+      "sample_count": 1,
+      "sampler_override": false,
+      "source_hashes": {
+        "experiment.py": "7e255526a0efb41328e2ada1323ffa86d96a4abb14c6daa03a22c2867b96afbd",
+        "resource_observer.py": "bfbdd24953fe77aa791d1eccce342b6a7a0977cf72723e43983289e5402aa788"
+      }
+    },
+    "requested_mask": [
+      8,
+      10,
+      12,
+      14
+    ],
+    "sampler_override": false,
+    "source_identity": {
+      "created_at": 1796674862.2382069,
+      "pid": 9972
+    },
+    "startup_duration_ns": "860768000",
+    "unreaped": false,
+    "worker_identities": [
+      {
+        "created_at": 1796674863.1034064,
+        "pid": 49692
+      },
+      {
+        "created_at": 1796674863.1094413,
+        "pid": 36024
+      },
+      {
+        "created_at": 1796674863.1176407,
+        "pid": 47928
+      },
+      {
+        "created_at": 1796674863.122974,
+        "pid": 38872
+      }
+    ]
+  },
+  "resource_audit": {
+    "population": "All complete sample-start timestamps inside the half-open measured window; not continuous coverage or a new cadence acceptance threshold.",
+    "whole_run_samples": 265,
+    "whole_run_complete_lag_samples": 265,
+    "measured_samples": 119,
+    "measured_complete_lag_samples": 119,
+    "expected_partitions_per_sample": 12,
+    "measured_start_to_start_cadence": {
+      "count": 118,
+      "min_ns": "990822500",
+      "p50_ns": "1006565100",
+      "p95_ns": "1022495600",
+      "p99_ns": "1022842700",
+      "max_ns": "1023493300"
+    },
+    "boundary": {
+      "first_sample_after_start_ns": "794173900",
+      "last_sample_before_end_ns": "88610500",
+      "preceding_sample_relative_start_ns": "-213114600",
+      "following_sample_relative_end_ns": "918641300"
+    },
+    "process_cpu_observation_span_seconds": 119.1172156,
+    "process_costs": {
+      "source": {
+        "pid": 9972,
+        "cpu_delta_seconds": 64.03125,
+        "average_cores": 0.5375482433623978,
+        "rss_start_bytes": 1137999872,
+        "rss_end_bytes": 1600000000,
+        "rss_peak_bytes": 1600000000
+      },
+      "observer": {
+        "pid": 41296,
+        "cpu_delta_seconds": 3.3125,
+        "average_cores": 0.027808742702007887,
+        "rss_start_bytes": 134819840,
+        "rss_end_bytes": 134799360,
+        "rss_peak_bytes": 134823936
+      }
+    },
+    "cpu_scope": "Cumulative process user+system deltas divided by elapsed sample-start time; includes all process threads, not stage/GIL cost. Windows CPU accounting is coarse.",
+    "rss_scope": "Per-process RSS; shared pages may be counted more than once, so these are not unique physical-memory totals.",
+    "pre_lag_process_and_self_snapshot_span": {
+      "count": 119,
+      "min_ns": "19947800",
+      "p50_ns": "24596500",
+      "p95_ns": "32351500",
+      "p99_ns": "39227200",
+      "max_ns": "48734400"
+    },
+    "lag_query_span": {
+      "count": 119,
+      "min_ns": "2067100",
+      "p50_ns": "2768200",
+      "p95_ns": "18759800",
+      "p99_ns": "24987200",
+      "max_ns": "41448000"
+    },
+    "lag": {
+      "start": 31,
+      "end": 18,
+      "max": 467,
+      "scope": "Sampled complete committed-lag observations, not an atomic queue snapshot or stability proof."
+    }
+  },
+  "source_gap_observation": {
+    "upstream_measured_interarrival_max_ns": 3385900,
+    "over4ms_count_implied_by_reported_max": 0,
+    "over10ms_count_implied_by_reported_max": 0,
+    "scope": "Derived from the frozen summary maximum only; no new raw source-gap scan while the separate long reference is active."
+  },
+  "independent_audit": {
+    "ok": true,
+    "actual": {
+      "counts": {
+        "scheduled": 300000,
+        "attempted": 300000,
+        "sent": 300000,
+        "input_acknowledged": 300000,
+        "unsent": 0,
+        "enqueue_failed": 0,
+        "producer_errors": 0,
+        "completed": 300000,
+        "timely": 299980,
+        "goodput_completions": 299952,
+        "window_completions": 299972,
+        "expired": 0,
+        "invalid": 0,
+        "duplicate_scores": 0,
+        "mixed_outcomes": 0,
+        "foreign_results": 0
+      },
+      "latency_ms": {
+        "p50": 11.6515,
+        "p95": 47.607,
+        "p99": 68.298
+      },
+      "rates_per_second": {
+        "scheduled": 2500,
+        "attempted": 2500,
+        "sent": 2500,
+        "input_acknowledged_cohort": 2500,
+        "completed_in_window": 2499.766666666667,
+        "deadline_valid_goodput": 2499.6
+      },
+      "service_deadline_success": 0.9999333333333333,
+      "workload_fulfillment": 0.9999333333333333,
+      "missing_acknowledged_ids": [],
+      "unknown_ack_ids": []
+    },
+    "errors": [],
+    "error_count": 0,
+    "mismatches": [],
+    "diagnostics": {
+      "trace_lines": 1800000,
+      "unique_ids_including_warmup": 600000,
+      "duplicate_source_records": 0,
+      "duplicate_ack_records": 0,
+      "duplicate_expiry_records": 0,
+      "unknown_source_ids": [],
+      "max_events": 2000000,
+      "float_absolute_tolerance": 1e-9
+    },
+    "summary_claim_valid": true,
+    "scope": "Independent streaming source/ACK/result recount; exact safe-integer monotonic timing only. Nanosecond epoch precision/deadline equality, monitor health, authenticity and capacity certification are NOT validated.",
+    "latency_population": "unique measured-phase scored outcomes observed at collector; expiry excluded",
+    "goodput_population": "timely measured-cohort outcomes observed inside the half-open measurement window"
+  },
+  "input_evidence": {
+    "experiment": {
+      "path": "artifacts/process-monitor-diagnostic-v1/runs/process-monitor-worker4/repeat-00/experiment.json",
+      "bytes": 38250,
+      "sha256": "d5c4fef534c093fa0564bd123cd0a5bcb3bfa356adb73de17b8a2e9043f92207"
+    },
+    "measurement_summary": {
+      "path": "artifacts/process-monitor-diagnostic-v1/runs/process-monitor-worker4/repeat-00/measurement/summary.json",
+      "bytes": 18214,
+      "sha256": "b79a1ea866dd780b286811922b82a0aef66087229beeaf0647184ba674fef6e0"
+    },
+    "resources": {
+      "path": "artifacts/process-monitor-diagnostic-v1/runs/process-monitor-worker4/repeat-00/resources.jsonl",
+      "bytes": 422842,
+      "sha256": "88c0bef7a8d212ad64b34ffea3b3fb0ba48d162884959c755cf12fb8df37344a"
+    },
+    "frozen_plan": {
+      "path": "artifacts/process-monitor-diagnostic-v1/plan.json",
+      "bytes": 1181,
+      "sha256": "05cfce729f15a038437130ede5153debbf69856f960e2d9e0a2602bae93d6f92"
+    },
+    "controller_status": {
+      "path": "artifacts/process-monitor-diagnostic-v1/study_status.json",
+      "bytes": 561,
+      "sha256": "e3140003fc56888b3c897d8eefca4671ac576db53c44b1d89946d217cde39e6b"
+    },
+    "independent_audit": {
+      "path": "artifacts/process-monitor-independent-audit-v1.json",
+      "bytes": 1438,
+      "sha256": "f56c33233974b8e43d96a767c1ab558024b81293af8a40b8964c9786c956d69e"
+    },
+    "fresh_reference": {
+      "path": "artifacts/process-monitor-reference-v1/result.json",
+      "bytes": 1671,
+      "sha256": "9e6476632fe8c4a69ee9e735327406c04d514c6c1323e01c7e7480240b5e4a3f"
+    },
+    "wrapper": {
+      "path": "artifacts/process-monitor-diagnostic-v1-wrapper.json",
+      "bytes": 7012,
+      "sha256": "debccfccb62feab360672eb23d0d8eb8144f254a4d91b20784d1dea48a344bf9"
+    },
+    "raw_trace": {
+      "path": "artifacts/process-monitor-diagnostic-v1/runs/process-monitor-worker4/repeat-00/measurement/observations.jsonl",
+      "bytes": 835856428,
+      "sha256": null,
+      "verification": "Not read or newly hashed for this report while a separate long reference is running; full raw seal deferred. Closed-trace recount evidence is archived separately."
+    }
+  },
+  "interpretation": [
+    "One predeclared120-second measured pilot with120-second warm-up and15-second drain, not a ten-minute reference or repeated comparison",
+    "Observer placement/lifecycle intervention includes waiting for the first complete flushed sample and an extra observer self-snapshot; not a pure GIL test",
+    "Observer CPU and memory remain reported separately and share the original source CPU allowance",
+    "No quantified before/after speedup, maximum capacity, production or HTTP claim",
+    "Kafka-output collector endpoint only; no SQLite-durable throughput or new ML fitting/evaluation",
+    "Long-reference results are not included or anticipated here"
+  ],
+  "precision": "Timestamp/duration ns fields in this computed report are decimal strings where parsed as BigInt; original small input files retain their exact bytes and recorded hashes."
+}

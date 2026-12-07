@@ -1,0 +1,42 @@
+{
+    "data":  "data/criteo-pilot/records.jsonl",
+    "bundle_path":  "artifacts/criteo-pilot-v2",
+    "bootstrap_servers":  "127.0.0.1:9094",
+    "repeats":  1,
+    "random_seed":  20261207,
+    "baseline_case":  "queued-process-monitor-worker4",
+    "cleanup_topics_after_run":  true,
+    "worker_cpu_ids":  [
+                           0,
+                           2,
+                           4,
+                           6
+                       ],
+    "source_cpu_ids":  [
+                           8,
+                           10,
+                           12,
+                           14
+                       ],
+    "common":  {
+                   "warmup_seconds":  120,
+                   "measure_seconds":  120,
+                   "drain_seconds":  15,
+                   "ttl_ms":  250,
+                   "max_records":  2000000
+               },
+    "cases":  [
+                  {
+                      "case_id":  "queued-process-monitor-worker4",
+                      "workers":  4,
+                      "batch_size":  64,
+                      "batch_wait_ms":  5,
+                      "scoring_mode":  "vectorized",
+                      "source_encoding_mode":  "prepared",
+                      "resource_monitor_mode":  "process",
+                      "rate":  2500,
+                      "audit_writer_mode":  "queued",
+                      "audit_buffer_bytes":  1048576
+                  }
+              ]
+}
