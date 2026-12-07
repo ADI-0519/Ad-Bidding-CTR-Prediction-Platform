@@ -45,6 +45,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     capture.add_argument("--profile", action="store_true")
     capture.add_argument(
+        "--capture-cpu-spans",
+        action="store_true",
+        help="pair capture-call wall/thread CPU spans; diagnosis only",
+    )
+    capture.add_argument(
         "--profile-role", choices=("source", "collector", "actor"), default="source"
     )
     for name in ("ml-prepare", "ml-fit", "ml-evaluate"):
@@ -199,6 +204,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_records=args.max_records,
                 profile=args.profile,
                 profile_role=args.profile_role,
+                capture_cpu_spans=args.capture_cpu_spans,
             )
             print(
                 json.dumps(

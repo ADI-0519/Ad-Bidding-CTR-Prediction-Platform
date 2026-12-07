@@ -36,12 +36,14 @@ class StreamingCliTests(unittest.TestCase):
                             "--profile",
                             "--profile-role",
                             "actor",
+                            "--capture-cpu-spans",
                         ]
                     )
                 self.assertEqual(code, 0 if valid else 1)
                 self.assertEqual(run.call_args.args, (Path("frames.json"), Path("out")))
                 self.assertEqual(run.call_args.kwargs["profile_role"], "actor")
                 self.assertTrue(run.call_args.kwargs["profile"])
+                self.assertTrue(run.call_args.kwargs["capture_cpu_spans"])
                 self.assertFalse(json.loads(stream.getvalue())["service_rate_evidence_valid"])
 
     def test_capture_component_cli_has_separate_physical_workload_controls(self):

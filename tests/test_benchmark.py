@@ -9,7 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from ctr_platform.accounting import Deadline, ScoreIdentity
 from ctr_platform.benchmark import (
@@ -729,6 +729,42 @@ class BenchmarkHarnessTests(unittest.TestCase):
                 self.root / "measurement" / "source_snapshot" / "ctr_platform" / "benchmark.py"
             ).is_file()
         )
+
+    def test_collector_assignment_is_not_queried_again_after_readiness_latches(self):
+        backend = _LifecycleBackend(self.bundle)
+        backend.assignment = MagicMock(wraps=backend.assignment)
+        report = self.run_controlled(backend)
+        self.assertTrue(report["claim_valid"])
+        self.assertEqual(report["counts"]["sent"], 1)
+        self.assertEqual(report["counts"]["completed"], 1)
+        self.assertTrue(backend.closed.is_set())
+        backend.assignment.assert_called_once_with()
+
+    def test_collector_waits_for_nonempty_assignment_then_stops_querying(self):
+        backend = _LifecycleBackend(self.bundle)
+        nonempty_observed = Event()
+        assigned = backend.assignment()
+        answers = iter(([], [], assigned))
+
+        def assignment_state():
+            answer = next(answers, assigned)
+            if answer:
+                nonempty_observed.set()
+            return answer
+
+        backend.assignment = MagicMock(side_effect=assignment_state)
+        original_produce = backend.produce
+
+        def produce_only_after_assignment(*args, **kwargs):
+            self.assertTrue(nonempty_observed.is_set(), "source started before assignment")
+            return original_produce(*args, **kwargs)
+
+        backend.produce = produce_only_after_assignment
+        report = self.run_controlled(backend)
+        self.assertTrue(report["claim_valid"])
+        self.assertEqual(report["counts"]["completed"], 1)
+        self.assertTrue(backend.closed.is_set())
+        self.assertEqual(backend.assignment.call_count, 3)
 
     def test_split_audit_capture_preserves_controlled_source_and_result_accounting(self):
         shared = self.run_controlled(

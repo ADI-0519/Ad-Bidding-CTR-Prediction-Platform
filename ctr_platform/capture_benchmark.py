@@ -19,6 +19,7 @@ from ctr_platform.benchmark import (
     _wait_until,
     validate_limits,
 )
+from ctr_platform.capture_attribution import CaptureAttribution
 from ctr_platform.experiment import _runtime, _source_snapshot
 from ctr_platform.sampling import _json
 from ctr_platform.trace_io import (
@@ -84,6 +85,18 @@ class _MeasuredTrace(AuditTrace):
             )
         except Exception as error:
             self._record_error("actor profiling", error)
+
+
+class _CpuMeasuredTrace(_MeasuredTrace):
+    """Opt-in only: the uninstrumented class retains its inherited write path."""
+
+    def __init__(self, directory, *, profile, **kwargs):
+        super().__init__(directory, profile=profile, **kwargs)
+        self.capture_cpu_attribution = CaptureAttribution()
+
+    def write(self, role, kind, payload):
+        baseline = super().write
+        return self.capture_cpu_attribution.call(role, kind, lambda: baseline(role, kind, payload))
 
 
 def recount_capture(
@@ -179,6 +192,7 @@ def run_capture_benchmark(
     max_records=1_000_000,
     profile=False,
     profile_role="source",
+    capture_cpu_spans=False,
 ) -> dict:
     """Run one idealized 2r/r component treatment, retaining invalid attempts."""
     templates_path, output_dir = Path(templates_path), Path(output_dir)
@@ -186,10 +200,13 @@ def run_capture_benchmark(
     buffer = validate_audit_buffer_bytes(audit_buffer_bytes)
     if (
         type(profile) is not bool
+        or type(capture_cpu_spans) is not bool
         or type(max_records) is not int
         or not 1 <= max_records <= 1_000_000
     ):
-        raise ValueError("profile must be boolean and physical frame cap within [1,1000000]")
+        raise ValueError(
+            "profile/capture_cpu_spans must be boolean and physical frame cap within [1,1000000]"
+        )
     if (
         profile_role not in ("source", "collector", "actor")
         or profile
@@ -245,9 +262,11 @@ def run_capture_benchmark(
         "profile_backend": "stdlib.profile.Profile" if profile else None,
         "profile_timer": "time.thread_time" if profile else None,
         "profile_bias": 0.0 if profile else None,
+        "capture_cpu_spans": capture_cpu_spans,
         "physical_rates": {r: rate * f for r, f in _ROLES.items()},
     }
-    trace = _MeasuredTrace(
+    trace_class = _CpuMeasuredTrace if capture_cpu_spans else _MeasuredTrace
+    trace = trace_class(
         output_dir, profile=profile and profile_role == "actor", mode=mode, buffer_bytes=buffer
     )
     gc_trace = GCPauseTrace(suspend_cyclic_gc=True)
@@ -361,6 +380,8 @@ def run_capture_benchmark(
         gc_trace.close()
     process_cpu_ns = time.process_time_ns() - process_started
     audit = trace.summary()
+    attribution_helper = getattr(trace, "capture_cpu_attribution", None)
+    attribution = attribution_helper.summary() if attribution_helper is not None else None
     try:
         recount = recount_capture(output_dir, planned, merged_complete=audit["capture_complete"])
     except (OSError, ValueError, TypeError) as error:
@@ -406,7 +427,13 @@ def run_capture_benchmark(
         == sha256(bytes(value == 1 for value in bitmap)).hexdigest()
         for role, bitmap in states.items()
     )
-    valid = audit["capture_complete"] and not errors and exact_sets and source_unchanged
+    valid = (
+        audit["capture_complete"]
+        and not errors
+        and exact_sets
+        and source_unchanged
+        and (attribution is None or attribution["valid"])
+    )
     report = {
         "format_version": 1,
         "raw_schema": "capture_component_v1",
@@ -414,6 +441,7 @@ def run_capture_benchmark(
         "capture_valid": valid,
         "service_rate_evidence_valid": valid
         and not profile
+        and not capture_cpu_spans
         and all(
             r["failed"] == r["unsent"] == 0 and r["arrival_fidelity"]["valid"]
             for r in roles.values()
@@ -422,6 +450,7 @@ def run_capture_benchmark(
         "logical": logical,
         "actor": trace.actor,
         "audit_io": audit,
+        "capture_cpu_attribution": attribution,
         "before_close": before_close,
         "close_timing": close_timing,
         "recount": recount,
