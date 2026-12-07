@@ -193,6 +193,9 @@ class StudyTests(unittest.TestCase):
                 ("rate", 10000000),
                 ("audit_writer_mode", "untracked"),
                 ("audit_buffer_bytes", 4095),
+                ("source_encoding_mode", "untracked"),
+                ("source_encoding_mode", None),
+                ("source_encoding_mode", True),
             ):
                 changed = json.loads(json.dumps(config))
                 changed["cases"][0][field] = value
@@ -204,6 +207,33 @@ class StudyTests(unittest.TestCase):
                     run_study(path, root / "study")
                 self.assertFalse((root / "study").exists())
                 experiment.assert_not_called()
+
+    def test_source_encoding_mode_is_frozen_and_forwarded_for_every_case(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            config["cleanup_topics_after_run"] = False
+            config["cases"][1]["source_encoding_mode"] = "prepared"
+            path = root / "config.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            with patch(
+                "ctr_platform.study.run_experiment", return_value={"claim_valid": True}
+            ) as experiment:
+                status = run_study(path, root / "study")
+            self.assertTrue(status["all_evidence_valid"])
+            self.assertEqual(experiment.call_count, 4)
+            self.assertTrue(
+                all(
+                    call.kwargs["source_encoding_mode"]
+                    == ("per_record" if call.kwargs["workers"] == 1 else "prepared")
+                    for call in experiment.call_args_list
+                )
+            )
+            plan = json.loads((root / "study/plan.json").read_text(encoding="utf-8"))
+            self.assertEqual(
+                [case["source_encoding_mode"] for case in plan["config"]["cases"]],
+                ["per_record", "prepared"],
+            )
 
     def test_existing_study_cannot_be_overwritten(self):
         with tempfile.TemporaryDirectory() as temporary:

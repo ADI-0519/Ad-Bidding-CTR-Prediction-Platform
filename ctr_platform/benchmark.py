@@ -25,7 +25,36 @@ from ctr_platform.artifacts import write_json
 from ctr_platform.data import parse_record
 from ctr_platform.model import load_bundle
 from ctr_platform.trace_io import AuditTrace, validate_audit_buffer_bytes, validate_writer_mode
-from ctr_platform.wire import ScoreJob, ScoreResult, SourcePosition, decode_result, encode_job
+from ctr_platform.wire import (
+    PreparedJobFeatures,
+    ScoreJob,
+    ScoreResult,
+    SourcePosition,
+    decode_result,
+    encode_job,
+)
+
+MAX_PREPARED_CACHE_BYTES = 256 * 1024 * 1024
+
+
+def validate_source_encoding_mode(value: str) -> str:
+    if not isinstance(value, str) or value not in ("per_record", "prepared"):
+        raise ValueError("source_encoding_mode must be per_record or prepared")
+    return value
+
+
+def _prepare_replay(records, bundle, mode: str) -> tuple[list[PreparedJobFeatures], int]:
+    prepared = []
+    cache_bytes = 0
+    for record in records:
+        bundle.validate_row(record.features)
+        if mode == "prepared":
+            features = PreparedJobFeatures(record.features)
+            cache_bytes += features.size_bytes
+            if cache_bytes > MAX_PREPARED_CACHE_BYTES:
+                raise ValueError("prepared feature cache exceeds its byte budget")
+            prepared.append(features)
+    return prepared, cache_bytes
 
 
 @dataclass
@@ -446,6 +475,7 @@ def run_benchmark(
     max_records: int = 1_000_000,
     audit_writer_mode: str = "shared",
     audit_buffer_bytes: int = 8192,
+    source_encoding_mode: str = "per_record",
 ) -> dict:
     """Replay canonical real feature rows through Kafka; caller starts workers."""
     from confluent_kafka import Consumer, Producer
@@ -454,6 +484,7 @@ def run_benchmark(
 
     audit_writer_mode = validate_writer_mode(audit_writer_mode)
     audit_buffer_bytes = validate_audit_buffer_bytes(audit_buffer_bytes)
+    source_encoding_mode = validate_source_encoding_mode(source_encoding_mode)
     warm_count, measure_count = validate_limits(
         rate,
         warmup_seconds,
@@ -487,7 +518,7 @@ def run_benchmark(
     if not records:
         raise ValueError("source corpus is empty")
     # Validate the whole replay corpus before starting the source clock.
-    bundle.encoder.transform([record.features for record in records])
+    prepared, cache_bytes = _prepare_replay(records, bundle, source_encoding_mode)
     run_id = uuid.uuid4().hex
     p_settings = producer_settings(bootstrap_servers, f"source-{run_id}")
     c_settings = consumer_settings(bootstrap_servers, f"collector-{run_id}")
@@ -632,11 +663,13 @@ def run_benchmark(
                     continue
                 emitted_epoch, sent_mono = time.time_ns(), time.perf_counter_ns()
                 event.attempted_ns = sent_mono
-                payload = encode_job(
-                    ScoreJob(
-                        ScoreIdentity(run_id, event.event_id, bundle.bundle_id),
-                        Deadline(emitted_epoch, ttl_ns),
-                        records[occurrence % len(records)].features,
+                identity = ScoreIdentity(run_id, event.event_id, bundle.bundle_id)
+                deadline = Deadline(emitted_epoch, ttl_ns)
+                payload = (
+                    prepared[occurrence % len(prepared)].encode(identity, deadline)
+                    if source_encoding_mode == "prepared"
+                    else encode_job(
+                        ScoreJob(identity, deadline, records[occurrence % len(records)].features)
                     )
                 )
                 try:
@@ -702,6 +735,13 @@ def run_benchmark(
             "reproducibility": reproducibility,
             "source_sha256": digest.hexdigest(),
             "source_records": len(records),
+            "source_encoding": {
+                "mode": source_encoding_mode,
+                "prepared_rows": len(prepared),
+                "cache_bytes": cache_bytes,
+                "cache_budget_bytes": MAX_PREPARED_CACHE_BYTES,
+                "scope": "Immutable normalized feature bytes only; IDs/deadlines encoded per occurrence before enqueue",
+            },
             "source_scope": "whole canonical source replay; no label supplied to workers; repeats are not new ML evidence",
             "source_repeat_factor": len(events) / len(records),
             "config": {
@@ -713,6 +753,7 @@ def run_benchmark(
                 "max_records": max_records,
                 "audit_writer_mode": audit_writer_mode,
                 "audit_buffer_bytes": audit_buffer_bytes,
+                "source_encoding_mode": source_encoding_mode,
                 "input_topic": input_topic,
                 "output_topic": output_topic,
                 "producer": p_settings,

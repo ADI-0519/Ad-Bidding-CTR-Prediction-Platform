@@ -15,6 +15,76 @@ from tests.support import write_fixture
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_clock_doctor_forwards_limits_and_does_not_return_success_for_failed_evidence(self):
+        from unittest.mock import patch
+
+        for status in ("anomalies_observed", "incomplete", "failed"):
+            with (
+                self.subTest(status=status),
+                contextlib.redirect_stdout(io.StringIO()),
+                patch(
+                    "ctr_platform.clock_diagnostic.run_clock_diagnostic",
+                    return_value={"status": status, "completed": False, "samples": 2},
+                ) as run,
+            ):
+                code = main(
+                    [
+                        "clock-doctor",
+                        "--output",
+                        "clock.json",
+                        "--duration-seconds",
+                        "3",
+                        "--sample-rate",
+                        "4",
+                        "--max-samples",
+                        "12",
+                        "--max-events",
+                        "1",
+                        "--offset-drop-threshold-ns",
+                        "1000",
+                    ]
+                )
+                self.assertEqual(1, code)
+                run.assert_called_once_with(
+                    Path("clock.json"),
+                    duration_seconds=3.0,
+                    sample_rate=4,
+                    max_samples=12,
+                    max_events=1,
+                    offset_drop_threshold_ns=1000,
+                )
+
+    def test_clock_doctor_is_model_free_in_a_fresh_process(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            script = root / "clock_cli.py"
+            script.write_text(
+                "import builtins,sys\n"
+                "original=builtins.__import__\n"
+                "blocked={'numpy','scipy','sklearn','xgboost','confluent_kafka'}\n"
+                "def checked(name,*args,**kwargs):\n"
+                "    if name.split('.')[0] in blocked: raise AssertionError(name)\n"
+                "    return original(name,*args,**kwargs)\n"
+                "builtins.__import__=checked\n"
+                "from unittest.mock import patch\n"
+                "from ctr_platform.cli import main\n"
+                "with patch('ctr_platform.clock_diagnostic.run_clock_diagnostic',"
+                "return_value={'status':'no_anomalies_observed','completed':True,'samples':2,"
+                "'clock_stability_certified':False}):\n"
+                "    raise SystemExit(main(['clock-doctor','--output',sys.argv[1]]))\n",
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                [sys.executable, str(script), str(root / "clock.json")],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(0, result.returncode, result.stderr)
+            payload = json.loads(result.stdout)
+            self.assertEqual("no_anomalies_observed", payload["status"])
+            self.assertFalse(payload["clock_stability_certified"])
+
     def test_experiment_cli_passes_optional_broker_environment_path(self):
         from unittest.mock import patch
 
@@ -37,10 +107,13 @@ class WorkflowTests(unittest.TestCase):
                         str(root / "run"),
                         "--broker-environment",
                         str(broker),
+                        "--source-encoding-mode",
+                        "prepared",
                     ]
                 )
             self.assertEqual(0, code)
             self.assertEqual(broker, run.call_args.kwargs["broker_environment_path"])
+            self.assertEqual("prepared", run.call_args.kwargs["source_encoding_mode"])
 
     def test_actual_cli_audits_trains_and_scores_through_one_bundle(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

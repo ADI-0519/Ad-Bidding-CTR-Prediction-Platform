@@ -313,9 +313,12 @@ class ExperimentTests(unittest.TestCase):
             source_cpu_ids=[2, 3],
             audit_writer_mode="split",
             audit_buffer_bytes=1048576,
+            source_encoding_mode="prepared",
         )
         self.assertEqual(self.benchmark.call_args.kwargs["audit_writer_mode"], "split")
         self.assertEqual(self.benchmark.call_args.kwargs["audit_buffer_bytes"], 1048576)
+        self.assertEqual(self.benchmark.call_args.kwargs["source_encoding_mode"], "prepared")
+        self.assertEqual(result["experiment"]["requested"]["source_encoding_mode"], "prepared")
         self.assertEqual(result["experiment"]["requested"]["audit_writer_mode"], "split")
         self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
         self.assertEqual(

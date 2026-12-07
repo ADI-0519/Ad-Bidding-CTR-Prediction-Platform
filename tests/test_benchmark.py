@@ -583,7 +583,13 @@ class BenchmarkHarnessTests(unittest.TestCase):
         self.data.write_text(json.dumps(self.row) + "\n", encoding="utf-8")
 
     def run_controlled(
-        self, backend, *, name="measurement", encode_failure=False, audit_writer_mode="shared"
+        self,
+        backend,
+        *,
+        name="measurement",
+        encode_failure=False,
+        audit_writer_mode="shared",
+        source_encoding_mode="per_record",
     ):
         # The fake clock controls scheduling. Thread Events/Queue establish
         # completion order; watchdog timeouts detect deadlocks, not performance.
@@ -598,7 +604,9 @@ class BenchmarkHarnessTests(unittest.TestCase):
         producer = SimpleNamespace(produce=backend.produce, poll=backend.producer_poll)
         with ExitStack() as stack:
             stack.enter_context(patch("confluent_kafka.Consumer", return_value=consumer))
-            stack.enter_context(patch("confluent_kafka.Producer", return_value=producer))
+            backend.producer_factory = stack.enter_context(
+                patch("confluent_kafka.Producer", return_value=producer)
+            )
             stack.enter_context(
                 patch(
                     "ctr_platform.benchmark.time.perf_counter_ns", side_effect=backend.monotonic_ns
@@ -648,7 +656,65 @@ class BenchmarkHarnessTests(unittest.TestCase):
                 measure_seconds=1,
                 drain_seconds=0.1,
                 audit_writer_mode=audit_writer_mode,
+                source_encoding_mode=source_encoding_mode,
             )
+
+    def test_prepared_replay_preserves_original_deadlines_and_accounting(self):
+        legacy_backend, prepared_backend = (
+            _LifecycleBackend(self.bundle),
+            _LifecycleBackend(self.bundle),
+        )
+        legacy = self.run_controlled(legacy_backend, name="legacy")
+        prepared = self.run_controlled(
+            prepared_backend, name="prepared", source_encoding_mode="prepared"
+        )
+        for field in (
+            "counts",
+            "latency_ms",
+            "rates_per_second",
+            "arrival_fidelity",
+            "claim_valid",
+        ):
+            self.assertEqual(legacy[field], prepared[field])
+        self.assertEqual(legacy_backend.inputs[0].deadline, prepared_backend.inputs[0].deadline)
+        self.assertEqual(
+            dict(legacy_backend.inputs[0].features), dict(prepared_backend.inputs[0].features)
+        )
+        self.assertEqual("prepared", prepared["config"]["source_encoding_mode"])
+        self.assertEqual(1, prepared["source_encoding"]["prepared_rows"])
+        self.assertGreater(prepared["source_encoding"]["cache_bytes"], 0)
+        self.assertEqual(0, legacy["source_encoding"]["cache_bytes"])
+
+    def test_prepared_cache_budget_fails_before_creating_a_producer(self):
+        backend = _LifecycleBackend(self.bundle)
+        with patch("ctr_platform.benchmark.MAX_PREPARED_CACHE_BYTES", 1, create=True):
+            with self.assertRaisesRegex(ValueError, "cache.*budget"):
+                self.run_controlled(backend, source_encoding_mode="prepared")
+        backend.producer_factory.assert_not_called()
+        self.assertEqual([], backend.inputs)
+
+    def test_prepared_cache_includes_every_corpus_row_and_accepts_exact_budget(self):
+        from ctr_platform.wire import PreparedJobFeatures
+
+        second = {**self.row, "event_id": "source-2"}
+        self.data.write_text(
+            json.dumps(self.row) + "\n" + json.dumps(second) + "\n", encoding="utf-8"
+        )
+        expected_bytes = 2 * PreparedJobFeatures(self.row["features"]).size_bytes
+        with patch("ctr_platform.benchmark.MAX_PREPARED_CACHE_BYTES", expected_bytes):
+            report = self.run_controlled(
+                _LifecycleBackend(self.bundle), source_encoding_mode="prepared"
+            )
+        self.assertEqual(2, report["source_encoding"]["prepared_rows"])
+        self.assertEqual(expected_bytes, report["source_encoding"]["cache_bytes"])
+
+    def test_invalid_encoding_mode_is_not_a_silent_fallback(self):
+        for value in ("unknown", True, None):
+            with (
+                self.subTest(mode=value),
+                self.assertRaisesRegex(ValueError, "source_encoding_mode"),
+            ):
+                self.run_controlled(_LifecycleBackend(self.bundle), source_encoding_mode=value)
 
     def test_real_bundle_and_controlled_transport_reconcile_without_sending_labels(self):
         backend = _LifecycleBackend(self.bundle)

@@ -230,7 +230,7 @@ class StreamingCliTests(unittest.TestCase):
     def test_prediction_file_shape_is_rejected_before_any_inference(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "invalid-features.json"
-            with patch("ctr_platform.cli.load_bundle") as load:
+            with patch("ctr_platform.model.load_bundle") as load:
                 for invalid in ({"features": []}, ["not-a-feature-object"]):
                     path.write_text(json.dumps(invalid), encoding="utf-8")
                     with self.subTest(invalid=invalid), contextlib.redirect_stderr(io.StringIO()):

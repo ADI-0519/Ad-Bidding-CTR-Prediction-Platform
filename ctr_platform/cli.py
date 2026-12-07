@@ -7,14 +7,21 @@ from pathlib import Path
 
 from ctr_platform.artifacts import write_json
 from ctr_platform.data import SplitPlan, load_dataset
-from ctr_platform.model import load_bundle
 from ctr_platform.trace_io import AUDIT_WRITER_MODES
-from ctr_platform.training import TrainingConfig, train
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    clock = commands.add_parser(
+        "clock-doctor", help="observe clock coherence; never certify stability"
+    )
+    clock.add_argument("--output", type=Path, required=True)
+    clock.add_argument("--duration-seconds", type=float, default=120)
+    clock.add_argument("--sample-rate", type=int, default=500)
+    clock.add_argument("--max-samples", type=int, default=100_000)
+    clock.add_argument("--max-events", type=int, default=64)
+    clock.add_argument("--offset-drop-threshold-ns", type=int, default=100_000)
     capture = commands.add_parser(
         "capture-benchmark", help="profile audit frame capture, not model or Kafka capacity"
     )
@@ -93,6 +100,10 @@ def _parser() -> argparse.ArgumentParser:
     for name in ("kafka-init", "worker", "replay", "collect", "experiment"):
         command = commands.add_parser(name)
         command.add_argument("--bootstrap", default="127.0.0.1:9092")
+        if name in ("replay", "experiment"):
+            command.add_argument(
+                "--source-encoding-mode", choices=("per_record", "prepared"), default="per_record"
+            )
         if name != "experiment":
             command.add_argument("--topic-prefix", required=True)
         if name == "kafka-init":
@@ -151,7 +162,30 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        if args.command == "capture-benchmark":
+        if args.command == "clock-doctor":
+            from ctr_platform.clock_diagnostic import run_clock_diagnostic
+
+            report = run_clock_diagnostic(
+                args.output,
+                duration_seconds=args.duration_seconds,
+                sample_rate=args.sample_rate,
+                max_samples=args.max_samples,
+                max_events=args.max_events,
+                offset_drop_threshold_ns=args.offset_drop_threshold_ns,
+            )
+            print(
+                json.dumps(
+                    {
+                        "output": str(args.output),
+                        "status": report["status"],
+                        "samples": report["samples"],
+                        "completed": report["completed"],
+                        "clock_stability_certified": False,
+                    }
+                )
+            )
+            return 0 if report["status"] == "no_anomalies_observed" else 1
+        elif args.command == "capture-benchmark":
             from ctr_platform.capture_benchmark import run_capture_benchmark
 
             report = run_capture_benchmark(
@@ -241,6 +275,8 @@ def main(argv: list[str] | None = None) -> int:
                 write_json(args.output, dataset.manifest)
                 print(args.output)
             else:
+                from ctr_platform.training import TrainingConfig, train
+
                 report = train(
                     dataset.splits,
                     dataset.manifest,
@@ -260,6 +296,8 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 )
         elif args.command == "predict":
+            from ctr_platform.model import load_bundle
+
             bundle = load_bundle(args.bundle)
             rows = json.loads(args.input.read_text(encoding="utf-8"))
             if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
@@ -336,6 +374,7 @@ def main(argv: list[str] | None = None) -> int:
                 "max_records": args.max_records,
                 "audit_writer_mode": args.audit_writer_mode,
                 "audit_buffer_bytes": args.audit_buffer_bytes,
+                "source_encoding_mode": args.source_encoding_mode,
             }
             if args.command == "replay":
                 topics = TopicSet.named(args.topic_prefix)

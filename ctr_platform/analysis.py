@@ -8,7 +8,7 @@ from statistics import mean, median, stdev
 from scipy.stats import t
 
 from ctr_platform.artifacts import canonical_json, file_sha256, write_json
-from ctr_platform.benchmark import validate_limits
+from ctr_platform.benchmark import validate_limits, validate_source_encoding_mode
 
 
 def _finite(value: object) -> float | None:
@@ -166,6 +166,7 @@ _ALLOCATION_FIELDS = ("source_cpu_ids", "worker_cpu_ids", "bootstrap_servers")
 _CASE_DEFAULTS = {
     "batch_wait_ms": 5,
     "scoring_mode": "vectorized",
+    "source_encoding_mode": "per_record",
     "audit_writer_mode": "shared",
     "audit_buffer_bytes": 8192,
 }
@@ -269,6 +270,11 @@ def _environment_controls(metadata: dict, errors: list[str]) -> dict:
 
 
 def _matches_planned(name: str, actual: object, expected: object) -> bool:
+    if name == "source_encoding_mode":
+        try:
+            return validate_source_encoding_mode(actual) == validate_source_encoding_mode(expected)
+        except (ValueError, TypeError):
+            return False
     if name == "bootstrap_servers":
         return (
             isinstance(actual, str)
