@@ -1,0 +1,2070 @@
+{
+  "closed_date_utc": "2026-12-07",
+  "committed_controls": "0925fd29c3654aa1bff8b38f5128f8b025438aec",
+  "evidence_inventory": {
+    "retained_large_files": {
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/collector-observations.jsonl": {
+        "bytes": 490734168,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/observations.jsonl": {
+        "bytes": 835712068,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source-observations.jsonl": {
+        "bytes": 344977900,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/worker-0-telemetry.jsonl": {
+        "bytes": 43164331,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/worker-1-telemetry.jsonl": {
+        "bytes": 42966674,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/worker-2-telemetry.jsonl": {
+        "bytes": 43037348,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/worker-3-telemetry.jsonl": {
+        "bytes": 42646302,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/collector-observations.jsonl": {
+        "bytes": 1474688372,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/observations.jsonl": {
+        "bytes": 2513133052,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source-observations.jsonl": {
+        "bytes": 1038444680,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/worker-0-telemetry.jsonl": {
+        "bytes": 128236259,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/worker-1-telemetry.jsonl": {
+        "bytes": 129016383,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/worker-2-telemetry.jsonl": {
+        "bytes": 128711651,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/worker-3-telemetry.jsonl": {
+        "bytes": 128767059,
+        "reason": "retained locally; exceeds bounded 4 MiB small-file hashing scope"
+      }
+    },
+    "scope": "All closed files at most 4 MiB within both owned environment directories, both study trees (including exact source snapshots), validation evidence and existing bundle; plus wrappers, host-context logs, declarations and every retained independent audit invocation. Raw/large traces stay local and are explicitly listed without copying/hashing them here. Report outputs and this report-builder are outside this input inventory.",
+    "small_file_count": 138,
+    "small_file_max_bytes": 4194304,
+    "small_files": {
+      "artifacts/criteo-pilot-v2/calibrator.json": {
+        "bytes": 59,
+        "sha256": "a101040fa55e3a63a23800e75ed5b6e5e37979c78f4750d7c0e587bb1c6dc12f"
+      },
+      "artifacts/criteo-pilot-v2/encoder.json": {
+        "bytes": 862,
+        "sha256": "1013983bb2c8b36ed38d3f261c02fc586905f07c7d897bc57f65d294dc82b82e"
+      },
+      "artifacts/criteo-pilot-v2/linear.npz": {
+        "bytes": 227326,
+        "sha256": "39d5c6ed2af86c617961edc305539236c17857e16b4782d4e3b59c41e6ed7118"
+      },
+      "artifacts/criteo-pilot-v2/manifest.json": {
+        "bytes": 439,
+        "sha256": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55"
+      },
+      "artifacts/criteo-pilot-v2/report.json": {
+        "bytes": 11096,
+        "sha256": "716458366db4217d62ed5697d90fc661ced1e3b3813d03812a51983c68318b45"
+      },
+      "artifacts/criteo-pilot-v2/xgboost.ubj": {
+        "bytes": 34794,
+        "sha256": "9e26f13deba2ff73d8b6cd9679f9388136c5a8d2fcdfa91c4825ca2013f1ad48"
+      },
+      "artifacts/native-poll-tail-full-validation-v1/post-reference-source-check.json": {
+        "bytes": 159,
+        "sha256": "f0068c7bd6a4c9fa8cd4c3fe3765576397b0880f95faf8a86c73fd5612c14d4c"
+      },
+      "artifacts/native-poll-tail-full-validation-v1/pytest.log": {
+        "bytes": 16846,
+        "sha256": "cce3ff9a800b892e0980ed5aba383192c4ddd1478cf10c74e12fd74aaeba8004"
+      },
+      "artifacts/native-poll-tail-full-validation-v1/result.json": {
+        "bytes": 633,
+        "sha256": "8d52154cf729be47d77f8fed7dd847805e3718fa8905ded7e3b46a3b19daf323"
+      },
+      "artifacts/native-poll-tail-full-validation-v1/source-manifest.json": {
+        "bytes": 9327,
+        "sha256": "3ae4d7e2b2a90dfc7c7ef94c8a2943d1cfb912d39a9632fb156ac1fb958140cb"
+      },
+      "artifacts/poll-tail-native-environment-v1/environment-ledger.json": {
+        "bytes": 3012,
+        "sha256": "838f45b67f6d53801eb6fb8891fd5a39f2dd7324c89c4d7d93d3d7c82071b259"
+      },
+      "artifacts/poll-tail-native-environment-v1/override.json": {
+        "bytes": 79,
+        "sha256": "bd3b104d03362bd001ebc5252c55372ed0f4f55647c9fd8680803b8ceea27f06"
+      },
+      "artifacts/poll-tail-native-environment-v1/resolved-compose.json": {
+        "bytes": 1997,
+        "sha256": "e81fb224a5b2801da74e6040fe76c002914b931c9b9564f36d0da6577c1bd021"
+      },
+      "artifacts/poll-tail-native-environment-v1/result.json": {
+        "bytes": 1975,
+        "sha256": "fba410c0a9919ee555b030097a1fd69d881f61865b0a48dd34b03130d5745b85"
+      },
+      "artifacts/poll-tail-native-environment-v1/startup.log": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "artifacts/poll-tail-native-environment-v1/study.log": {
+        "bytes": 781,
+        "sha256": "c85acded7a15e4b1bcf3e4288c02c140734486eb2323e11124610b305caf53f0"
+      },
+      "artifacts/poll-tail-native-independent-audit-v1.json": {
+        "bytes": 1066,
+        "sha256": "6b9027dc5569753ec859a53ef2c34da999e1417014004b231ffadf8db016efb2"
+      },
+      "artifacts/poll-tail-native-independent-audit-v2.json": {
+        "bytes": 2796,
+        "sha256": "ae6c9473bedfa38d2dc446b24fe54fad76d96ae07c3273e040c10a9f1a134acc"
+      },
+      "artifacts/poll-tail-native-reference-environment-v1/environment-ledger.json": {
+        "bytes": 3012,
+        "sha256": "7a2ff67ac857d94fb2ac0c4cbeba994799151718825880d422cfcd9f0535878e"
+      },
+      "artifacts/poll-tail-native-reference-environment-v1/override.json": {
+        "bytes": 79,
+        "sha256": "f7fd5cf85b6aa6c6069eb78ed1812db0d6c6e7391d70603f2b14bc0a0d71334e"
+      },
+      "artifacts/poll-tail-native-reference-environment-v1/resolved-compose.json": {
+        "bytes": 1997,
+        "sha256": "7d1207ec2197dc7b1bd504e85e6353d497f21ca0c4d4f4b66efb30ee3bc65a45"
+      },
+      "artifacts/poll-tail-native-reference-environment-v1/result.json": {
+        "bytes": 1985,
+        "sha256": "f9e9e13babdaa095cbca72782269a83348a09453d29c5f3ef5a474084b76fb5d"
+      },
+      "artifacts/poll-tail-native-reference-environment-v1/startup.log": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "artifacts/poll-tail-native-reference-environment-v1/study.log": {
+        "bytes": 781,
+        "sha256": "3999361112cc2cead31e244e766b34c39215d4717f0a0173161adb5b9f6b4da7"
+      },
+      "artifacts/poll-tail-native-reference-independent-audit-v1.json": {
+        "bytes": 1408,
+        "sha256": "069ebac89f47d391d8747ab81cd05b6fe546c555c3e79a491e16061dcd63a3fc"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1-host.jsonl": {
+        "bytes": 115972,
+        "sha256": "b5612a526e6bea17a9954780dd5fc8ccc3bba0e6838c2c720bbe554d99e55c0c"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1-wrapper.json": {
+        "bytes": 7230,
+        "sha256": "0b8deaf30142e4ca904eeccfccc6655cac1b7b5313241594ace0add5edd13288"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/plan.json": {
+        "bytes": 1486,
+        "sha256": "d8d44057d5273e2f7c043c87bcf82fd325d7a804a221a34ee518e223f3cee23e"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/progress-000.json": {
+        "bytes": 427,
+        "sha256": "6ec54596ab5b53c9e2b18d1a5cb2455f90488d58c8eb9d5e463fd447400f64af"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/configuration.json": {
+        "bytes": 18206,
+        "sha256": "8b6e8ff3e6bd95d1df057160fdd7624c3841750f56c02443dc49f33ef3fbd9b6"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/experiment.json": {
+        "bytes": 45858,
+        "sha256": "3e04527c22be91e26a8990828608945cf414fe426ab367e6e32a46842f8a1827"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/audit_io.json": {
+        "bytes": 9843,
+        "sha256": "46a5a2efe4391665d7b7babf14cf53968dbd6c053e6e79b8db4d90c56ccc0375"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/__init__.py": {
+        "bytes": 80,
+        "sha256": "bdeb35797af0a313a6cf29addc87f8693851e0f8a38710dc02faba62889dbda7"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/__main__.py": {
+        "bytes": 60,
+        "sha256": "eb3eeb9c0f61b4275261cbdd79e56d5071c92f482ef719ac7abb99b2110236b9"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/accounting.py": {
+        "bytes": 6048,
+        "sha256": "e4a2c1db47af110422c8ed24ed8a9d53c7036237b0504bdd9e3fd49ee6f91215"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/acquire.py": {
+        "bytes": 9057,
+        "sha256": "9f2ca598c6399e81a485e0af29548a055af47046ce935e5bf92f649cf871e324"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/analysis.py": {
+        "bytes": 30723,
+        "sha256": "1372c2ab4271d3d3d7b2682436b9ef3f400577734c74dc31fdd2e78c8418d7b7"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/api.py": {
+        "bytes": 7931,
+        "sha256": "24d529a5985067a21fd90aa833703aabb19ee93e899d539df7271aed41d737af"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/arrival.py": {
+        "bytes": 6569,
+        "sha256": "16f264df721f87da5cbe635efbdb93d787e0dc2d2f6ff99c2d633c3f12155f0d"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/artifacts.py": {
+        "bytes": 717,
+        "sha256": "9480e5dece2b01b24915322e0f2947fea2aeda675bb015ea74f9d764e6d83cf7"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/benchmark.py": {
+        "bytes": 33944,
+        "sha256": "f55a612cd73288ae539d262f3383e2f664d563a8cac11b6a402060075e24038a"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/bidding.py": {
+        "bytes": 2151,
+        "sha256": "ad32e014b1b3967c45813d31e0b26fd8a9b423012d409847900d6633d5cb71dd"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/capture_attribution.py": {
+        "bytes": 7156,
+        "sha256": "334ee0c69d168a899835b996cf802a8e4a80977f50da877941613d892112baca"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/capture_benchmark.py": {
+        "bytes": 19037,
+        "sha256": "416fdba606904c1f3516d29c948d3ddfef99a8f04ea3fa7b6034340a02dae5a2"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/cli.py": {
+        "bytes": 20043,
+        "sha256": "3a0546607cebed9963a93f2da39e6d762e10c7bd84871c9d50a4304e1a932130"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/clock_diagnostic.py": {
+        "bytes": 12237,
+        "sha256": "cc3be894c6639a05ca0ca3cf917e9083102ee75a12e124a540021624482dbcb1"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/collector.py": {
+        "bytes": 4471,
+        "sha256": "202cc96e80ad5bc89d3b759f17bf38669518c60d04cb1d3c932cf7c5cfeb6130"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/data.py": {
+        "bytes": 9228,
+        "sha256": "ed2cb1bc80afb2330a77a145dc7eda72ab9f7c280d71533719fc54b577747734"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/environment_ledger.py": {
+        "bytes": 8474,
+        "sha256": "ddf8cc50a962815f49873af7600632bca5b210816d5f1d4405f942e3e9749960"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/evaluation.py": {
+        "bytes": 12345,
+        "sha256": "5e1774df9636f973df23ea0738016e28f68af8ef7bd54916eb005b66dd29354e"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/experiment.py": {
+        "bytes": 49458,
+        "sha256": "9d08878319b7956d65d86749c400d286b4446f5424d9532404435c7d527ddc71"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/features.py": {
+        "bytes": 5950,
+        "sha256": "935d28209e5b712552193370577a1856f1976ed4cd2062c95842b4b5da03009d"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/kafka.py": {
+        "bytes": 6522,
+        "sha256": "bd9430193386bd8a2c0458b9ac7b4c65a3662b43d5d18600330631c0077d7b06"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/ml_experiment.py": {
+        "bytes": 16378,
+        "sha256": "4010c27d3e9ace5563ad9395779e93a847d6304eca4e4b7f2af4b969fc6da4c8"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/model.py": {
+        "bytes": 6476,
+        "sha256": "46822c3aab4427cbdacd31e31363ddec40f2c184ee03ef220421c4803ba306b3"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/resource_observer.py": {
+        "bytes": 21637,
+        "sha256": "bfbdd24953fe77aa791d1eccce342b6a7a0977cf72723e43983289e5402aa788"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/sampling.py": {
+        "bytes": 11034,
+        "sha256": "07e39cb2e274dcdb253a3de95a3a6c13daaa1e49b2091202cd9fab5f450657ee"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/store.py": {
+        "bytes": 6299,
+        "sha256": "fc2c43c6c6873ba6f1a075b1164761ef49fb1ccbd5dcf928d0df0122cf2dcd44"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/study.py": {
+        "bytes": 12160,
+        "sha256": "bd81e02ffe6bf8d224732eaa38ab0544a34631bde62cb2c3c52c9cc05ea1e26f"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/telemetry.py": {
+        "bytes": 13925,
+        "sha256": "686844a19ed3a48123514c70ae165a1875e21c64e338d85f6d53040200d02d15"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/trace_diagnostics.py": {
+        "bytes": 7787,
+        "sha256": "dd9e7f8c996819247f446c0d059e6d51bfc35ad8d28b65aca00f744becf0d1d3"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/trace_io.py": {
+        "bytes": 21567,
+        "sha256": "60d3f7e54d48f17849ffff63c9e5909d96ad69d93413ed0504278974bf6b73a9"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/training.py": {
+        "bytes": 18566,
+        "sha256": "f43abfa8b4b0f47ca78d878de029f7c96a5be1de2393272312dd4c82b99d758f"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/wire.py": {
+        "bytes": 11314,
+        "sha256": "74becb8268a3871de7104b368759786f2c85dc30e4e46170cc446a553015d427"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/worker.py": {
+        "bytes": 16393,
+        "sha256": "0c76e42799b79c95cf4b93f15798252ee5181627f37dce7a7ea6a1c344498694"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/pyproject.toml": {
+        "bytes": 1082,
+        "sha256": "74fc992f03d2b3e6e8f5630e57b4a7c2ee9bbc76c16e3b0804610292510f2e54"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/uv.lock": {
+        "bytes": 86086,
+        "sha256": "6acdbfdd41172b7fe9e349bbc6f3a68d470290bbe0bf7aaf4da393c5cf61f570"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/measurement/summary.json": {
+        "bytes": 22222,
+        "sha256": "59e67c035127f7f924007e4f22643fc3bdde2340974e33a7751659287d496e81"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/resources.jsonl": {
+        "bytes": 423143,
+        "sha256": "7e463e88d47b52129fecc6ed7c2ba5772f8e2d104578f5e412d5606107f0f44b"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/stop": {
+        "bytes": 6,
+        "sha256": "a0b28cdf92e250a1a93294d91144a0f893d27197d56b39991cc421768794005f"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/worker-0.log": {
+        "bytes": 88,
+        "sha256": "734873c2f1a8659cd0bdff76562232762d83f7b78c0e2eeafed1dcc32316f52b"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/worker-0.ready.json": {
+        "bytes": 625,
+        "sha256": "c3990bfc9caf6dd90b0c4b05190c549acf0fb7d51d9d606cd239ea1eb0ade87d"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/worker-1.log": {
+        "bytes": 88,
+        "sha256": "e02667548ad62d52f114f912a4685ecbcb4d95f449c0a679b9b8d3b5351e7fe4"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/worker-1.ready.json": {
+        "bytes": 108,
+        "sha256": "b780f7e5d4154c3ab4145969317cc9169cfe54a75380035ea779ffc36db82a42"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/worker-2.log": {
+        "bytes": 88,
+        "sha256": "6bcaff5609b3060ef8a895139d8df3a8e4eea607905017ab8a98455b7a7d6c0a"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/worker-2.ready.json": {
+        "bytes": 108,
+        "sha256": "ea78c9f91c7765e1a09cc9711cf91c283c1ad1a0881de20e7fdfa15a21e25328"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/worker-3.log": {
+        "bytes": 88,
+        "sha256": "8737e649c75752ca1ed73b87a5cd76660a5bb15a94ac0307405e3aee03b7e0a7"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/worker-3.ready.json": {
+        "bytes": 108,
+        "sha256": "532ffbabd8e1b64c3febafa34fdb2696d63a9b160481ac0bec4391192f6ed544"
+      },
+      "artifacts/poll-tail-process-monitor-diagnostic-v1/study_status.json": {
+        "bytes": 563,
+        "sha256": "e51abde2c08943162fbd1219cc69ce5d6a9b03a5ea4cafc48f12bb7e21f74ff7"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1-host.jsonl": {
+        "bytes": 323994,
+        "sha256": "b306ad0906ef10018e4993a283d2a6fd76662c30c648e306286982ed66759962"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1-wrapper.json": {
+        "bytes": 7229,
+        "sha256": "4f6f91fab7599a9db26e04d50f803e0668f606269a6a5f6f5a20256852c9ed1e"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/plan.json": {
+        "bytes": 1496,
+        "sha256": "96f6c057589eff88c68f6b6cf220ca3e57c8464b58b9bae42665fee328324e05"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/progress-000.json": {
+        "bytes": 427,
+        "sha256": "24e6d024d251f06e768d6eacb61c31a40ce963e064f92fb65717324fb176f79c"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/configuration.json": {
+        "bytes": 18200,
+        "sha256": "c9037a41b0a006ac548335d685081163a6c49c8aec47d56cb75d4ea780d4f05a"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/experiment.json": {
+        "bytes": 45886,
+        "sha256": "7f5daaa7f635e61c8bd214a24f8570a9cc550f9f21f093a656091abaf3e99d38"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/audit_io.json": {
+        "bytes": 9861,
+        "sha256": "9b189b213c7ae75473bdcf73a51c7e7201a4c8a0cb92e9dd13f3db22d5045851"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/__init__.py": {
+        "bytes": 80,
+        "sha256": "bdeb35797af0a313a6cf29addc87f8693851e0f8a38710dc02faba62889dbda7"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/__main__.py": {
+        "bytes": 60,
+        "sha256": "eb3eeb9c0f61b4275261cbdd79e56d5071c92f482ef719ac7abb99b2110236b9"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/accounting.py": {
+        "bytes": 6048,
+        "sha256": "e4a2c1db47af110422c8ed24ed8a9d53c7036237b0504bdd9e3fd49ee6f91215"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/acquire.py": {
+        "bytes": 9057,
+        "sha256": "9f2ca598c6399e81a485e0af29548a055af47046ce935e5bf92f649cf871e324"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/analysis.py": {
+        "bytes": 30723,
+        "sha256": "1372c2ab4271d3d3d7b2682436b9ef3f400577734c74dc31fdd2e78c8418d7b7"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/api.py": {
+        "bytes": 7931,
+        "sha256": "24d529a5985067a21fd90aa833703aabb19ee93e899d539df7271aed41d737af"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/arrival.py": {
+        "bytes": 6569,
+        "sha256": "16f264df721f87da5cbe635efbdb93d787e0dc2d2f6ff99c2d633c3f12155f0d"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/artifacts.py": {
+        "bytes": 717,
+        "sha256": "9480e5dece2b01b24915322e0f2947fea2aeda675bb015ea74f9d764e6d83cf7"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/benchmark.py": {
+        "bytes": 33944,
+        "sha256": "f55a612cd73288ae539d262f3383e2f664d563a8cac11b6a402060075e24038a"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/bidding.py": {
+        "bytes": 2151,
+        "sha256": "ad32e014b1b3967c45813d31e0b26fd8a9b423012d409847900d6633d5cb71dd"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/capture_attribution.py": {
+        "bytes": 7156,
+        "sha256": "334ee0c69d168a899835b996cf802a8e4a80977f50da877941613d892112baca"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/capture_benchmark.py": {
+        "bytes": 19037,
+        "sha256": "416fdba606904c1f3516d29c948d3ddfef99a8f04ea3fa7b6034340a02dae5a2"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/cli.py": {
+        "bytes": 20043,
+        "sha256": "3a0546607cebed9963a93f2da39e6d762e10c7bd84871c9d50a4304e1a932130"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/clock_diagnostic.py": {
+        "bytes": 12237,
+        "sha256": "cc3be894c6639a05ca0ca3cf917e9083102ee75a12e124a540021624482dbcb1"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/collector.py": {
+        "bytes": 4471,
+        "sha256": "202cc96e80ad5bc89d3b759f17bf38669518c60d04cb1d3c932cf7c5cfeb6130"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/data.py": {
+        "bytes": 9228,
+        "sha256": "ed2cb1bc80afb2330a77a145dc7eda72ab9f7c280d71533719fc54b577747734"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/environment_ledger.py": {
+        "bytes": 8474,
+        "sha256": "ddf8cc50a962815f49873af7600632bca5b210816d5f1d4405f942e3e9749960"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/evaluation.py": {
+        "bytes": 12345,
+        "sha256": "5e1774df9636f973df23ea0738016e28f68af8ef7bd54916eb005b66dd29354e"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/experiment.py": {
+        "bytes": 49458,
+        "sha256": "9d08878319b7956d65d86749c400d286b4446f5424d9532404435c7d527ddc71"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/features.py": {
+        "bytes": 5950,
+        "sha256": "935d28209e5b712552193370577a1856f1976ed4cd2062c95842b4b5da03009d"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/kafka.py": {
+        "bytes": 6522,
+        "sha256": "bd9430193386bd8a2c0458b9ac7b4c65a3662b43d5d18600330631c0077d7b06"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/ml_experiment.py": {
+        "bytes": 16378,
+        "sha256": "4010c27d3e9ace5563ad9395779e93a847d6304eca4e4b7f2af4b969fc6da4c8"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/model.py": {
+        "bytes": 6476,
+        "sha256": "46822c3aab4427cbdacd31e31363ddec40f2c184ee03ef220421c4803ba306b3"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/resource_observer.py": {
+        "bytes": 21637,
+        "sha256": "bfbdd24953fe77aa791d1eccce342b6a7a0977cf72723e43983289e5402aa788"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/sampling.py": {
+        "bytes": 11034,
+        "sha256": "07e39cb2e274dcdb253a3de95a3a6c13daaa1e49b2091202cd9fab5f450657ee"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/store.py": {
+        "bytes": 6299,
+        "sha256": "fc2c43c6c6873ba6f1a075b1164761ef49fb1ccbd5dcf928d0df0122cf2dcd44"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/study.py": {
+        "bytes": 12160,
+        "sha256": "bd81e02ffe6bf8d224732eaa38ab0544a34631bde62cb2c3c52c9cc05ea1e26f"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/telemetry.py": {
+        "bytes": 13925,
+        "sha256": "686844a19ed3a48123514c70ae165a1875e21c64e338d85f6d53040200d02d15"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/trace_diagnostics.py": {
+        "bytes": 7787,
+        "sha256": "dd9e7f8c996819247f446c0d059e6d51bfc35ad8d28b65aca00f744becf0d1d3"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/trace_io.py": {
+        "bytes": 21567,
+        "sha256": "60d3f7e54d48f17849ffff63c9e5909d96ad69d93413ed0504278974bf6b73a9"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/training.py": {
+        "bytes": 18566,
+        "sha256": "f43abfa8b4b0f47ca78d878de029f7c96a5be1de2393272312dd4c82b99d758f"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/wire.py": {
+        "bytes": 11314,
+        "sha256": "74becb8268a3871de7104b368759786f2c85dc30e4e46170cc446a553015d427"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/ctr_platform/worker.py": {
+        "bytes": 16393,
+        "sha256": "0c76e42799b79c95cf4b93f15798252ee5181627f37dce7a7ea6a1c344498694"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/pyproject.toml": {
+        "bytes": 1082,
+        "sha256": "74fc992f03d2b3e6e8f5630e57b4a7c2ee9bbc76c16e3b0804610292510f2e54"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/source_snapshot/uv.lock": {
+        "bytes": 86086,
+        "sha256": "6acdbfdd41172b7fe9e349bbc6f3a68d470290bbe0bf7aaf4da393c5cf61f570"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/measurement/summary.json": {
+        "bytes": 22263,
+        "sha256": "aa00f3ad51c8d122f9e6a43560aae7795947e2ca2efd6b2398b6ed63ee9dbf0b"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/resources.jsonl": {
+        "bytes": 1229071,
+        "sha256": "da59a89a4feda28effd0c11380c1ba8a94bdfcfacfc899316a83be642cee5248"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/stop": {
+        "bytes": 6,
+        "sha256": "a0b28cdf92e250a1a93294d91144a0f893d27197d56b39991cc421768794005f"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/worker-0.log": {
+        "bytes": 89,
+        "sha256": "c4e47113a2dbc07777f3532fae89f0349703815a8cb49e4e7eb8a08ae9316c00"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/worker-0.ready.json": {
+        "bytes": 280,
+        "sha256": "01c708e7decca067ba27b51c1bcfb5ecf53f3e82b149c6cbb1e134e018e642cd"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/worker-1.log": {
+        "bytes": 88,
+        "sha256": "937fa1284d40dcc1134a72b4d77bacfecf488686f2366ac90b3d6466492633b0"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/worker-1.ready.json": {
+        "bytes": 280,
+        "sha256": "55677d5a73f82f7ed0f0ae0c3b665046280dc9e9769a1c2461839fd7dcfa7488"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/worker-2.log": {
+        "bytes": 88,
+        "sha256": "c9c36f156de6086f1418c56e861df4e78da0f3f2ba225a098c4e324bb3a028df"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/worker-2.ready.json": {
+        "bytes": 279,
+        "sha256": "af2d89944cae498ba1c02d2787876433f8453322e2bfd9b3336648246958cfde"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/worker-3.log": {
+        "bytes": 88,
+        "sha256": "6692b170a29a6f366683ce4710e5814b38ad8c7cccba5b055cc3d68dc076faee"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/worker-3.ready.json": {
+        "bytes": 108,
+        "sha256": "51606d36c6ba5cfc2ac4136322b6a1b87470a9bf58b2a72b5aa885e8c8024ba8"
+      },
+      "artifacts/poll-tail-process-monitor-reference-v1/study_status.json": {
+        "bytes": 563,
+        "sha256": "45d1724e1366730ef2b1350ee955b8d702548725af845f4af6ee6e0eccdb7235"
+      },
+      "artifacts/run_diagnostic.py": {
+        "bytes": 2073,
+        "sha256": "8f9f973f2b5a5dc34e454c72d3e1e851243d77e141e01f4e33d8243012c1a896"
+      },
+      "artifacts/verify_poll_tail_native_long_reference.py": {
+        "bytes": 8507,
+        "sha256": "9361a596f0f3c47bdafa6c8eb2e1907a89fdc5d342823a65f90e4e555c759a16"
+      },
+      "artifacts/verify_poll_tail_native_reference.py": {
+        "bytes": 8652,
+        "sha256": "5dac9cc456be6776ecffd9f4954953dd09d8cae98f79ba265654da0e3bd58d18"
+      },
+      "configs/kafka-native-poll-tail-diagnostic.json": {
+        "bytes": 1635,
+        "sha256": "17a13c8c45fc545b1867ad202b64acb1d97dfefecccb898ef47a385a3ad94540"
+      },
+      "configs/kafka-native-poll-tail-reference.json": {
+        "bytes": 1645,
+        "sha256": "d1a429c098b367a339918f469f1c5d18d29f7c7bdede9b4f8337e39058c1e0b2"
+      }
+    }
+  },
+  "format_version": 1,
+  "interpretation_limits": [
+    "2500/s is offered and acknowledged rate, not the in-window goodput number. Cohort deadline success includes outcomes observed during bounded drain; in-window counts/rates are separately reported.",
+    "Native Windows CPU/memory quotas and ancestor/job limits were not verified. Affinity is not a quota, an exclusive reservation or proof of idle physical cores. Broker Linux-guest CPU IDs cannot establish disjointness from Windows-host IDs.",
+    "Source/observer plus worker allowances are not added to broker guest CPUs as dedicated physical cores. The 500000 ns tail can occupy most 400 us interarrivals; whole process CPU is charged, not called cheap spinning.",
+    "The independent JavaScript auditor verifies exact safe-integer monotonic source/ACK/result recount only. It does not validate epoch nanosecond equality, monitoring health, authenticity or capacity certification.",
+    "The 40000-row canonical replay repeats existing features; occurrence counts are not additional independent ML observations. Historical failed runs/reports remain intact and are not pooled into a speedup claim."
+  ],
+  "model": {
+    "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+    "bundle_path": "artifacts/criteo-pilot-v2",
+    "existing_boosting_rounds": 25,
+    "manifest_sha256": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+    "runtime_model_fitting_or_heldout_evaluation": false,
+    "xgboost_ubj_sha256": "9e26f13deba2ff73d8b6cd9679f9388136c5a8d2fcdfa91c4825ca2013f1ad48"
+  },
+  "pilot": {
+    "arrival_fidelity": {
+      "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+      "buckets": {
+        "100ms": {
+          "allowed_max_count": 314,
+          "buckets_exceeding_limit": 0,
+          "full_bucket_count": 1200,
+          "max_count": 254,
+          "max_count_to_target": 1.016,
+          "target_count": 250.0,
+          "trailing_partial": {
+            "duration_ns": 0,
+            "sent_count": 0
+          },
+          "width_ns": 100000000
+        },
+        "10ms": {
+          "allowed_max_count": 51,
+          "buckets_exceeding_limit": 0,
+          "full_bucket_count": 12000,
+          "max_count": 41,
+          "max_count_to_target": 1.64,
+          "target_count": 25.0,
+          "trailing_partial": {
+            "duration_ns": 0,
+            "sent_count": 0
+          },
+          "width_ns": 10000000
+        }
+      },
+      "checks": {
+        "100ms_full_bucket_present": true,
+        "100ms_peak_within_limit": true,
+        "10ms_full_bucket_present": true,
+        "10ms_peak_within_limit": true,
+        "lateness_p99_within_limit": true,
+        "rate_known": true,
+        "scheduled_count_matches_rate": true,
+        "zero_early": true,
+        "zero_outside_window": true,
+        "zero_unsent": true
+      },
+      "counts": {
+        "early": 0,
+        "outside_window": 0,
+        "scheduled": 300000,
+        "sent": 300000,
+        "unsent": 0
+      },
+      "expected_rate_per_second": 2500,
+      "expected_scheduled_count": 300000,
+      "interarrival_ns": {
+        "count": 299999,
+        "max": 5987200,
+        "mean": 400000.21133403777,
+        "min": 12200,
+        "p50": 400000,
+        "p95": 484200,
+        "p99": 627300
+      },
+      "lateness_ns": {
+        "count": 300000,
+        "max": 6514000,
+        "mean": 17940.858333333334,
+        "min": 200,
+        "p50": 900,
+        "p95": 99400,
+        "p99": 269700
+      },
+      "policy": "constant_arrival_v1",
+      "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+      "short_gaps": {
+        "below_100us_count": 1431,
+        "below_100us_fraction": 0.004770015900053,
+        "below_quarter_nominal_count": 1431
+      },
+      "status": "passed",
+      "thresholds": {
+        "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+        "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+        "lateness_p99_max_ns": 10000000
+      },
+      "valid": true
+    },
+    "audit_io": {
+      "buffer_memory_scope": "configured binary I/O buffer capacity, additional to queue payload limits, foreground encoding temporaries and bounded container overhead; not fsync durability",
+      "capture_complete": true,
+      "close_duration_ns": 465500,
+      "errors": [],
+      "intervention": "same serializer; shared role lock/file, split owned role files, or bounded queued writes to those same role files",
+      "maximum_total_buffer_bytes": 2097152,
+      "merge": {
+        "bytes_copied": 835712068,
+        "duration_ns": 380569100,
+        "order": "source_then_collector_not_chronological"
+      },
+      "mode": "queued",
+      "number_streams": 2,
+      "per_stream_buffer_bytes": 1048576,
+      "queue": {
+        "accepted_bytes": 835712068,
+        "accepted_records": 1800000,
+        "accepting": false,
+        "drain_duration_ns": 511500,
+        "fatal_cleanup_timeout": false,
+        "limits": {
+          "drain_timeout_s": 10,
+          "max_frame_bytes": 2097152,
+          "max_pending_bytes": 8388608,
+          "max_pending_records": 8192
+        },
+        "memory_scope": "serialized accepted frames including in-flight; foreground encoding temporaries and bounded container overhead are additional",
+        "peak_pending_bytes": 210494,
+        "peak_pending_records": 284,
+        "pending_bytes": 0,
+        "pending_oldest_age_ns": 0,
+        "pending_records": 0,
+        "rejected_bytes": 0,
+        "rejected_records": 0,
+        "rejected_unserialized_records": 0,
+        "writer_alive": false,
+        "written_bytes": 835712068,
+        "written_records": 1800000
+      },
+      "scope": "whole capture including warm-up/measurement/drain; local wall spans include scheduling/GIL and buffered I/O, exclude role/probe bookkeeping; not CPU time or fsync latency"
+    },
+    "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+    "complete_lag_samples": 265,
+    "config_path": "configs/kafka-native-poll-tail-diagnostic.json",
+    "counts": {
+      "attempted": 300000,
+      "completed": 300000,
+      "duplicate_scores": 0,
+      "enqueue_failed": 0,
+      "expired": 0,
+      "foreign_results": 0,
+      "goodput_completions": 299976,
+      "input_acknowledged": 300000,
+      "invalid": 0,
+      "mixed_outcomes": 0,
+      "producer_errors": 0,
+      "scheduled": 300000,
+      "sent": 300000,
+      "timely": 300000,
+      "unsent": 0,
+      "window_completions": 299976
+    },
+    "cpu": {
+      "scope": "Cumulative process CPU deltas between actual resource samples. Source process includes source, collector, queued writer and local host-context thread. Observer is separate but charged to the SAME source affinity allowance; all workers share their four-logical-CPU allowance. Whole-run samples include setup/warmup/drain/postprocessing; inner samples are strictly within measurement. No boundary interpolation or extrapolation, no quota or exclusive-core claim; RSS maxima are sampled, not hard peaks.",
+      "strictly_inside_measurement": {
+        "all_workers": {
+          "cpu_seconds_delta": 105.109375,
+          "fraction_of_shared_four_logical_cpu_affinity_allowance": 0.22091371044112643,
+          "mean_cpu_core_equivalents": 0.8836548417645057
+        },
+        "end_boundary_gap_ns": 249943300,
+        "first_sample_monotonic_ns": 34901443532600,
+        "last_sample_monotonic_ns": 35020391984000,
+        "measurement_duration_coverage_fraction": 0.991237095,
+        "observed_span_seconds": 118.9484514,
+        "sample_count": 119,
+        "separate_resource_observer": {
+          "cpu_seconds_delta": 2.6875,
+          "first_cpu_seconds": 3.609375,
+          "last_cpu_seconds": 6.296875,
+          "mean_cpu_core_equivalents": 0.022593820838931914,
+          "pid": 48356,
+          "sampled_max_rss_bytes": 134901760
+        },
+        "source_collector_capture_process": {
+          "cpu_seconds_delta": 155.203125,
+          "first_cpu_seconds": 160.0,
+          "last_cpu_seconds": 315.203125,
+          "mean_cpu_core_equivalents": 1.3047931534483181,
+          "pid": 44464,
+          "sampled_max_rss_bytes": 1599336448
+        },
+        "source_plus_observer": {
+          "cpu_seconds_delta": 157.890625,
+          "fraction_of_shared_four_logical_cpu_affinity_allowance": 0.3318467435718125,
+          "mean_cpu_core_equivalents": 1.32738697428725
+        },
+        "start_boundary_gap_ns": 801605300,
+        "workers": [
+          {
+            "cpu_seconds_delta": 27.015625,
+            "first_cpu_seconds": 27.125,
+            "last_cpu_seconds": 54.140625,
+            "mean_cpu_core_equivalents": 0.2271204432006586,
+            "pid": 38964,
+            "sampled_max_rss_bytes": 259481600
+          },
+          {
+            "cpu_seconds_delta": 25.921875,
+            "first_cpu_seconds": 27.46875,
+            "last_cpu_seconds": 53.390625,
+            "mean_cpu_core_equivalents": 0.21792528355690724,
+            "pid": 46640,
+            "sampled_max_rss_bytes": 259526656
+          },
+          {
+            "cpu_seconds_delta": 26.28125,
+            "first_cpu_seconds": 27.703125,
+            "last_cpu_seconds": 53.984375,
+            "mean_cpu_core_equivalents": 0.22094655029699697,
+            "pid": 43216,
+            "sampled_max_rss_bytes": 259760128
+          },
+          {
+            "cpu_seconds_delta": 25.890625,
+            "first_cpu_seconds": 27.21875,
+            "last_cpu_seconds": 53.109375,
+            "mean_cpu_core_equivalents": 0.2176625647099429,
+            "pid": 45840,
+            "sampled_max_rss_bytes": 260378624
+          }
+        ]
+      },
+      "whole_sampled_run": {
+        "all_workers": {
+          "cpu_seconds_delta": 212.875,
+          "fraction_of_shared_four_logical_cpu_affinity_allowance": 0.1998603953990256,
+          "mean_cpu_core_equivalents": 0.7994415815961023
+        },
+        "end_boundary_gap_ns": null,
+        "first_sample_monotonic_ns": 34778371708300,
+        "last_sample_monotonic_ns": 35044651327600,
+        "measurement_duration_coverage_fraction": null,
+        "observed_span_seconds": 266.2796193,
+        "sample_count": 265,
+        "separate_resource_observer": {
+          "cpu_seconds_delta": 6.125,
+          "first_cpu_seconds": 0.734375,
+          "last_cpu_seconds": 6.859375,
+          "mean_cpu_core_equivalents": 0.023002135935530837,
+          "pid": 48356,
+          "sampled_max_rss_bytes": 134967296
+        },
+        "source_collector_capture_process": {
+          "cpu_seconds_delta": 323.921875,
+          "first_cpu_seconds": 0.96875,
+          "last_cpu_seconds": 324.890625,
+          "mean_cpu_core_equivalents": 1.2164726532640044,
+          "pid": 44464,
+          "sampled_max_rss_bytes": 1718296576
+        },
+        "source_plus_observer": {
+          "cpu_seconds_delta": 330.046875,
+          "fraction_of_shared_four_logical_cpu_affinity_allowance": 0.30986869729988387,
+          "mean_cpu_core_equivalents": 1.2394747891995355
+        },
+        "start_boundary_gap_ns": null,
+        "workers": [
+          {
+            "cpu_seconds_delta": 53.65625,
+            "first_cpu_seconds": 0.96875,
+            "last_cpu_seconds": 54.625,
+            "mean_cpu_core_equivalents": 0.20150340510870635,
+            "pid": 38964,
+            "sampled_max_rss_bytes": 259481600
+          },
+          {
+            "cpu_seconds_delta": 52.9375,
+            "first_cpu_seconds": 0.96875,
+            "last_cpu_seconds": 53.90625,
+            "mean_cpu_core_equivalents": 0.19880417487137367,
+            "pid": 46640,
+            "sampled_max_rss_bytes": 259842048
+          },
+          {
+            "cpu_seconds_delta": 53.65625,
+            "first_cpu_seconds": 0.859375,
+            "last_cpu_seconds": 54.515625,
+            "mean_cpu_core_equivalents": 0.20150340510870635,
+            "pid": 43216,
+            "sampled_max_rss_bytes": 260575232
+          },
+          {
+            "cpu_seconds_delta": 52.625,
+            "first_cpu_seconds": 0.859375,
+            "last_cpu_seconds": 53.484375,
+            "mean_cpu_core_equivalents": 0.19763059650731596,
+            "pid": 45840,
+            "sampled_max_rss_bytes": 260378624
+          }
+        ]
+      }
+    },
+    "environment": {
+      "capture_scope": "Broker actual Linux-guest cgroups; native host masks declared here and verified per run; no cross-namespace disjointness, idle/exclusive CPU or unobserved-quota claim",
+      "image_digest": "apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f",
+      "path": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\poll-tail-native-environment-v1\\environment-ledger.json",
+      "project": "ctr-reference-6dfd4223d7",
+      "resources": {
+        "broker": {
+          "cpu_max": "200000 100000",
+          "cpuset_cpus": "0-31",
+          "kind": "cgroup_v2",
+          "memory_max": "2147483648"
+        },
+        "runner": {
+          "cpu_max": null,
+          "host": {
+            "logical_cpus": 32,
+            "physical_cpus_reported": 16,
+            "platform": "Windows-11-10.0.26300-SP0",
+            "processor": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+            "ram_bytes": 66189336576
+          },
+          "kind": "native_host_affinity",
+          "limits_status": "unverified",
+          "memory_max": null,
+          "source_cpu_ids": [
+            8,
+            10,
+            12,
+            14
+          ],
+          "worker_cpu_ids": [
+            0,
+            2,
+            4,
+            6
+          ]
+        }
+      },
+      "sha256": "838f45b67f6d53801eb6fb8891fd5a39f2dd7324c89c4d7d93d3d7c82071b259",
+      "volume_name": "ctr-reference-6dfd4223d7_kafka-data",
+      "volume_retained": true
+    },
+    "environment_result_path": "artifacts/poll-tail-native-environment-v1/result.json",
+    "experiment_path": "artifacts/poll-tail-process-monitor-diagnostic-v1/runs/native-poll-tail-worker4/repeat-00/experiment.json",
+    "gates": {
+      "all_resource_samples_complete": true,
+      "all_source_arrival_checks": true,
+      "all_study_evidence_valid": true,
+      "all_workers_exited_zero": true,
+      "audit_error_free": true,
+      "capture_complete": true,
+      "collector_p99_at_most_250_ms": true,
+      "deadline_success_at_least_99_percent": true,
+      "delivery_accounting_valid": true,
+      "environment_exact_bytes_unchanged": true,
+      "exact_intended_sent_ack_scored_timely_counts": true,
+      "exact_topic_namespace_deleted": true,
+      "experiment_source_unchanged": true,
+      "host_observer_stopped": true,
+      "independent_node_audit_ok": true,
+      "monitor_and_cleanup_error_free": true,
+      "native_roundtrip_passed": true,
+      "owned_broker_stopped": true,
+      "queue_no_rejection_pending_or_live_writer": true,
+      "queue_record_and_byte_conservation": true,
+      "resource_observer_clean": true,
+      "runner_claim_valid": true,
+      "source_arrival_valid": true,
+      "worker_diagnostics_valid": true,
+      "wrapper_source_before_exactly_equals_after": true
+    },
+    "independent_audit": {
+      "actual": {
+        "counts": {
+          "attempted": 300000,
+          "completed": 300000,
+          "duplicate_scores": 0,
+          "enqueue_failed": 0,
+          "expired": 0,
+          "foreign_results": 0,
+          "goodput_completions": 299976,
+          "input_acknowledged": 300000,
+          "invalid": 0,
+          "mixed_outcomes": 0,
+          "producer_errors": 0,
+          "scheduled": 300000,
+          "sent": 300000,
+          "timely": 300000,
+          "unsent": 0,
+          "window_completions": 299976
+        },
+        "latency_ms": {
+          "p50": 10.4137,
+          "p95": 40.8586,
+          "p99": 60.0779
+        },
+        "missing_acknowledged_ids": [],
+        "rates_per_second": {
+          "attempted": 2500,
+          "completed_in_window": 2499.8,
+          "deadline_valid_goodput": 2499.8,
+          "input_acknowledged_cohort": 2500,
+          "scheduled": 2500,
+          "sent": 2500
+        },
+        "service_deadline_success": 1,
+        "unknown_ack_ids": [],
+        "workload_fulfillment": 1
+      },
+      "diagnostics": {
+        "duplicate_ack_records": 0,
+        "duplicate_expiry_records": 0,
+        "duplicate_source_records": 0,
+        "float_absolute_tolerance": 1e-09,
+        "max_events": 2000000,
+        "trace_lines": 1800000,
+        "unique_ids_including_warmup": 600000,
+        "unknown_source_ids": []
+      },
+      "error_count": 0,
+      "errors": [],
+      "goodput_population": "timely measured-cohort outcomes observed inside the half-open measurement window",
+      "latency_population": "unique measured-phase scored outcomes observed at collector; expiry excluded",
+      "mismatches": [],
+      "ok": true,
+      "path": "artifacts/poll-tail-native-independent-audit-v2.json",
+      "scope": "Independent streaming source/ACK/result recount; exact safe-integer monotonic timing only. Nanosecond epoch precision/deadline equality, monitor health, authenticity and capacity certification are NOT validated.",
+      "sha256": "ae6c9473bedfa38d2dc446b24fe54fad76d96ae07c3273e040c10a9f1a134acc",
+      "summary_claim_valid": true
+    },
+    "label": "pilot",
+    "latency_ms": {
+      "p50": 10.4137,
+      "p95": 40.8586,
+      "p99": 60.0779
+    },
+    "measurement_clock": {
+      "epoch_assumption": "wire auditing assumes stable synchronized producer/worker epoch clocks",
+      "epoch_monotonic_drift_ns": 320300,
+      "measure_end_monotonic_ns": 35020641927300,
+      "measure_start_monotonic_ns": 34900641927300,
+      "paired_end": {
+        "epoch_ns": 1796678930777197100,
+        "monotonic_ns": 35036698897900
+      },
+      "paired_start": {
+        "epoch_ns": 1796678674619909900,
+        "monotonic_ns": 34780541931000
+      },
+      "primary_latency": "same-process monotonic send-to-collector"
+    },
+    "rates_per_second": {
+      "attempted": 2500.0,
+      "completed_in_window": 2499.8,
+      "deadline_valid_goodput": 2499.8,
+      "input_acknowledged_cohort": 2500.0,
+      "scheduled": 2500.0,
+      "sent": 2500.0
+    },
+    "requested_controls": {
+      "audit_buffer_bytes": 1048576,
+      "audit_writer_mode": "queued",
+      "batch_size": 64,
+      "batch_wait_ms": 5,
+      "bootstrap_servers": "127.0.0.1:9094",
+      "bundle": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+      "data": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\data\\criteo-pilot\\records.jsonl",
+      "drain_seconds": 15,
+      "max_records": 2000000,
+      "measure_seconds": 120,
+      "rate": 2500,
+      "resource_monitor_mode": "process",
+      "scoring_mode": "vectorized",
+      "source_cpu_ids": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "source_encoding_mode": "prepared",
+      "source_poll_tail_ns": 500000,
+      "ttl_ms": 250,
+      "warmup_seconds": 120,
+      "worker_cpu_ids": [
+        0,
+        2,
+        4,
+        6
+      ],
+      "workers": 4
+    },
+    "resource_observer": {
+      "affinity": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "cleanup_errors": [],
+      "cost_scope": "Separate observer process CPU/RSS is recorded in sampler rows/final status; shares the source allowance, no added CPU budget. Startup inherited mask is observed, not proof all prior imports were pinned.",
+      "created_at": 1796678671.7487445,
+      "exitcode": 0,
+      "expected_source_hashes": {
+        "experiment.py": "9d08878319b7956d65d86749c400d286b4446f5424d9532404435c7d527ddc71",
+        "resource_observer.py": "bfbdd24953fe77aa791d1eccce342b6a7a0977cf72723e43983289e5402aa788"
+      },
+      "final": {
+        "affinity": [
+          8,
+          10,
+          12,
+          14
+        ],
+        "complete_lag_samples": 265,
+        "created_at": 1796678671.7487445,
+        "error_count": 0,
+        "errors": [],
+        "errors_omitted": 0,
+        "format_version": 1,
+        "inherited_affinity": [
+          8,
+          10,
+          12,
+          14
+        ],
+        "kind": "final",
+        "observer": {
+          "cpu_seconds": 6.859375,
+          "pid": 48356,
+          "rss_bytes": 134639616
+        },
+        "pid": 48356,
+        "sample_count": 265,
+        "sampler_override": false,
+        "source_hashes": {
+          "experiment.py": "9d08878319b7956d65d86749c400d286b4446f5424d9532404435c7d527ddc71",
+          "resource_observer.py": "bfbdd24953fe77aa791d1eccce342b6a7a0977cf72723e43983289e5402aa788"
+        },
+        "stopped_cleanly": true
+      },
+      "forced_termination": false,
+      "inherited_affinity": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "mode": "process",
+      "owned_spawn_pid": 48356,
+      "pid": 48356,
+      "ready": {
+        "affinity": [
+          8,
+          10,
+          12,
+          14
+        ],
+        "complete_lag_samples": 1,
+        "created_at": 1796678671.7487445,
+        "error_count": 0,
+        "errors": [],
+        "errors_omitted": 0,
+        "format_version": 1,
+        "inherited_affinity": [
+          8,
+          10,
+          12,
+          14
+        ],
+        "kind": "ready",
+        "pid": 48356,
+        "sample_count": 1,
+        "sampler_override": false,
+        "source_hashes": {
+          "experiment.py": "9d08878319b7956d65d86749c400d286b4446f5424d9532404435c7d527ddc71",
+          "resource_observer.py": "bfbdd24953fe77aa791d1eccce342b6a7a0977cf72723e43983289e5402aa788"
+        }
+      },
+      "requested_mask": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "sampler_override": false,
+      "source_identity": {
+        "created_at": 1796678663.6066074,
+        "pid": 44464
+      },
+      "startup_duration_ns": 823732600,
+      "unreaped": false,
+      "worker_identities": [
+        {
+          "created_at": 1796678664.4137285,
+          "pid": 38964
+        },
+        {
+          "created_at": 1796678664.4177597,
+          "pid": 46640
+        },
+        {
+          "created_at": 1796678664.4248402,
+          "pid": 43216
+        },
+        {
+          "created_at": 1796678664.430069,
+          "pid": 45840
+        }
+      ]
+    },
+    "resource_samples": 265,
+    "runtime": {
+      "executable": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\.venv\\Scripts\\python.exe",
+      "implementation": "CPython",
+      "librdkafka": "2.16.0",
+      "packages": {
+        "confluent-kafka": "2.16.2",
+        "numpy": "2.5.5",
+        "psutil": "7.2.2",
+        "pyarrow": "23.0.1",
+        "scikit-learn": "1.9.1",
+        "scipy": "1.18.1",
+        "xgboost": "3.4.1"
+      },
+      "platform": "Windows-11-10.0.26300-SP0",
+      "python": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]"
+    },
+    "service_deadline_success": 1.0,
+    "source_encoding": {
+      "cache_budget_bytes": 268435456,
+      "cache_bytes": 22176709,
+      "mode": "prepared",
+      "prepared_rows": 40000,
+      "scope": "Immutable normalized feature bytes only; IDs/deadlines encoded per occurrence before enqueue"
+    },
+    "source_file_sha256": {
+      "ctr_platform/__init__.py": "bdeb35797af0a313a6cf29addc87f8693851e0f8a38710dc02faba62889dbda7",
+      "ctr_platform/__main__.py": "eb3eeb9c0f61b4275261cbdd79e56d5071c92f482ef719ac7abb99b2110236b9",
+      "ctr_platform/accounting.py": "e4a2c1db47af110422c8ed24ed8a9d53c7036237b0504bdd9e3fd49ee6f91215",
+      "ctr_platform/acquire.py": "9f2ca598c6399e81a485e0af29548a055af47046ce935e5bf92f649cf871e324",
+      "ctr_platform/analysis.py": "1372c2ab4271d3d3d7b2682436b9ef3f400577734c74dc31fdd2e78c8418d7b7",
+      "ctr_platform/api.py": "24d529a5985067a21fd90aa833703aabb19ee93e899d539df7271aed41d737af",
+      "ctr_platform/arrival.py": "16f264df721f87da5cbe635efbdb93d787e0dc2d2f6ff99c2d633c3f12155f0d",
+      "ctr_platform/artifacts.py": "9480e5dece2b01b24915322e0f2947fea2aeda675bb015ea74f9d764e6d83cf7",
+      "ctr_platform/benchmark.py": "f55a612cd73288ae539d262f3383e2f664d563a8cac11b6a402060075e24038a",
+      "ctr_platform/bidding.py": "ad32e014b1b3967c45813d31e0b26fd8a9b423012d409847900d6633d5cb71dd",
+      "ctr_platform/capture_attribution.py": "334ee0c69d168a899835b996cf802a8e4a80977f50da877941613d892112baca",
+      "ctr_platform/capture_benchmark.py": "416fdba606904c1f3516d29c948d3ddfef99a8f04ea3fa7b6034340a02dae5a2",
+      "ctr_platform/cli.py": "3a0546607cebed9963a93f2da39e6d762e10c7bd84871c9d50a4304e1a932130",
+      "ctr_platform/clock_diagnostic.py": "cc3be894c6639a05ca0ca3cf917e9083102ee75a12e124a540021624482dbcb1",
+      "ctr_platform/collector.py": "202cc96e80ad5bc89d3b759f17bf38669518c60d04cb1d3c932cf7c5cfeb6130",
+      "ctr_platform/data.py": "ed2cb1bc80afb2330a77a145dc7eda72ab9f7c280d71533719fc54b577747734",
+      "ctr_platform/environment_ledger.py": "ddf8cc50a962815f49873af7600632bca5b210816d5f1d4405f942e3e9749960",
+      "ctr_platform/evaluation.py": "5e1774df9636f973df23ea0738016e28f68af8ef7bd54916eb005b66dd29354e",
+      "ctr_platform/experiment.py": "9d08878319b7956d65d86749c400d286b4446f5424d9532404435c7d527ddc71",
+      "ctr_platform/features.py": "935d28209e5b712552193370577a1856f1976ed4cd2062c95842b4b5da03009d",
+      "ctr_platform/kafka.py": "bd9430193386bd8a2c0458b9ac7b4c65a3662b43d5d18600330631c0077d7b06",
+      "ctr_platform/ml_experiment.py": "4010c27d3e9ace5563ad9395779e93a847d6304eca4e4b7f2af4b969fc6da4c8",
+      "ctr_platform/model.py": "46822c3aab4427cbdacd31e31363ddec40f2c184ee03ef220421c4803ba306b3",
+      "ctr_platform/resource_observer.py": "bfbdd24953fe77aa791d1eccce342b6a7a0977cf72723e43983289e5402aa788",
+      "ctr_platform/sampling.py": "07e39cb2e274dcdb253a3de95a3a6c13daaa1e49b2091202cd9fab5f450657ee",
+      "ctr_platform/store.py": "fc2c43c6c6873ba6f1a075b1164761ef49fb1ccbd5dcf928d0df0122cf2dcd44",
+      "ctr_platform/study.py": "bd81e02ffe6bf8d224732eaa38ab0544a34631bde62cb2c3c52c9cc05ea1e26f",
+      "ctr_platform/telemetry.py": "686844a19ed3a48123514c70ae165a1875e21c64e338d85f6d53040200d02d15",
+      "ctr_platform/trace_diagnostics.py": "dd9e7f8c996819247f446c0d059e6d51bfc35ad8d28b65aca00f744becf0d1d3",
+      "ctr_platform/trace_io.py": "60d3f7e54d48f17849ffff63c9e5909d96ad69d93413ed0504278974bf6b73a9",
+      "ctr_platform/training.py": "f43abfa8b4b0f47ca78d878de029f7c96a5be1de2393272312dd4c82b99d758f",
+      "ctr_platform/wire.py": "74becb8268a3871de7104b368759786f2c85dc30e4e46170cc446a553015d427",
+      "ctr_platform/worker.py": "0c76e42799b79c95cf4b93f15798252ee5181627f37dce7a7ea6a1c344498694",
+      "pyproject.toml": "74fc992f03d2b3e6e8f5630e57b4a7c2ee9bbc76c16e3b0804610292510f2e54",
+      "uv.lock": "6acdbfdd41172b7fe9e349bbc6f3a68d470290bbe0bf7aaf4da393c5cf61f570"
+    },
+    "source_records": 40000,
+    "source_repeat_factor": 15.0,
+    "source_sha256": "9398361a3454c19852515b5c8e605f02bf0c28eeaf026bb5cd0a70ff0a511d6e",
+    "study_status_path": "artifacts/poll-tail-process-monitor-diagnostic-v1/study_status.json",
+    "warmup": {
+      "scheduled": 300000,
+      "sent": 300000
+    },
+    "worker_diagnostics_valid": true,
+    "worker_exits": [
+      {
+        "actual_exited": true,
+        "launcher_pid": 48520,
+        "pid": 38964,
+        "returncode": 0
+      },
+      {
+        "actual_exited": true,
+        "launcher_pid": 33068,
+        "pid": 46640,
+        "returncode": 0
+      },
+      {
+        "actual_exited": true,
+        "launcher_pid": 46156,
+        "pid": 43216,
+        "returncode": 0
+      },
+      {
+        "actual_exited": true,
+        "launcher_pid": 46512,
+        "pid": 45840,
+        "returncode": 0
+      }
+    ],
+    "workload_fulfillment": 1.0
+  },
+  "post_reference_source_check": {
+    "changed_paths": [],
+    "scope": "checked after reference wrapper closed and before releasing executable-source freeze",
+    "source_files": 95,
+    "unchanged": true
+  },
+  "reference": {
+    "arrival_fidelity": {
+      "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+      "buckets": {
+        "100ms": {
+          "allowed_max_count": 314,
+          "buckets_exceeding_limit": 0,
+          "full_bucket_count": 6000,
+          "max_count": 251,
+          "max_count_to_target": 1.004,
+          "target_count": 250.0,
+          "trailing_partial": {
+            "duration_ns": 0,
+            "sent_count": 0
+          },
+          "width_ns": 100000000
+        },
+        "10ms": {
+          "allowed_max_count": 51,
+          "buckets_exceeding_limit": 0,
+          "full_bucket_count": 60000,
+          "max_count": 36,
+          "max_count_to_target": 1.44,
+          "target_count": 25.0,
+          "trailing_partial": {
+            "duration_ns": 0,
+            "sent_count": 0
+          },
+          "width_ns": 10000000
+        }
+      },
+      "checks": {
+        "100ms_full_bucket_present": true,
+        "100ms_peak_within_limit": true,
+        "10ms_full_bucket_present": true,
+        "10ms_peak_within_limit": true,
+        "lateness_p99_within_limit": true,
+        "rate_known": true,
+        "scheduled_count_matches_rate": true,
+        "zero_early": true,
+        "zero_outside_window": true,
+        "zero_unsent": true
+      },
+      "counts": {
+        "early": 0,
+        "outside_window": 0,
+        "scheduled": 1500000,
+        "sent": 1500000,
+        "unsent": 0
+      },
+      "expected_rate_per_second": 2500,
+      "expected_scheduled_count": 1500000,
+      "interarrival_ns": {
+        "count": 1499999,
+        "max": 4744100,
+        "mean": 399999.99966666644,
+        "min": 11800,
+        "p50": 400000,
+        "p95": 492100,
+        "p99": 649700
+      },
+      "lateness_ns": {
+        "count": 1500000,
+        "max": 4807200,
+        "mean": 20356.457,
+        "min": 200,
+        "p50": 1100,
+        "p95": 111100,
+        "p99": 305300
+      },
+      "policy": "constant_arrival_v1",
+      "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+      "short_gaps": {
+        "below_100us_count": 8922,
+        "below_100us_fraction": 0.005948003965335977,
+        "below_quarter_nominal_count": 8922
+      },
+      "status": "passed",
+      "thresholds": {
+        "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+        "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+        "lateness_p99_max_ns": 10000000
+      },
+      "valid": true
+    },
+    "audit_io": {
+      "buffer_memory_scope": "configured binary I/O buffer capacity, additional to queue payload limits, foreground encoding temporaries and bounded container overhead; not fsync durability",
+      "capture_complete": true,
+      "close_duration_ns": 702900,
+      "errors": [],
+      "intervention": "same serializer; shared role lock/file, split owned role files, or bounded queued writes to those same role files",
+      "maximum_total_buffer_bytes": 2097152,
+      "merge": {
+        "bytes_copied": 2513133052,
+        "duration_ns": 1207827900,
+        "order": "source_then_collector_not_chronological"
+      },
+      "mode": "queued",
+      "number_streams": 2,
+      "per_stream_buffer_bytes": 1048576,
+      "queue": {
+        "accepted_bytes": 2513133052,
+        "accepted_records": 5400000,
+        "accepting": false,
+        "drain_duration_ns": 753900,
+        "fatal_cleanup_timeout": false,
+        "limits": {
+          "drain_timeout_s": 10,
+          "max_frame_bytes": 2097152,
+          "max_pending_bytes": 8388608,
+          "max_pending_records": 8192
+        },
+        "memory_scope": "serialized accepted frames including in-flight; foreground encoding temporaries and bounded container overhead are additional",
+        "peak_pending_bytes": 266200,
+        "peak_pending_records": 574,
+        "pending_bytes": 0,
+        "pending_oldest_age_ns": 0,
+        "pending_records": 0,
+        "rejected_bytes": 0,
+        "rejected_records": 0,
+        "rejected_unserialized_records": 0,
+        "writer_alive": false,
+        "written_bytes": 2513133052,
+        "written_records": 5400000
+      },
+      "scope": "whole capture including warm-up/measurement/drain; local wall spans include scheduling/GIL and buffered I/O, exclude role/probe bookkeeping; not CPU time or fsync latency"
+    },
+    "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+    "complete_lag_samples": 756,
+    "config_path": "configs/kafka-native-poll-tail-reference.json",
+    "counts": {
+      "attempted": 1500000,
+      "completed": 1500000,
+      "duplicate_scores": 0,
+      "enqueue_failed": 0,
+      "expired": 0,
+      "foreign_results": 0,
+      "goodput_completions": 1499877,
+      "input_acknowledged": 1500000,
+      "invalid": 0,
+      "mixed_outcomes": 0,
+      "producer_errors": 0,
+      "scheduled": 1500000,
+      "sent": 1500000,
+      "timely": 1500000,
+      "unsent": 0,
+      "window_completions": 1499877
+    },
+    "cpu": {
+      "scope": "Cumulative process CPU deltas between actual resource samples. Source process includes source, collector, queued writer and local host-context thread. Observer is separate but charged to the SAME source affinity allowance; all workers share their four-logical-CPU allowance. Whole-run samples include setup/warmup/drain/postprocessing; inner samples are strictly within measurement. No boundary interpolation or extrapolation, no quota or exclusive-core claim; RSS maxima are sampled, not hard peaks.",
+      "strictly_inside_measurement": {
+        "all_workers": {
+          "cpu_seconds_delta": 529.765625,
+          "fraction_of_shared_four_logical_cpu_affinity_allowance": 0.22107615458986987,
+          "mean_cpu_core_equivalents": 0.8843046183594795
+        },
+        "end_boundary_gap_ns": 88635800,
+        "first_sample_monotonic_ns": 35339260938800,
+        "last_sample_monotonic_ns": 35938336883900,
+        "measurement_duration_coverage_fraction": 0.9984599085,
+        "observed_span_seconds": 599.0759451,
+        "sample_count": 594,
+        "separate_resource_observer": {
+          "cpu_seconds_delta": 14.546875,
+          "first_cpu_seconds": 3.671875,
+          "last_cpu_seconds": 18.21875,
+          "mean_cpu_core_equivalents": 0.024282188458713327,
+          "pid": 44408,
+          "sampled_max_rss_bytes": 135274496
+        },
+        "source_collector_capture_process": {
+          "cpu_seconds_delta": 784.546875,
+          "first_cpu_seconds": 163.296875,
+          "last_cpu_seconds": 947.84375,
+          "mean_cpu_core_equivalents": 1.3095950211605316,
+          "pid": 40640,
+          "sampled_max_rss_bytes": 3843354624
+        },
+        "source_plus_observer": {
+          "cpu_seconds_delta": 799.09375,
+          "fraction_of_shared_four_logical_cpu_affinity_allowance": 0.33346930240481126,
+          "mean_cpu_core_equivalents": 1.333877209619245
+        },
+        "start_boundary_gap_ns": 835419100,
+        "workers": [
+          {
+            "cpu_seconds_delta": 130.328125,
+            "first_cpu_seconds": 28.03125,
+            "last_cpu_seconds": 158.359375,
+            "mean_cpu_core_equivalents": 0.21754858639541125,
+            "pid": 36944,
+            "sampled_max_rss_bytes": 262889472
+          },
+          {
+            "cpu_seconds_delta": 133.328125,
+            "first_cpu_seconds": 27.96875,
+            "last_cpu_seconds": 161.296875,
+            "mean_cpu_core_equivalents": 0.22255629873061314,
+            "pid": 36636,
+            "sampled_max_rss_bytes": 260145152
+          },
+          {
+            "cpu_seconds_delta": 132.75,
+            "first_cpu_seconds": 27.09375,
+            "last_cpu_seconds": 159.84375,
+            "mean_cpu_core_equivalents": 0.2215912708326836,
+            "pid": 48060,
+            "sampled_max_rss_bytes": 259719168
+          },
+          {
+            "cpu_seconds_delta": 133.359375,
+            "first_cpu_seconds": 26.796875,
+            "last_cpu_seconds": 160.15625,
+            "mean_cpu_core_equivalents": 0.2226084624007715,
+            "pid": 28232,
+            "sampled_max_rss_bytes": 260653056
+          }
+        ]
+      },
+      "whole_sampled_run": {
+        "all_workers": {
+          "cpu_seconds_delta": 639.5625,
+          "fraction_of_shared_four_logical_cpu_affinity_allowance": 0.20969778902429806,
+          "mean_cpu_core_equivalents": 0.8387911560971922
+        },
+        "end_boundary_gap_ns": null,
+        "first_sample_monotonic_ns": 35214989073900,
+        "last_sample_monotonic_ns": 35977470289100,
+        "measurement_duration_coverage_fraction": null,
+        "observed_span_seconds": 762.4812152,
+        "sample_count": 756,
+        "separate_resource_observer": {
+          "cpu_seconds_delta": 18.171875,
+          "first_cpu_seconds": 0.78125,
+          "last_cpu_seconds": 18.953125,
+          "mean_cpu_core_equivalents": 0.02383255434723528,
+          "pid": 44408,
+          "sampled_max_rss_bytes": 135274496
+        },
+        "source_collector_capture_process": {
+          "cpu_seconds_delta": 971.15625,
+          "first_cpu_seconds": 1.046875,
+          "last_cpu_seconds": 972.203125,
+          "mean_cpu_core_equivalents": 1.2736789190868976,
+          "pid": 40640,
+          "sampled_max_rss_bytes": 4493959168
+        },
+        "source_plus_observer": {
+          "cpu_seconds_delta": 989.328125,
+          "fraction_of_shared_four_logical_cpu_affinity_allowance": 0.3243778683585332,
+          "mean_cpu_core_equivalents": 1.2975114734341329
+        },
+        "start_boundary_gap_ns": null,
+        "workers": [
+          {
+            "cpu_seconds_delta": 158.359375,
+            "first_cpu_seconds": 0.921875,
+            "last_cpu_seconds": 159.28125,
+            "mean_cpu_core_equivalents": 0.20768954282822838,
+            "pid": 36944,
+            "sampled_max_rss_bytes": 262889472
+          },
+          {
+            "cpu_seconds_delta": 161.25,
+            "first_cpu_seconds": 0.859375,
+            "last_cpu_seconds": 162.109375,
+            "mean_cpu_core_equivalents": 0.211480619831013,
+            "pid": 36636,
+            "sampled_max_rss_bytes": 260145152
+          },
+          {
+            "cpu_seconds_delta": 159.90625,
+            "first_cpu_seconds": 0.875,
+            "last_cpu_seconds": 160.78125,
+            "mean_cpu_core_equivalents": 0.20971828133242124,
+            "pid": 48060,
+            "sampled_max_rss_bytes": 260169728
+          },
+          {
+            "cpu_seconds_delta": 160.046875,
+            "first_cpu_seconds": 0.828125,
+            "last_cpu_seconds": 160.875,
+            "mean_cpu_core_equivalents": 0.20990271210552966,
+            "pid": 28232,
+            "sampled_max_rss_bytes": 260653056
+          }
+        ]
+      }
+    },
+    "environment": {
+      "capture_scope": "Broker actual Linux-guest cgroups; native host masks declared here and verified per run; no cross-namespace disjointness, idle/exclusive CPU or unobserved-quota claim",
+      "image_digest": "apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f",
+      "path": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\poll-tail-native-reference-environment-v1\\environment-ledger.json",
+      "project": "ctr-reference-5ebee6b3f9",
+      "resources": {
+        "broker": {
+          "cpu_max": "200000 100000",
+          "cpuset_cpus": "0-31",
+          "kind": "cgroup_v2",
+          "memory_max": "2147483648"
+        },
+        "runner": {
+          "cpu_max": null,
+          "host": {
+            "logical_cpus": 32,
+            "physical_cpus_reported": 16,
+            "platform": "Windows-11-10.0.26300-SP0",
+            "processor": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+            "ram_bytes": 66189336576
+          },
+          "kind": "native_host_affinity",
+          "limits_status": "unverified",
+          "memory_max": null,
+          "source_cpu_ids": [
+            8,
+            10,
+            12,
+            14
+          ],
+          "worker_cpu_ids": [
+            0,
+            2,
+            4,
+            6
+          ]
+        }
+      },
+      "sha256": "7a2ff67ac857d94fb2ac0c4cbeba994799151718825880d422cfcd9f0535878e",
+      "volume_name": "ctr-reference-5ebee6b3f9_kafka-data",
+      "volume_retained": true
+    },
+    "environment_result_path": "artifacts/poll-tail-native-reference-environment-v1/result.json",
+    "experiment_path": "artifacts/poll-tail-process-monitor-reference-v1/runs/native-poll-tail-worker4/repeat-00/experiment.json",
+    "gates": {
+      "all_resource_samples_complete": true,
+      "all_source_arrival_checks": true,
+      "all_study_evidence_valid": true,
+      "all_workers_exited_zero": true,
+      "audit_error_free": true,
+      "capture_complete": true,
+      "collector_p99_at_most_250_ms": true,
+      "deadline_success_at_least_99_percent": true,
+      "delivery_accounting_valid": true,
+      "environment_exact_bytes_unchanged": true,
+      "exact_intended_sent_ack_scored_timely_counts": true,
+      "exact_topic_namespace_deleted": true,
+      "experiment_source_unchanged": true,
+      "host_observer_stopped": true,
+      "independent_node_audit_ok": true,
+      "monitor_and_cleanup_error_free": true,
+      "native_roundtrip_passed": true,
+      "owned_broker_stopped": true,
+      "queue_no_rejection_pending_or_live_writer": true,
+      "queue_record_and_byte_conservation": true,
+      "resource_observer_clean": true,
+      "runner_claim_valid": true,
+      "source_arrival_valid": true,
+      "worker_diagnostics_valid": true,
+      "wrapper_source_before_exactly_equals_after": true
+    },
+    "independent_audit": {
+      "actual": {
+        "counts": {
+          "attempted": 1500000,
+          "completed": 1500000,
+          "duplicate_scores": 0,
+          "enqueue_failed": 0,
+          "expired": 0,
+          "foreign_results": 0,
+          "goodput_completions": 1499877,
+          "input_acknowledged": 1500000,
+          "invalid": 0,
+          "mixed_outcomes": 0,
+          "producer_errors": 0,
+          "scheduled": 1500000,
+          "sent": 1500000,
+          "timely": 1500000,
+          "unsent": 0,
+          "window_completions": 1499877
+        },
+        "latency_ms": {
+          "p50": 10.7171,
+          "p95": 41.809,
+          "p99": 59.8112
+        },
+        "missing_acknowledged_ids": [],
+        "rates_per_second": {
+          "attempted": 2500,
+          "completed_in_window": 2499.795,
+          "deadline_valid_goodput": 2499.795,
+          "input_acknowledged_cohort": 2500,
+          "scheduled": 2500,
+          "sent": 2500
+        },
+        "service_deadline_success": 1,
+        "unknown_ack_ids": [],
+        "workload_fulfillment": 1
+      },
+      "diagnostics": {
+        "duplicate_ack_records": 0,
+        "duplicate_expiry_records": 0,
+        "duplicate_source_records": 0,
+        "float_absolute_tolerance": 1e-09,
+        "max_events": 2000000,
+        "trace_lines": 5400000,
+        "unique_ids_including_warmup": 1800000,
+        "unknown_source_ids": []
+      },
+      "error_count": 0,
+      "errors": [],
+      "goodput_population": "timely measured-cohort outcomes observed inside the half-open measurement window",
+      "latency_population": "unique measured-phase scored outcomes observed at collector; expiry excluded",
+      "mismatches": [],
+      "ok": true,
+      "path": "artifacts/poll-tail-native-reference-independent-audit-v1.json",
+      "scope": "Independent streaming source/ACK/result recount; exact safe-integer monotonic timing only. Nanosecond epoch precision/deadline equality, monitor health, authenticity and capacity certification are NOT validated.",
+      "sha256": "069ebac89f47d391d8747ab81cd05b6fe546c555c3e79a491e16061dcd63a3fc",
+      "summary_claim_valid": true
+    },
+    "label": "reference",
+    "latency_ms": {
+      "p50": 10.7171,
+      "p95": 41.809,
+      "p99": 59.8112
+    },
+    "measurement_clock": {
+      "epoch_assumption": "wire auditing assumes stable synchronized producer/worker epoch clocks",
+      "epoch_monotonic_drift_ns": 56600,
+      "measure_end_monotonic_ns": 35938425519700,
+      "measure_start_monotonic_ns": 35338425519700,
+      "paired_end": {
+        "epoch_ns": 1796679851047585900,
+        "monotonic_ns": 35956969545200
+      },
+      "paired_start": {
+        "epoch_ns": 1796679112403508200,
+        "monotonic_ns": 35218325524100
+      },
+      "primary_latency": "same-process monotonic send-to-collector"
+    },
+    "rates_per_second": {
+      "attempted": 2500.0,
+      "completed_in_window": 2499.795,
+      "deadline_valid_goodput": 2499.795,
+      "input_acknowledged_cohort": 2500.0,
+      "scheduled": 2500.0,
+      "sent": 2500.0
+    },
+    "requested_controls": {
+      "audit_buffer_bytes": 1048576,
+      "audit_writer_mode": "queued",
+      "batch_size": 64,
+      "batch_wait_ms": 5,
+      "bootstrap_servers": "127.0.0.1:9094",
+      "bundle": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+      "data": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\data\\criteo-pilot\\records.jsonl",
+      "drain_seconds": 15,
+      "max_records": 2000000,
+      "measure_seconds": 600,
+      "rate": 2500,
+      "resource_monitor_mode": "process",
+      "scoring_mode": "vectorized",
+      "source_cpu_ids": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "source_encoding_mode": "prepared",
+      "source_poll_tail_ns": 500000,
+      "ttl_ms": 250,
+      "warmup_seconds": 120,
+      "worker_cpu_ids": [
+        0,
+        2,
+        4,
+        6
+      ],
+      "workers": 4
+    },
+    "resource_observer": {
+      "affinity": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "cleanup_errors": [],
+      "cost_scope": "Separate observer process CPU/RSS is recorded in sampler rows/final status; shares the source allowance, no added CPU budget. Startup inherited mask is observed, not proof all prior imports were pinned.",
+      "created_at": 1796679108.358389,
+      "exitcode": 0,
+      "expected_source_hashes": {
+        "experiment.py": "9d08878319b7956d65d86749c400d286b4446f5424d9532404435c7d527ddc71",
+        "resource_observer.py": "bfbdd24953fe77aa791d1eccce342b6a7a0977cf72723e43983289e5402aa788"
+      },
+      "final": {
+        "affinity": [
+          8,
+          10,
+          12,
+          14
+        ],
+        "complete_lag_samples": 756,
+        "created_at": 1796679108.358389,
+        "error_count": 0,
+        "errors": [],
+        "errors_omitted": 0,
+        "format_version": 1,
+        "inherited_affinity": [
+          8,
+          10,
+          12,
+          14
+        ],
+        "kind": "final",
+        "observer": {
+          "cpu_seconds": 18.96875,
+          "pid": 44408,
+          "rss_bytes": 135045120
+        },
+        "pid": 44408,
+        "sample_count": 756,
+        "sampler_override": false,
+        "source_hashes": {
+          "experiment.py": "9d08878319b7956d65d86749c400d286b4446f5424d9532404435c7d527ddc71",
+          "resource_observer.py": "bfbdd24953fe77aa791d1eccce342b6a7a0977cf72723e43983289e5402aa788"
+        },
+        "stopped_cleanly": true
+      },
+      "forced_termination": false,
+      "inherited_affinity": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "mode": "process",
+      "owned_spawn_pid": 44408,
+      "pid": 44408,
+      "ready": {
+        "affinity": [
+          8,
+          10,
+          12,
+          14
+        ],
+        "complete_lag_samples": 1,
+        "created_at": 1796679108.358389,
+        "error_count": 0,
+        "errors": [],
+        "errors_omitted": 0,
+        "format_version": 1,
+        "inherited_affinity": [
+          8,
+          10,
+          12,
+          14
+        ],
+        "kind": "ready",
+        "pid": 44408,
+        "sample_count": 1,
+        "sampler_override": false,
+        "source_hashes": {
+          "experiment.py": "9d08878319b7956d65d86749c400d286b4446f5424d9532404435c7d527ddc71",
+          "resource_observer.py": "bfbdd24953fe77aa791d1eccce342b6a7a0977cf72723e43983289e5402aa788"
+        }
+      },
+      "requested_mask": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "sampler_override": false,
+      "source_identity": {
+        "created_at": 1796679103.2746289,
+        "pid": 40640
+      },
+      "startup_duration_ns": 828381700,
+      "unreaped": false,
+      "worker_identities": [
+        {
+          "created_at": 1796679104.0765898,
+          "pid": 36944
+        },
+        {
+          "created_at": 1796679104.0813196,
+          "pid": 36636
+        },
+        {
+          "created_at": 1796679104.0887816,
+          "pid": 48060
+        },
+        {
+          "created_at": 1796679104.094527,
+          "pid": 28232
+        }
+      ]
+    },
+    "resource_samples": 756,
+    "runtime": {
+      "executable": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\.venv\\Scripts\\python.exe",
+      "implementation": "CPython",
+      "librdkafka": "2.16.0",
+      "packages": {
+        "confluent-kafka": "2.16.2",
+        "numpy": "2.5.5",
+        "psutil": "7.2.2",
+        "pyarrow": "23.0.1",
+        "scikit-learn": "1.9.1",
+        "scipy": "1.18.1",
+        "xgboost": "3.4.1"
+      },
+      "platform": "Windows-11-10.0.26300-SP0",
+      "python": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]"
+    },
+    "service_deadline_success": 1.0,
+    "source_encoding": {
+      "cache_budget_bytes": 268435456,
+      "cache_bytes": 22176709,
+      "mode": "prepared",
+      "prepared_rows": 40000,
+      "scope": "Immutable normalized feature bytes only; IDs/deadlines encoded per occurrence before enqueue"
+    },
+    "source_file_sha256": {
+      "ctr_platform/__init__.py": "bdeb35797af0a313a6cf29addc87f8693851e0f8a38710dc02faba62889dbda7",
+      "ctr_platform/__main__.py": "eb3eeb9c0f61b4275261cbdd79e56d5071c92f482ef719ac7abb99b2110236b9",
+      "ctr_platform/accounting.py": "e4a2c1db47af110422c8ed24ed8a9d53c7036237b0504bdd9e3fd49ee6f91215",
+      "ctr_platform/acquire.py": "9f2ca598c6399e81a485e0af29548a055af47046ce935e5bf92f649cf871e324",
+      "ctr_platform/analysis.py": "1372c2ab4271d3d3d7b2682436b9ef3f400577734c74dc31fdd2e78c8418d7b7",
+      "ctr_platform/api.py": "24d529a5985067a21fd90aa833703aabb19ee93e899d539df7271aed41d737af",
+      "ctr_platform/arrival.py": "16f264df721f87da5cbe635efbdb93d787e0dc2d2f6ff99c2d633c3f12155f0d",
+      "ctr_platform/artifacts.py": "9480e5dece2b01b24915322e0f2947fea2aeda675bb015ea74f9d764e6d83cf7",
+      "ctr_platform/benchmark.py": "f55a612cd73288ae539d262f3383e2f664d563a8cac11b6a402060075e24038a",
+      "ctr_platform/bidding.py": "ad32e014b1b3967c45813d31e0b26fd8a9b423012d409847900d6633d5cb71dd",
+      "ctr_platform/capture_attribution.py": "334ee0c69d168a899835b996cf802a8e4a80977f50da877941613d892112baca",
+      "ctr_platform/capture_benchmark.py": "416fdba606904c1f3516d29c948d3ddfef99a8f04ea3fa7b6034340a02dae5a2",
+      "ctr_platform/cli.py": "3a0546607cebed9963a93f2da39e6d762e10c7bd84871c9d50a4304e1a932130",
+      "ctr_platform/clock_diagnostic.py": "cc3be894c6639a05ca0ca3cf917e9083102ee75a12e124a540021624482dbcb1",
+      "ctr_platform/collector.py": "202cc96e80ad5bc89d3b759f17bf38669518c60d04cb1d3c932cf7c5cfeb6130",
+      "ctr_platform/data.py": "ed2cb1bc80afb2330a77a145dc7eda72ab9f7c280d71533719fc54b577747734",
+      "ctr_platform/environment_ledger.py": "ddf8cc50a962815f49873af7600632bca5b210816d5f1d4405f942e3e9749960",
+      "ctr_platform/evaluation.py": "5e1774df9636f973df23ea0738016e28f68af8ef7bd54916eb005b66dd29354e",
+      "ctr_platform/experiment.py": "9d08878319b7956d65d86749c400d286b4446f5424d9532404435c7d527ddc71",
+      "ctr_platform/features.py": "935d28209e5b712552193370577a1856f1976ed4cd2062c95842b4b5da03009d",
+      "ctr_platform/kafka.py": "bd9430193386bd8a2c0458b9ac7b4c65a3662b43d5d18600330631c0077d7b06",
+      "ctr_platform/ml_experiment.py": "4010c27d3e9ace5563ad9395779e93a847d6304eca4e4b7f2af4b969fc6da4c8",
+      "ctr_platform/model.py": "46822c3aab4427cbdacd31e31363ddec40f2c184ee03ef220421c4803ba306b3",
+      "ctr_platform/resource_observer.py": "bfbdd24953fe77aa791d1eccce342b6a7a0977cf72723e43983289e5402aa788",
+      "ctr_platform/sampling.py": "07e39cb2e274dcdb253a3de95a3a6c13daaa1e49b2091202cd9fab5f450657ee",
+      "ctr_platform/store.py": "fc2c43c6c6873ba6f1a075b1164761ef49fb1ccbd5dcf928d0df0122cf2dcd44",
+      "ctr_platform/study.py": "bd81e02ffe6bf8d224732eaa38ab0544a34631bde62cb2c3c52c9cc05ea1e26f",
+      "ctr_platform/telemetry.py": "686844a19ed3a48123514c70ae165a1875e21c64e338d85f6d53040200d02d15",
+      "ctr_platform/trace_diagnostics.py": "dd9e7f8c996819247f446c0d059e6d51bfc35ad8d28b65aca00f744becf0d1d3",
+      "ctr_platform/trace_io.py": "60d3f7e54d48f17849ffff63c9e5909d96ad69d93413ed0504278974bf6b73a9",
+      "ctr_platform/training.py": "f43abfa8b4b0f47ca78d878de029f7c96a5be1de2393272312dd4c82b99d758f",
+      "ctr_platform/wire.py": "74becb8268a3871de7104b368759786f2c85dc30e4e46170cc446a553015d427",
+      "ctr_platform/worker.py": "0c76e42799b79c95cf4b93f15798252ee5181627f37dce7a7ea6a1c344498694",
+      "pyproject.toml": "74fc992f03d2b3e6e8f5630e57b4a7c2ee9bbc76c16e3b0804610292510f2e54",
+      "uv.lock": "6acdbfdd41172b7fe9e349bbc6f3a68d470290bbe0bf7aaf4da393c5cf61f570"
+    },
+    "source_records": 40000,
+    "source_repeat_factor": 45.0,
+    "source_sha256": "9398361a3454c19852515b5c8e605f02bf0c28eeaf026bb5cd0a70ff0a511d6e",
+    "study_status_path": "artifacts/poll-tail-process-monitor-reference-v1/study_status.json",
+    "warmup": {
+      "scheduled": 300000,
+      "sent": 300000
+    },
+    "worker_diagnostics_valid": true,
+    "worker_exits": [
+      {
+        "actual_exited": true,
+        "launcher_pid": 44864,
+        "pid": 36944,
+        "returncode": 0
+      },
+      {
+        "actual_exited": true,
+        "launcher_pid": 13428,
+        "pid": 36636,
+        "returncode": 0
+      },
+      {
+        "actual_exited": true,
+        "launcher_pid": 14544,
+        "pid": 48060,
+        "returncode": 0
+      },
+      {
+        "actual_exited": true,
+        "launcher_pid": 33068,
+        "pid": 28232,
+        "returncode": 0
+      }
+    ],
+    "workload_fulfillment": 1.0
+  },
+  "retained_failed_audit_invocation": {
+    "error": {
+      "errors": [
+        "ENOENT: no such file or directory, open 'C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\poll-tail-process-monitor-diagnostic-v1\\runs\\native-poll-tail-worker4\\repeat-00\\observations.jsonl'"
+      ],
+      "mismatches": [],
+      "ok": false,
+      "scope": "Independent streaming source/ACK/result recount; exact safe-integer monotonic timing only. Nanosecond epoch precision/deadline equality, monitor health, authenticity and capacity certification are NOT validated."
+    },
+    "explanation": "Controller first supplied a nonexistent trace path without /measurement/. Corrected file-path-only invocation is v2. No workload was rerun, replaced or selected away.",
+    "path": "artifacts/poll-tail-native-independent-audit-v1.json",
+    "sha256": "6b9027dc5569753ec859a53ef2c34da999e1417014004b231ffadf8db016efb2"
+  },
+  "scope": "One qualified 120-second pilot followed by the predeclared 600-second native reference at 2500 offered starts/s with the existing 25-tree pilot bundle. Finite-run evidence only: not a paired optimisation effect, maximum-capacity estimate, 400-tree qualification, new ML fitting/evaluation or global real-time guarantee.",
+  "status": "passed",
+  "validation": {
+    "benchmark_sha256": "f55a612cd73288ae539d262f3383e2f664d563a8cac11b6a402060075e24038a",
+    "branch_coverage_percent": 90.31,
+    "changed_source_paths": [],
+    "environment_ledger_sha256": "ddf8cc50a962815f49873af7600632bca5b210816d5f1d4405f942e3e9749960",
+    "manifest_sha256": "dcca8f8bda4e526778db8eb0b79592096bf8aee5a6b24bec4b6e3c8fbb7aa23d",
+    "pytest_elapsed_seconds": 88.62,
+    "pytest_tests": 541,
+    "ruff_check": "passed",
+    "ruff_format_check": "71 files already formatted",
+    "scope": "Full test-suite result only; not a throughput or ML result",
+    "source_files": 95,
+    "status": "passed",
+    "validation_broker": "ctr-reference-a6b7754394",
+    "validation_broker_stopped": true
+  }
+}

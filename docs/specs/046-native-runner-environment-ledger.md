@@ -1,8 +1,8 @@
 # Spec 046: truthful native-runner environment evidence
 
-Status: proposed while the predeclared long reference is running. Documentation
-only: no implementation, environment capture or changes to that run are implied.
-Implementation and tests must wait until the reference closes.
+Status: implemented after the earlier process-observer reference closed, with
+pure-validator and controller-binding acceptance tests. The proposal preceded
+implementation; no new ledger was inserted into historical runs.
 
 ## Problem and scope
 
@@ -17,7 +17,7 @@ inference threads, observer work, clocks, pacing, phases, accounting and all
 acceptance gates unchanged. This is provenance validation, not an authenticator,
 a host-idleness test or a new performance result.
 
-## Proposed format 2
+## Format 2
 
 Retain `format_version`, exact `bootstrap_servers`, actual pinned `image_digest`,
 nonempty resolved `compose_configuration`, and preserved original capture fields.

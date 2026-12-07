@@ -94,8 +94,11 @@ jobs, with 299,980 timely results (99.9933%), conditional p99 68.298 ms, no
 monitoring errors, and all declared arrival-fidelity checks passing. It retained
 265 complete lag samples. Its verified observer inherited and used the same
 four-CPU source mask, exited normally, and reported 7.828125 lifetime CPU seconds
-and 134,598,656 bytes RSS. The ten-minute reference was **still running when this
-guide was written**; the pilot alone is not a sustained-capacity certificate.
+and 134,598,656 bytes RSS. The subsequent
+[ten-minute reference and queued follow-up](results/PROCESS_MONITOR_REFERENCE.md)
+met their sent-cohort deadline SLO but failed source controls. The pilot alone
+is not a sustained-capacity certificate; changing observer placement did not
+resolve every input-pacing and capture issue.
 
 The [prior latched-source diagnostic](results/LATCHED_SOURCE_DIAGNOSTIC.md)
 motivated placement isolation: source gaps coincided with pre-lag process-stat
