@@ -1,9 +1,16 @@
-# Bounded ML follow-up: predeclared, not yet trained
+# Bounded ML follow-up: frozen protocol and completed execution
+
+**Executed:** the expanded 800k-row study and one 300k-row future evaluation are
+complete. See [results and limitations](results/EXPANDED_ML.md). The user explicitly
+advanced offline evaluation before serving certification; this changed sequencing,
+not data selection, grid, seed, budget or held-out-test rules. The frozen manifest
+retains its historical predeclared status and original checksum deliberately.
 
 The [frozen manifest](../configs/ml-followup-protocol.json) selects **800,000 rows**
-from sixteen named shards at the same pinned official Criteo revision. On
-2026-12-06 only public file metadata was fetched to select paths and checksums:
-**no new feature rows or final-test labels were downloaded or inspected**.
+from sixteen named shards at the same pinned official Criteo revision. At
+protocol freeze only public file metadata was fetched to select paths/checksums;
+no outcome summaries informed that selection. Subsequent authorized execution
+acquired the exact declared files and sampled rows without changing the protocol.
 Selected full-file downloads total **739,182,569 bytes**. Their actual row counts
 must support the fixed sample size; insufficient shards cause a visible protocol
 failure, not outcome-driven replacement.
@@ -46,25 +53,16 @@ Criteo documents unequal class subsampling and undisclosed feature semantics.
 Calibration here concerns the released sample, not population CTR or real auction
 revenue. See the [official source description](https://ailab.criteo.com/download-criteo-1tb-click-logs-dataset/).
 
-## Execution dependency
+## Implemented execution
 
-First establish trustworthy serving and a stable reference configuration using
-the current immutable 25-tree bundle. The [manifest sampler](../ctr_platform/sampling.py)
-and [Spec 029](specs/029-manifest-sampling.md) are now implemented and tested on
-tiny local Parquet fixtures. They reuse source downloading/checksums/canonical
-conversion, select original row indices before Python row conversion and seal
-immutable provenance. **The real follow-up corpus has not been acquired**; the
-development trial controller and final evaluation remain unimplemented.
+The shared [sampler](../ctr_platform/sampling.py), development-only
+[training](../ctr_platform/training.py), sealed [controller](../ctr_platform/ml_experiment.py)
+and [temporal evaluation](../ctr_platform/evaluation.py) implement specs 029 and
+032–034. The complete real experiment ran with all 15 trials and final-test access
+only after native export, calibration-example HTTP parity and selection completion.
+Reproduction commands and exact numerical evidence are in the [report](results/EXPANDED_ML.md).
 
-After the serving prerequisite, the executable acquisition command is:
-
-```shell
-python -m ctr_platform sample --manifest configs/ml-followup-protocol.json --output data/criteo-followup-v1 --max-source-bytes 1000000000
-```
-
-Use the configured locked interpreter. This command performs the declared network
-download when invoked; it is not part of the default tests. Keep final outcomes
-inaccessible to tuning and implement the trial controller separately.
-Every changed bundle needs offline/API/Kafka parity and new serving measurements.
-Old throughput must not be transferred to a larger model. An optional small
-development-selected quality–latency frontier follows, not a broad model sweep.
+Test outcomes are now known. Any additional C/rounds/predictor selection using
+them makes these development observations and needs a newly predeclared unused
+holdout for confirmation. The selected 400-tree bundle still needs its own serving
+measurement: old 25-tree throughput must not be transferred to it.

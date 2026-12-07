@@ -13,12 +13,24 @@ from ctr_platform.data import (
     SplitPlan,
     load_dataset,
     parse_timestamp,
+    validate_development_splits,
     validate_feature_names,
     validate_splits,
 )
 
 
 class DataTests(unittest.TestCase):
+    def test_development_validation_needs_no_test_period_and_preserves_overlap_guards(self):
+        from tests.support import fixture_splits
+
+        development = {name: rows for name, rows in fixture_splits().items() if name != "test"}
+        validate_development_splits(development)
+        with self.assertRaises(ValueError):
+            validate_development_splits(fixture_splits())
+        development["calibrate"] = development["tune"]
+        with self.assertRaises(ValueError):
+            validate_development_splits(development)
+
     def setUp(self) -> None:
         self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

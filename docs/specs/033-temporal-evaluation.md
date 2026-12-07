@@ -1,0 +1,22 @@
+# Spec 033: frozen temporal quality evaluation and conditional shard uncertainty
+
+Status: specified before follow-up outcomes are inspected. Tests use synthetic records only.
+
+## Scope and interface
+
+`evaluate_temporal(records, predictions, *, baseline="logistic_regression")` evaluates already-frozen, aligned predictions. It does not fit, select, calibrate, read dataset files, call inference or authorize reuse of final labels. The orchestrator owns the once-only final-test gate. `render_evaluation(report, output_dir)` explicitly exports standalone reliability/support and daily loss-difference figures; plotting does not run on import.
+
+## Requirements
+
+- **INPUT-1:** Require a nonempty chronological list of Record objects with unique event IDs. Canonical IDs are `criteo/day/filename.parquet/original_row_index`; their day must equal the UTC record day and row index must be canonical nonnegative decimal notation. Do not sort labels independently of predictions or invent shard identities from feature values.
+- **INPUT-2:** Require the named baseline and nonblank model names. Validate every aligned probability array and binary label through the shared training metric helpers. Reject empty, non-1D, wrong-length, boolean/nonbinary labels, nonfinite or out-of-range predictions. Do not copy a different clipping rule into this evaluator.
+- **METRIC-1:** Call shared `training.evaluate` for pooled, per-day and per-source-shard log loss, ROC-AUC, average precision, Brier score, prevalence and calibration bins. Retain support/counts and positive/negative counts. One-class slices remain visible; undefined ranking metrics are null according to the shared metric contract. Empty bins do not become fabricated observations.
+- **PAIR-1:** Compute paired per-record log-loss differences through shared `binary_log_losses`, using candidate minus tuned-LR baseline (positive means candidate worse). Publish pooled, per-day and per-shard differences. If both `xgboost` and `xgboost_raw` are supplied, separately report calibrated minus raw differences. Never require a positive gain or a particular percentage.
+- **BOOT-1:** Freeze 2,000 whole-shard resampling draws, seed 20261206, NumPy default_rng, percentile endpoints 2.5/97.5 with linear quantile interpolation. Sort canonical shard keys before assigning draw indices. Each draw samples K of the observed K shards with replacement, applying the same multiplicity to paired candidate/reference losses. Recreate the same deterministic draw matrix for each slice/contrast. Pool selected shard loss sums/counts; do not sample individual requests.
+- **BOOT-2:** The final planned pool contains six selected 50,000-row shards across three future-labelled days. Equal sizes give equal shard weight; the implementation remains row-weighted for explicitly unequal synthetic/support cases. A single-shard slice has no cluster interval (null). Day slices with two shards expose their tiny cluster support. Intervals are conditional empirical selected-shard resampling summaries, not population/generalization confidence guarantees, temporal drift coverage, model-training uncertainty or proof that selected shards are independent.
+- **REPORT-1:** Return `support`, `pooled`, `by_day`, `by_shard`, `comparisons`, `calibration_comparison`, and `uncertainty_protocol`. Each group retains support and metrics; each contrast retains reference/direction, mean paired loss difference, support and conditional shard-bootstrap CI. Keep all models, days and shards, including unfavourable/one-class outcomes.
+- **PLOT-1:** Optional Matplotlib rendering writes reliability with explicit bin support and daily candidate-minus-baseline log-loss differences as SVG/PNG. Empty bins are omitted, not interpreted as zero CTR. Existing output directories are refused; stage the complete figure set and publish by directory rename. No automatic final-data plotting or test-driven selection occurs.
+
+## Acceptance
+
+Synthetic fixtures verify known loss/sign, exact day/shard support, deterministic cluster intervals, invariance to replicating rows within unchanged shards (not IID request bootstrapping), a one-shard null interval, one-class ranking support, malformed alignment/identity rejection and explicit figure publication/no overwrite. The original 12% reliability statement remains unsupported; this module does not manufacture a result or establish an admissions outcome.

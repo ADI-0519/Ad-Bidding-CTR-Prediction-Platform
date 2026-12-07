@@ -1,5 +1,34 @@
 # Development progress
 
+## 2026-12-06: expanded ML evaluation completed
+
+The user advanced this offline study before serving certification. The original
+protocol/sample hash remains `cccaa485fcdc4e18207fd5796b981e3a0896b5ee13b3e19cadcd432093f02914`.
+All 16 pinned shards were verified and 800,000 label-independently sampled records
+prepared. Three LR and twelve XGBoost trials completed with no discarded failures;
+selection/calibration used 500,000 development rows and 770.03 process-CPU seconds.
+Exactly one final generation-scoped evaluation used 300,000 future rows.
+
+[Results](results/EXPANDED_ML.md) include every trial, per-day/shard metrics,
+supported reliability diagrams, six-shard paired conditional bootstrap intervals
+and exact selection/data/model/code hashes. Point differences are small and their
+intervals cross zero; fixed sigmoid calibration has mixed temporal effects. Search
+boundaries and the lack of retraining/population uncertainty remain explicit.
+The 400-tree bundle has no transferred serving-capacity claim.
+
+Specs 032–034 split fit/tune/calibration from final evaluation, anchor exact
+selection bytes and hash the same role bytes parsed. Native and API paths share
+scoring logic; cached CSR scoring avoids repeated trial hashing. Schema fitting
+now validates values without constructing a spare full sparse matrix. Red phases
+were observed for missing modules/helpers, unused-hashing regression and CLI
+interfaces; mutation/failure/re-evaluation guards are covered by local fixtures.
+
+Full local validation: **350 passed + 516 subtests**, actual Kafka included,
+**90.32% combined line/branch coverage**. Ruff lint/format pass on 59 Python files.
+The published implementation baseline's GitHub Windows and Linux/Kafka checks
+passed; the new feature PR's checks are tracked separately. Real-data/model caches
+remain ignored; only source, computed reports and figures are committed.
+
 ## 2026-12-06: current tested checkpoint — specs 023–031
 
 Current production fingerprint:

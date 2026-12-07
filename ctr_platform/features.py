@@ -58,7 +58,10 @@ class FeatureEncoder:
                 )
             schema[name] = "numeric" if "numeric" in kinds else "categorical"
         encoder = cls(schema, n_features)
-        encoder.transform(rows)
+        # Schema fitting must validate values, not allocate and discard a full
+        # hashed matrix that the training caller immediately constructs again.
+        for row in rows:
+            encoder.validate_row(row)
         return encoder
 
     def _validated_values(self, row: FeatureRow):
