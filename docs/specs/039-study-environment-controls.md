@@ -1,0 +1,19 @@
+# Spec 039: explicit study comparison controls
+
+Status: specified before implementation; synthetic acceptance tests precede the guard change. Date: 2026-12-07.
+
+## Scope
+
+[Study analysis](../../ctr_platform/analysis.py) must not present matching model/data/code identities as sufficient evidence that different machines, runtimes, CPU allocations or broker profiles are comparable. This increment changes analysis only. It does not run experiments, discover hardware, inspect Docker, alter predictions or relax source/SLO gates.
+
+## Contract
+
+- **SHARED-1:** Every run's `experiment.requested` must explicitly match the shared plan's `warmup_seconds`, `measure_seconds`, `drain_seconds`, `ttl_ms`, `max_records`, `source_cpu_ids`, `worker_cpu_ids` and `bootstrap_servers`. Missing plan or actual fields are unknown, not silently reconstructed. CPU masks compare as sets of distinct nonnegative integer IDs; `null` remains an explicitly unrestricted mask. Boolean values cannot masquerade as numeric phases or CPU IDs.
+- **CASE-1:** Rate, worker count, batch size, batch wait, scoring mode, audit writer mode and audit buffer size match each run's own case, with the existing study-controller defaults for optional case fields. A declared `per_record` baseline and `vectorized` treatment are allowed to differ. Worker-count differences are likewise legitimate when declared. Do not require intended treatment fields to be equal across the pair.
+- **ENV-1:** Comparable runs require explicit `experiment.runtime.python`, `platform`, `packages` and `librdkafka`. String fields must be nonempty; packages must be a nonempty mapping of nonempty package-name/version strings. Compare those fields exactly and ignore the interpreter's executable path. Require a positive integer `experiment.partitions` and a 64-hex-digit `experiment.broker_environment_sha256`; normalize only the checksum's hexadecimal letter case. The run fingerprint must also match the explicit `plan.config.broker_environment_sha256` frozen before execution; consistent replacement across every run does not replace the plan. The fingerprint must come from the experiment's independently captured broker evidence, not from this analyzer. Matching fingerprints do not independently prove freshness, idle-host conditions or correct resource isolation.
+- **PAIR-1:** Model, workload, code and normalized environment controls must agree across a valid pair. All shared/case controls must also agree with the plan. Report the precise mismatched or missing control names. Unknown/malformed environment evidence invalidates comparison eligibility without raising an exception or discarding available finite metrics. Preserve the original measurement-audit flag separately from analysis validity.
+- **EVID-1:** Report distinct recorded control values and whether controls are known and consistent across the entire scheduled study. Any unknown or inconsistent required control prevents complete comparative evidence. Retain every scheduled run, including historical artifacts missing new metadata, in descriptive summaries and paired numeric differences. Keep invalid pair counts and reasons visible; do not silently filter to a favorable subset or rewrite old artifacts.
+
+## Acceptance
+
+[Synthetic summary tests](../../tests/test_analysis.py) must demonstrate: a correctly declared per-record/vectorized contrast remains eligible even with different executable paths; reordered equal CPU masks remain equivalent; mismatched phases, TTL, record budgets, CPU masks and endpoints invalidate the affected run; runtime/package/broker/partition differences invalidate paired comparisons; and absent/malformed historical metadata retains goodput and audit status but is explicitly unknown. Existing run-level statistics, resource-window checks and inclusion of invalid observations must remain unchanged. These tests establish analysis behavior, not measured performance.

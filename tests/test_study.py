@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import ctr_platform.kafka as kafka
+from ctr_platform.artifacts import file_sha256
 from ctr_platform.kafka import TopicSet
 from ctr_platform.study import build_schedule, run_study
 
@@ -66,6 +67,88 @@ class StudyTests(unittest.TestCase):
             )
             self.assertEqual({item["repeat"] for item in block}, {repeat})
         self.assertEqual(len({item["relative_output"] for item in first}), 15)
+
+    def test_broker_environment_path_is_validated_frozen_and_passed_to_each_run(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            evidence = {
+                "format_version": 1,
+                "bootstrap_servers": "127.0.0.1:9092",
+                "image_digest": "sha256:" + "a" * 64,
+                "compose_configuration": {"services": {"kafka": {}}},
+                "resources": {
+                    role: {
+                        "cpuset_cpus": "0-3",
+                        "cpu_max": "200000 100000",
+                        "memory_max": "2147483648",
+                    }
+                    for role in ("broker", "runner")
+                },
+            }
+            broker = root / "broker.json"
+            broker.write_text(json.dumps(evidence))
+            config["broker_environment_path"] = str(broker)
+            config["cleanup_topics_after_run"] = False
+            path = root / "config.json"
+            path.write_text(json.dumps(config))
+            with patch(
+                "ctr_platform.study.run_experiment",
+                return_value={
+                    "claim_valid": True,
+                    "experiment": {"broker_environment_sha256": file_sha256(broker)},
+                },
+            ) as run:
+                run_study(path, root / "study")
+            self.assertTrue(
+                all(
+                    call.kwargs["broker_environment_path"] == broker.resolve()
+                    for call in run.call_args_list
+                )
+            )
+            plan = json.loads((root / "study/plan.json").read_text())
+            self.assertEqual(str(broker.resolve()), plan["config"]["broker_environment_path"])
+
+    def test_changed_broker_capture_is_a_failed_scheduled_case_not_a_new_frozen_control(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            broker = root / "broker.json"
+            evidence = {
+                "format_version": 1,
+                "bootstrap_servers": "127.0.0.1:9092",
+                "image_digest": "sha256:" + "a" * 64,
+                "compose_configuration": {"services": {"kafka": {}}},
+                "resources": {
+                    role: {
+                        "cpuset_cpus": "0-3",
+                        "cpu_max": "200000 100000",
+                        "memory_max": "2147483648",
+                    }
+                    for role in ("broker", "runner")
+                },
+            }
+            broker.write_text(json.dumps(evidence))
+            initial_hash = file_sha256(broker)
+            config.update(broker_environment_path=str(broker), cleanup_topics_after_run=False)
+            path = root / "config.json"
+            path.write_text(json.dumps(config))
+
+            def changed_after_first_run(*_args, **_kwargs):
+                broker.write_text(json.dumps({**evidence, "new_capture": True}))
+                return {
+                    "claim_valid": True,
+                    "experiment": {"broker_environment_sha256": initial_hash},
+                }
+
+            with patch(
+                "ctr_platform.study.run_experiment", side_effect=changed_after_first_run
+            ) as run:
+                status = run_study(path, root / "study")
+            self.assertEqual(1, run.call_count)
+            self.assertEqual(3, status["failed"])
+            self.assertFalse(status["all_evidence_valid"])
+            self.assertTrue(all("broker" in row["error"].lower() for row in status["runs"][1:]))
 
     def test_failed_runs_remain_in_schedule_and_do_not_hide_later_cases(self):
         with tempfile.TemporaryDirectory() as temporary:

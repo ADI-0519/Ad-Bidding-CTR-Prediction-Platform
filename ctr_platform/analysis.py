@@ -7,7 +7,8 @@ from statistics import mean, median, stdev
 
 from scipy.stats import t
 
-from ctr_platform.artifacts import file_sha256, write_json
+from ctr_platform.artifacts import canonical_json, file_sha256, write_json
+from ctr_platform.benchmark import validate_limits
 
 
 def _finite(value: object) -> float | None:
@@ -157,24 +158,150 @@ def _resources(path: Path, summary: dict) -> dict:
     return result
 
 
-_CONTROL_FIELDS = ("bundle_id", "source_sha256", "source_tree_sha256")
+_IDENTITY_FIELDS = ("bundle_id", "source_sha256", "source_tree_sha256")
+_RUNTIME_FIELDS = ("python", "platform", "packages", "librdkafka")
+_CONTROL_FIELDS = (*_IDENTITY_FIELDS, "runtime", "partitions", "broker_environment_sha256")
+_COMMON_FIELDS = ("warmup_seconds", "measure_seconds", "drain_seconds", "ttl_ms", "max_records")
+_ALLOCATION_FIELDS = ("source_cpu_ids", "worker_cpu_ids", "bootstrap_servers")
+_CASE_DEFAULTS = {
+    "batch_wait_ms": 5,
+    "scoring_mode": "vectorized",
+    "audit_writer_mode": "shared",
+    "audit_buffer_bytes": 8192,
+}
+
+
+def _present_control(name: str, value: object) -> bool:
+    if name in _IDENTITY_FIELDS:
+        return isinstance(value, str) and bool(value.strip())
+    return value is not None
 
 
 def _controls_known(run: dict) -> bool:
-    return all(
-        isinstance(run.get(name), str) and bool(run[name].strip()) for name in _CONTROL_FIELDS
+    return run.get("comparison_controls_valid") is True and all(
+        _present_control(name, run.get(name)) for name in _CONTROL_FIELDS
     )
 
 
-def _same_controls(left: dict, right: dict) -> bool:
-    return (
-        _controls_known(left)
-        and _controls_known(right)
-        and all(left[name] == right[name] for name in _CONTROL_FIELDS)
-    )
+def _control_inventory(runs: list[dict]) -> tuple[dict, bool, bool]:
+    controls = {}
+    for name in _CONTROL_FIELDS:
+        # Canonical keys allow recorded runtime dictionaries to be deduplicated
+        # without treating package insertion order as a different environment.
+        values = {
+            json.dumps(row[name], sort_keys=True): row[name]
+            for row in runs
+            if _present_control(name, row.get(name))
+        }
+        controls[name] = [values[key] for key in sorted(values)]
+    unknown = not runs or any(not _controls_known(row) for row in runs)
+    consistent = not unknown and all(len(values) == 1 for values in controls.values())
+    return controls, unknown, consistent
 
 
-def _read_run(root: Path, entry: dict, case: dict) -> dict:
+def _comparison_errors(left: dict, right: dict) -> list[str]:
+    errors = [
+        f"{role} comparison controls are incomplete or do not match the plan"
+        for role, run in (("baseline", left), ("treatment", right))
+        if run.get("comparison_controls_valid") is not True
+    ]
+    for name in _CONTROL_FIELDS:
+        if not _present_control(name, left.get(name)) or not _present_control(
+            name, right.get(name)
+        ):
+            errors.append(f"{name} is missing or invalid in one or both paired runs")
+        elif name == "runtime":
+            for field in _RUNTIME_FIELDS:
+                if left[name][field] != right[name][field]:
+                    errors.append(f"runtime.{field} differs between paired runs")
+        elif left[name] != right[name]:
+            errors.append(f"{name} differs between paired runs")
+    return errors
+
+
+def _normalized_sha256(value: object) -> str | None:
+    if (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(character in "0123456789abcdefABCDEF" for character in value)
+    ):
+        return value.lower()
+    return None
+
+
+def _environment_controls(metadata: dict, errors: list[str]) -> dict:
+    result = {"runtime": None, "partitions": None, "broker_environment_sha256": None}
+    runtime = metadata.get("runtime")
+    normalized = {}
+    for field in _RUNTIME_FIELDS:
+        value = runtime.get(field) if isinstance(runtime, dict) else None
+        if field == "packages":
+            valid = (
+                isinstance(value, dict)
+                and bool(value)
+                and all(
+                    isinstance(name, str)
+                    and bool(name.strip())
+                    and isinstance(version, str)
+                    and bool(version.strip())
+                    for name, version in value.items()
+                )
+            )
+        else:
+            valid = isinstance(value, str) and bool(value.strip())
+        if valid:
+            normalized[field] = value
+        else:
+            errors.append(f"runtime.{field} is missing or invalid")
+    if len(normalized) == len(_RUNTIME_FIELDS):
+        result["runtime"] = normalized
+    partitions = metadata.get("partitions")
+    if type(partitions) is int and partitions > 0:
+        result["partitions"] = partitions
+    else:
+        errors.append("partitions is missing or invalid")
+    fingerprint = _normalized_sha256(metadata.get("broker_environment_sha256"))
+    if fingerprint is not None:
+        result["broker_environment_sha256"] = fingerprint
+    else:
+        errors.append("broker_environment_sha256 is missing or invalid")
+    return result
+
+
+def _matches_planned(name: str, actual: object, expected: object) -> bool:
+    if name == "bootstrap_servers":
+        return (
+            isinstance(actual, str)
+            and bool(actual.strip())
+            and isinstance(expected, str)
+            and bool(expected.strip())
+            and actual == expected
+        )
+    if name in ("source_cpu_ids", "worker_cpu_ids"):
+
+        def mask(value):
+            if value is None:
+                return None
+            if (
+                not isinstance(value, list)
+                or not value
+                or any(type(cpu) is not int or cpu < 0 for cpu in value)
+                or len(set(value)) != len(value)
+            ):
+                raise ValueError("invalid CPU mask")
+            return sorted(value)
+
+        try:
+            return mask(actual) == mask(expected)
+        except ValueError:
+            return False
+    # Python's True == 1 must not turn corrupted timing metadata into a match.
+    if isinstance(actual, bool) or isinstance(expected, bool):
+        return False
+    return actual == expected
+
+
+def _read_run(root: Path, entry: dict, case: dict, study: dict) -> dict:
     directory = (root / entry["relative_output"]).resolve()
     if (
         directory == root
@@ -187,6 +314,8 @@ def _read_run(root: Path, entry: dict, case: dict) -> dict:
         "relative_output": entry["relative_output"],
         "status": "incomplete",
         "valid": False,
+        "audit_valid": None,
+        "comparison_controls_valid": False,
         "errors": [],
         "goodput": None,
         "p99_ms": None,
@@ -208,30 +337,58 @@ def _read_run(root: Path, entry: dict, case: dict) -> dict:
         result["deadline_success"] = _finite(summary["service_deadline_success"])
         if result["goodput"] is None:
             raise ValueError("goodput is absent or nonfinite")
-        requested = summary.get("experiment", {}).get("requested", {})
+        result["audit_valid"] = summary.get("claim_valid") is True
+        result["valid"] = result["audit_valid"]
+        metadata = summary.get("experiment", {})
+        if not isinstance(metadata, dict):
+            raise ValueError("experiment metadata must be an object")
+        requested = metadata.get("requested", {})
+        if not isinstance(requested, dict):
+            requested = {}
+            result["errors"].append("requested controls are missing or invalid")
+        # Invalid untrusted metadata must not poison the strict final report.
+        # The raw summary remains hash-addressed; finite metrics above survive.
+        canonical_json(requested)
         result["requested"] = requested
         result["bundle_id"] = summary.get("bundle_id")
         result["source_sha256"] = summary.get("source_sha256")
-        result["source_tree_sha256"] = (
-            summary.get("experiment", {}).get("source_tree", {}).get("sha256")
-        )
-        result["valid"] = summary.get("claim_valid") is True
-        result["audit_valid"] = result["valid"]
-        if not _controls_known(result):
-            result["valid"] = False
+        result["source_tree_sha256"] = metadata.get("source_tree", {}).get("sha256")
+        if any(not _present_control(name, result[name]) for name in _IDENTITY_FIELDS):
             result["errors"].append("model, source or code identity is missing or invalid")
-        for name in (
-            "rate",
-            "workers",
-            "batch_size",
-            "batch_wait_ms",
-            "scoring_mode",
-            "audit_writer_mode",
-            "audit_buffer_bytes",
+        result.update(_environment_controls(metadata, result["errors"]))
+        planned_broker = _normalized_sha256(study.get("broker_environment_sha256"))
+        if planned_broker is None:
+            result["errors"].append("planned broker_environment_sha256 is missing or invalid")
+        elif result["broker_environment_sha256"] != planned_broker:
+            result["errors"].append("broker_environment_sha256 differs from frozen study plan")
+        common = study.get("common", {})
+        for label, controls, rate in (
+            ("planned shared", common, case.get("rate")),
+            ("requested", requested, requested.get("rate")),
         ):
-            if name in case and requested.get(name) != case[name]:
-                result["valid"] = False
+            values = controls if isinstance(controls, dict) else {}
+            try:
+                validate_limits(rate, **{name: values.get(name) for name in _COMMON_FIELDS})
+            except (ValueError, TypeError, OverflowError) as error:
+                result["errors"].append(f"{label} numeric controls invalid: {error}")
+        for name in (*_COMMON_FIELDS, *_ALLOCATION_FIELDS):
+            planned = common if name in _COMMON_FIELDS else study
+            if not isinstance(planned, dict) or name not in planned:
+                result["errors"].append(f"planned shared control {name} is missing")
+            elif name not in requested or not _matches_planned(
+                name, requested[name], planned[name]
+            ):
+                result["errors"].append(f"requested {name} is missing or differs from shared plan")
+        for name in ("rate", "workers", "batch_size", *_CASE_DEFAULTS):
+            expected = case.get(name, _CASE_DEFAULTS.get(name))
+            if (
+                name not in requested
+                or expected is None
+                or not _matches_planned(name, requested[name], expected)
+            ):
                 result["errors"].append(f"requested {name} differs from planned case")
+        result["comparison_controls_valid"] = not result["errors"]
+        result["valid"] = result["valid"] and result["comparison_controls_valid"]
         result["status"] = "valid" if result["valid"] else "invalid"
         result["resources"] = _resources(directory / "resources.jsonl", summary)
         if result["resources"]["complete_sample_count"] < 1 or result["resources"]["errors"]:
@@ -269,7 +426,7 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
         if (name, repeat) in seen:
             raise ValueError("duplicate case/repeat schedule entry")
         seen.add((name, repeat))
-        cases[name]["runs"].append(_read_run(root, entry, cases[name]["config"]))
+        cases[name]["runs"].append(_read_run(root, entry, cases[name]["config"], plan["config"]))
     for case in cases.values():
         runs = sorted(case["runs"], key=lambda row: row["repeat"])
         case["runs"] = runs
@@ -282,6 +439,7 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
             and not row["resources"]["errors"]
             for row in runs
         )
+        _, controls_unknown, controls_consistent = _control_inventory(runs)
         case.update(
             {
                 "n": len(runs),
@@ -295,7 +453,11 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
                 "deadline_success_mean": mean(success) if success else None,
                 "deadline_success_run_count": len(success),
                 "resource_evidence_complete": resource_complete,
-                "evidence_complete": resource_complete and all(row["valid"] for row in runs),
+                "controls_unknown": controls_unknown,
+                "controls_consistent": controls_consistent,
+                "evidence_complete": resource_complete
+                and controls_consistent
+                and all(row["valid"] for row in runs),
             }
         )
     contrasts = {}
@@ -327,14 +489,16 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
                 ):
                     missing.append(repeat)
                 else:
+                    comparison_errors = _comparison_errors(left, right)
                     available.append(
                         {
                             "repeat": repeat,
                             "difference": right["goodput"] - left["goodput"],
-                            "valid": left["valid"]
-                            and right["valid"]
-                            and _same_controls(left, right),
-                            "controls_match": _same_controls(left, right),
+                            "valid": left["valid"] and right["valid"] and not comparison_errors,
+                            "controls_match": not comparison_errors,
+                            "comparison_errors": comparison_errors
+                            + [f"baseline: {error}" for error in left["errors"]]
+                            + [f"treatment: {error}" for error in right["errors"]],
                         }
                     )
             contrasts[name] = {
@@ -348,16 +512,7 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
                 "goodput_difference": _statistics([row["difference"] for row in available]),
             }
     all_runs = [row for case in cases.values() for row in case["runs"]]
-    controls = {
-        key: sorted(
-            {row[key] for row in all_runs if isinstance(row.get(key), str) and row[key].strip()}
-        )
-        for key in _CONTROL_FIELDS
-    }
-    controls_unknown = not all_runs or any(not _controls_known(row) for row in all_runs)
-    controls_consistent = not controls_unknown and all(
-        len(values) == 1 for values in controls.values()
-    )
+    controls, controls_unknown, controls_consistent = _control_inventory(all_runs)
     controller_status = None
     controller_complete = True
     controller_path = root / "study_status.json"

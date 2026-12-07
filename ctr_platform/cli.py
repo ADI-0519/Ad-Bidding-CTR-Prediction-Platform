@@ -121,6 +121,12 @@ def _parser() -> argparse.ArgumentParser:
         if name == "experiment":
             command.add_argument("--workers", type=int, default=1)
             command.add_argument(
+                "--broker-environment",
+                "--broker-environment-path",
+                dest="broker_environment_path",
+                type=Path,
+            )
+            command.add_argument(
                 "--worker-cpu-ids", type=lambda value: [int(item) for item in value.split(",")]
             )
             command.add_argument(
@@ -354,6 +360,7 @@ def main(argv: list[str] | None = None) -> int:
                     scoring_mode=args.scoring_mode,
                     worker_cpu_ids=args.worker_cpu_ids,
                     source_cpu_ids=args.source_cpu_ids,
+                    broker_environment_path=args.broker_environment_path,
                     **options,
                 )
             print(

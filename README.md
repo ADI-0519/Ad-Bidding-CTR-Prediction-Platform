@@ -6,10 +6,17 @@ A reproducible CPU CTR modelling and serving project using **Kafka, XGBoost, log
 and one 300k-record future test. LR/raw/calibrated XGBoost log loss was
 **0.131414 / 0.131058 / 0.131073**; conditional shard intervals include zero and
 calibration effects vary by day. See the [full empirical report](docs/results/EXPANDED_ML.md).
-Current validation: **350 tests + 516 subtests, 90.32% coverage**. No clear
+Current validation: **417 tests + 653 subtests, 90.67% coverage** (Windows, including real Kafka). No clear
 superiority, 12% reliability gain or new-model throughput is claimed.
 
 **Implemented:** pinned real-data acquisition, chronological audit, baseline training/calibration, versioned inference bundles, prediction/bidding APIs, batched Kafka workers, deadline/result accounting, a durable SQLite result collector, process/resource supervision, repeated-study analysis and automated tests.
+
+The [Linux reference deployment](docs/LINUX_REFERENCE.md) adds pinned execution,
+native-volume trace storage, every-thread CPU-placement verification and frozen
+broker/environment controls. Actual preflight and cross-platform prediction
+parity passed, but the [timed pilot failed](docs/results/LINUX_REFERENCE_PILOT.md)
+source, clock and worker controls. The long reference and optimisation study were
+not advanced; observed sent-cohort success is not capacity certification.
 
 **Evidence status:** all twenty comparison trials and a ten-minute, 1.5-million-request run are complete. The latter observed **2,305.89 timely predictions/s**, but **92.237% deadline success and 305.48 ms scored-result p99 failed the declared 99% / 250 ms SLO**; monitoring also recorded timeouts. This is not clean capacity certification. See the [full streaming report](docs/results/KAFKA_STUDY.md). No 12% reliability gain, real exchange integration, distributed budget guarantee or commercial uplift is claimed.
 

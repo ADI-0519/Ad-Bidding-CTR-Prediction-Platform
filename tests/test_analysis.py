@@ -20,10 +20,20 @@ class AnalysisTests(unittest.TestCase):
             "format_version": 1,
             "config": {
                 "baseline_case": "baseline",
-                "common": {"ttl_ms": 250},
+                "bootstrap_servers": "127.0.0.1:9094",
+                "source_cpu_ids": [4, 6],
+                "worker_cpu_ids": [0, 2],
+                "broker_environment_sha256": "a" * 64,
+                "common": {
+                    "warmup_seconds": 1,
+                    "measure_seconds": 3,
+                    "drain_seconds": 1,
+                    "ttl_ms": 250,
+                    "max_records": 1000,
+                },
                 "cases": [
-                    {"case_id": "baseline", "rate": 100},
-                    {"case_id": "treatment", "rate": 100},
+                    {"case_id": "baseline", "rate": 100, "workers": 1, "batch_size": 64},
+                    {"case_id": "treatment", "rate": 100, "workers": 1, "batch_size": 64},
                 ],
             },
             "schedule": [],
@@ -38,6 +48,9 @@ class AnalysisTests(unittest.TestCase):
             return
         run_dir = self.root / relative
         run_dir.mkdir(parents=True)
+        planned_case = next(
+            value for value in self.plan["config"]["cases"] if value["case_id"] == case
+        )
         summary = {
             "claim_valid": valid,
             "bundle_id": "same-bundle",
@@ -51,8 +64,27 @@ class AnalysisTests(unittest.TestCase):
             },
             "experiment": {
                 "partitions": 1,
-                "requested": {"rate": 100},
+                "requested": {
+                    **self.plan["config"]["common"],
+                    **{
+                        name: self.plan["config"][name]
+                        for name in ("bootstrap_servers", "source_cpu_ids", "worker_cpu_ids")
+                    },
+                    "batch_wait_ms": 5,
+                    "scoring_mode": "vectorized",
+                    "audit_writer_mode": "shared",
+                    "audit_buffer_bytes": 8192,
+                    **{name: value for name, value in planned_case.items() if name != "case_id"},
+                },
                 "source_tree": {"sha256": "same-tree"},
+                "runtime": {
+                    "python": "3.12.7 synthetic fixture",
+                    "platform": "Linux synthetic fixture",
+                    "packages": {"numpy": "fixture", "xgboost": "fixture"},
+                    "librdkafka": "fixture",
+                    "executable": "/fixture/bin/python",
+                },
+                "broker_environment_sha256": "a" * 64,
             },
         }
         (run_dir / "experiment.json").write_text(json.dumps(summary), encoding="utf-8")
@@ -193,6 +225,345 @@ class AnalysisTests(unittest.TestCase):
         self.assertFalse(case["evidence_complete"])
         self.assertEqual(100, case["goodput"]["mean"])
         self.assertTrue(any("scoring_mode" in error for error in case["runs"][0]["errors"]))
+
+    def test_declared_treatment_modes_can_differ_without_equating_executable_paths(self):
+        self.plan["config"]["cases"][0]["scoring_mode"] = "per_record"
+        self.plan["config"]["cases"][1]["scoring_mode"] = "vectorized"
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/treatment/repeat-00/experiment.json"
+        summary = json.loads(path.read_text(encoding="utf-8"))
+        summary["experiment"]["runtime"]["executable"] = "/other/venv/bin/python"
+        # A CPU mask is a set: reordered IDs do not change its allocation.
+        summary["experiment"]["requested"]["worker_cpu_ids"] = [2, 0]
+        path.write_text(json.dumps(summary), encoding="utf-8")
+        report = self.analyze()
+        self.assertTrue(report["evidence_complete"])
+        self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 1)
+
+    def test_actual_shared_controls_must_match_the_declared_plan(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/treatment/repeat-00/experiment.json"
+        original = json.loads(path.read_text(encoding="utf-8"))
+        mismatches = {
+            "warmup_seconds": 2,
+            "measure_seconds": 4,
+            "drain_seconds": 2,
+            "ttl_ms": 500,
+            "max_records": 2000,
+            "source_cpu_ids": [1, 3],
+            "worker_cpu_ids": [1, 3],
+            "bootstrap_servers": "127.0.0.1:9092",
+        }
+        for field, value in mismatches.items():
+            with self.subTest(field=field):
+                changed = json.loads(json.dumps(original))
+                changed["experiment"]["requested"][field] = value
+                path.write_text(json.dumps(changed), encoding="utf-8")
+                self.output = Path(self.temporary.name) / f"shared-{field}"
+                report = self.analyze()
+                run = report["cases"]["treatment"]["runs"][0]
+                self.assertFalse(run["valid"])
+                self.assertTrue(any(field in error for error in run["errors"]))
+                self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 0)
+                self.assertFalse(report["contrasts"]["treatment"]["pairs"][0]["controls_match"])
+                self.assertEqual(report["contrasts"]["treatment"]["goodput_difference"]["mean"], 10)
+                self.assertFalse(report["evidence_complete"])
+
+    def test_missing_shared_control_and_boolean_phase_are_not_silently_defaulted(self):
+        self.add("baseline", 0, 100)
+        path = self.root / "runs/baseline/repeat-00/experiment.json"
+        original = json.loads(path.read_text(encoding="utf-8"))
+        for missing in ("ttl_ms", "source_cpu_ids", "worker_cpu_ids", "bootstrap_servers"):
+            with self.subTest(missing=missing):
+                changed = json.loads(json.dumps(original))
+                del changed["experiment"]["requested"][missing]
+                path.write_text(json.dumps(changed), encoding="utf-8")
+                self.output = Path(self.temporary.name) / f"missing-shared-{missing}"
+                report = self.analyze()
+                run = report["cases"]["baseline"]["runs"][0]
+                self.assertFalse(run["valid"])
+                self.assertTrue(any(missing in error for error in run["errors"]))
+        original["experiment"]["requested"]["warmup_seconds"] = True
+        path.write_text(json.dumps(original), encoding="utf-8")
+        self.output = Path(self.temporary.name) / "boolean-phase"
+        self.assertFalse(self.analyze()["cases"]["baseline"]["runs"][0]["valid"])
+
+    def test_runtime_partition_and_broker_differences_are_descriptive_not_valid_pairs(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/treatment/repeat-00/experiment.json"
+        resource_path = path.parent / "resources.jsonl"
+        original = json.loads(path.read_text(encoding="utf-8"))
+        resources = [json.loads(line) for line in resource_path.read_text().splitlines()]
+        for field, value in (
+            ("python", "3.12.8 different fixture"),
+            ("platform", "Windows different fixture"),
+            ("packages", {"numpy": "changed", "xgboost": "fixture"}),
+            ("librdkafka", "changed"),
+            ("broker_environment_sha256", "b" * 64),
+            ("partitions", 2),
+        ):
+            with self.subTest(field=field):
+                changed = json.loads(json.dumps(original))
+                rows = json.loads(json.dumps(resources))
+                if field in ("broker_environment_sha256", "partitions"):
+                    changed["experiment"][field] = value
+                else:
+                    changed["experiment"]["runtime"][field] = value
+                if field == "partitions":
+                    for row in rows:
+                        row["partitions"].append({"partition": 1, "lag": 0})
+                path.write_text(json.dumps(changed), encoding="utf-8")
+                resource_path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+                self.output = Path(self.temporary.name) / f"environment-{field}"
+                report = self.analyze()
+                pair = report["contrasts"]["treatment"]["pairs"][0]
+                self.assertFalse(pair["controls_match"])
+                self.assertFalse(pair["valid"])
+                self.assertTrue(any(field in error for error in pair["comparison_errors"]))
+                self.assertEqual(report["contrasts"]["treatment"]["goodput_difference"]["mean"], 10)
+                self.assertFalse(report["controls_consistent"])
+                self.assertFalse(report["evidence_complete"])
+
+    def test_historical_missing_or_malformed_environment_is_unknown_without_losing_metrics(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/treatment/repeat-00/experiment.json"
+        original = json.loads(path.read_text(encoding="utf-8"))
+        for corruption in (
+            "runtime_missing",
+            "runtime_wrong_type",
+            "python_missing",
+            "platform_missing",
+            "packages_empty",
+            "package_version_missing",
+            "librdkafka_missing",
+            "broker_missing",
+            "broker_not_sha256",
+            "partitions_missing",
+            "partitions_boolean",
+        ):
+            with self.subTest(corruption=corruption):
+                changed = json.loads(json.dumps(original))
+                metadata = changed["experiment"]
+                if corruption == "runtime_missing":
+                    del metadata["runtime"]
+                elif corruption == "runtime_wrong_type":
+                    metadata["runtime"] = []
+                elif corruption.endswith("_missing") and corruption.split("_")[0] in (
+                    "python",
+                    "platform",
+                    "librdkafka",
+                ):
+                    del metadata["runtime"][corruption.split("_")[0]]
+                elif corruption == "packages_empty":
+                    metadata["runtime"]["packages"] = {}
+                elif corruption == "package_version_missing":
+                    metadata["runtime"]["packages"]["xgboost"] = None
+                elif corruption == "broker_missing":
+                    del metadata["broker_environment_sha256"]
+                elif corruption == "broker_not_sha256":
+                    metadata["broker_environment_sha256"] = "not-a-checksum"
+                elif corruption == "partitions_missing":
+                    del metadata["partitions"]
+                else:
+                    metadata["partitions"] = True
+                path.write_text(json.dumps(changed), encoding="utf-8")
+                self.output = Path(self.temporary.name) / f"historical-{corruption}"
+                report = self.analyze()
+                run = report["cases"]["treatment"]["runs"][0]
+                self.assertEqual(run["goodput"], 110)
+                self.assertTrue(run["audit_valid"])
+                self.assertTrue(run["errors"])
+                self.assertTrue(report["controls_unknown"])
+                self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 0)
+                self.assertFalse(report["evidence_complete"])
+
+    def test_consistent_run_fingerprints_cannot_replace_the_frozen_plan_environment(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        for case in ("baseline", "treatment"):
+            path = self.root / f"runs/{case}/repeat-00/experiment.json"
+            summary = json.loads(path.read_text(encoding="utf-8"))
+            summary["experiment"]["broker_environment_sha256"] = "b" * 64
+            path.write_text(json.dumps(summary), encoding="utf-8")
+        report = self.analyze()
+        pair = report["contrasts"]["treatment"]["pairs"][0]
+        self.assertFalse(pair["controls_match"])
+        self.assertFalse(pair["valid"])
+        self.assertTrue(any("frozen" in error for error in pair["comparison_errors"]))
+        self.assertEqual(report["contrasts"]["treatment"]["goodput_difference"]["mean"], 10)
+        self.assertFalse(report["controls_consistent"])
+        self.assertFalse(report["evidence_complete"])
+
+    def test_identical_malformed_package_maps_do_not_become_comparable(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        originals = {
+            case: json.loads((self.root / f"runs/{case}/repeat-00/experiment.json").read_text())
+            for case in ("baseline", "treatment")
+        }
+        for name, packages in (
+            ("not_mapping", ["numpy", "fixture"]),
+            ("empty_name", {"": "fixture"}),
+            ("blank_name", {" ": "fixture"}),
+            ("blank_version", {"numpy": " "}),
+            ("boolean_version", {"numpy": True}),
+            ("nonfinite_version", {"numpy": float("inf")}),
+        ):
+            with self.subTest(name=name):
+                for case, original in originals.items():
+                    summary = json.loads(json.dumps(original))
+                    summary["experiment"]["runtime"]["packages"] = packages
+                    path = self.root / f"runs/{case}/repeat-00/experiment.json"
+                    path.write_text(json.dumps(summary))
+                self.output = Path(self.temporary.name) / f"packages-{name}"
+                report = self.analyze()
+                self.assertEqual(report["contrasts"]["treatment"]["goodput_difference"]["mean"], 10)
+                self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 0)
+                self.assertTrue(report["controls_unknown"])
+                for case in ("baseline", "treatment"):
+                    run = report["cases"][case]["runs"][0]
+                    self.assertTrue(run["audit_valid"])
+                    self.assertTrue(any("runtime.packages" in error for error in run["errors"]))
+
+    def test_identically_invalid_declared_and_observed_cpu_masks_are_rejected(self):
+        self.add("baseline", 0, 100)
+        path = self.root / "runs/baseline/repeat-00/experiment.json"
+        original = json.loads(path.read_text())
+        plan = json.loads(json.dumps(self.plan))
+        for field in ("source_cpu_ids", "worker_cpu_ids"):
+            for name, mask in (
+                ("empty", []),
+                ("duplicate", [0, 0]),
+                ("negative", [-1]),
+                ("boolean", [True]),
+                ("text", "0,2"),
+            ):
+                with self.subTest(field=field, name=name):
+                    self.plan = json.loads(json.dumps(plan))
+                    self.plan["config"][field] = mask
+                    summary = json.loads(json.dumps(original))
+                    summary["experiment"]["requested"][field] = mask
+                    path.write_text(json.dumps(summary))
+                    self.output = Path(self.temporary.name) / f"mask-{field}-{name}"
+                    report = self.analyze()
+                    run = report["cases"]["baseline"]["runs"][0]
+                    self.assertEqual(run["goodput"], 100)
+                    self.assertTrue(run["audit_valid"])
+                    self.assertFalse(run["comparison_controls_valid"])
+                    self.assertTrue(any(field in error for error in run["errors"]))
+
+    def test_incomplete_or_invalid_shared_plan_metadata_remains_descriptive(self):
+        self.add("baseline", 0, 100)
+        plan = json.loads(json.dumps(self.plan))
+        for corruption in (
+            "common_missing",
+            "common_not_object",
+            "ttl_missing",
+            "source_mask_missing",
+            "worker_mask_missing",
+            "bootstrap_missing",
+            "broker_hash_missing",
+            "broker_hash_invalid",
+            "boolean_phase",
+        ):
+            with self.subTest(corruption=corruption):
+                self.plan = json.loads(json.dumps(plan))
+                config = self.plan["config"]
+                if corruption == "common_missing":
+                    del config["common"]
+                elif corruption == "common_not_object":
+                    config["common"] = []
+                elif corruption == "ttl_missing":
+                    del config["common"]["ttl_ms"]
+                elif corruption == "source_mask_missing":
+                    del config["source_cpu_ids"]
+                elif corruption == "worker_mask_missing":
+                    del config["worker_cpu_ids"]
+                elif corruption == "bootstrap_missing":
+                    del config["bootstrap_servers"]
+                elif corruption == "broker_hash_missing":
+                    del config["broker_environment_sha256"]
+                elif corruption == "broker_hash_invalid":
+                    config["broker_environment_sha256"] = "g" * 64
+                else:
+                    config["common"]["warmup_seconds"] = True
+                self.output = Path(self.temporary.name) / f"plan-{corruption}"
+                report = self.analyze()
+                run = report["cases"]["baseline"]["runs"][0]
+                self.assertEqual(run["goodput"], 100)
+                self.assertTrue(run["audit_valid"])
+                self.assertFalse(run["comparison_controls_valid"])
+                self.assertTrue(run["errors"])
+                self.assertFalse(report["evidence_complete"])
+
+    def test_matching_malformed_phase_and_endpoint_values_are_not_valid_controls(self):
+        self.add("baseline", 0, 100)
+        path = self.root / "runs/baseline/repeat-00/experiment.json"
+        original = json.loads(path.read_text())
+        plan = json.loads(json.dumps(self.plan))
+        for index, (field, value) in enumerate(
+            (
+                ("ttl_ms", None),
+                ("warmup_seconds", "1"),
+                ("max_records", "1000"),
+                ("bootstrap_servers", None),
+                ("bootstrap_servers", " "),
+            )
+        ):
+            with self.subTest(field=field, value=value):
+                self.plan = json.loads(json.dumps(plan))
+                config = self.plan["config"]
+                container = config if field == "bootstrap_servers" else config["common"]
+                container[field] = value
+                summary = json.loads(json.dumps(original))
+                summary["experiment"]["requested"][field] = value
+                path.write_text(json.dumps(summary))
+                self.output = Path(self.temporary.name) / f"malformed-{index}-{field}"
+                report = self.analyze()
+                run = report["cases"]["baseline"]["runs"][0]
+                self.assertEqual(run["goodput"], 100)
+                self.assertTrue(run["audit_valid"])
+                self.assertFalse(run["comparison_controls_valid"])
+                self.assertTrue(any(field in error for error in run["errors"]))
+                self.assertFalse(report["evidence_complete"])
+
+    def test_explicit_unrestricted_masks_and_numeric_durations_remain_comparable(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        self.plan["config"]["broker_environment_sha256"] = "A" * 64
+        for field in ("source_cpu_ids", "worker_cpu_ids"):
+            self.plan["config"][field] = None
+        for case in ("baseline", "treatment"):
+            path = self.root / f"runs/{case}/repeat-00/experiment.json"
+            summary = json.loads(path.read_text())
+            requested = summary["experiment"]["requested"]
+            for field in ("source_cpu_ids", "worker_cpu_ids"):
+                requested[field] = None
+            for field in ("warmup_seconds", "measure_seconds", "drain_seconds", "ttl_ms"):
+                requested[field] = float(requested[field])
+            path.write_text(json.dumps(summary))
+        report = self.analyze()
+        self.assertTrue(report["evidence_complete"])
+        self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 1)
+
+    def test_nonfinite_requested_metadata_does_not_prevent_finite_metric_reporting(self):
+        self.add("baseline", 0, 100)
+        path = self.root / "runs/baseline/repeat-00/experiment.json"
+        summary = json.loads(path.read_text())
+        summary["experiment"]["requested"]["warmup_seconds"] = float("inf")
+        path.write_text(json.dumps(summary))
+        report = self.analyze()
+        run = report["cases"]["baseline"]["runs"][0]
+        self.assertEqual(run["goodput"], 100)
+        self.assertTrue(run["audit_valid"])
+        self.assertEqual(run["status"], "invalid_artifact")
+        self.assertFalse(run["comparison_controls_valid"])
+        self.assertTrue(run["errors"])
+        self.assertFalse(report["evidence_complete"])
 
     def test_controller_cleanup_failure_prevents_complete_study_evidence(self):
         self.add("baseline", 0, 100)

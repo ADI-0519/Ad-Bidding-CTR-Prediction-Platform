@@ -15,6 +15,33 @@ from tests.support import write_fixture
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_experiment_cli_passes_optional_broker_environment_path(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            broker = root / "broker.json"
+            summary = {"claim_valid": True, "rates_per_second": {}, "latency_ms": {}}
+            with (
+                patch("ctr_platform.experiment.run_experiment", return_value=summary) as run,
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                code = main(
+                    [
+                        "experiment",
+                        "--data",
+                        str(root / "data.jsonl"),
+                        "--bundle",
+                        str(root / "bundle"),
+                        "--output",
+                        str(root / "run"),
+                        "--broker-environment",
+                        str(broker),
+                    ]
+                )
+            self.assertEqual(0, code)
+            self.assertEqual(broker, run.call_args.kwargs["broker_environment_path"])
+
     def test_actual_cli_audits_trains_and_scores_through_one_bundle(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

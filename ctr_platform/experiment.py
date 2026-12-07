@@ -4,6 +4,8 @@ import importlib.metadata
 import json
 import os
 import platform
+import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -21,6 +23,7 @@ from confluent_kafka.admin import AdminClient, OffsetSpec
 from ctr_platform.artifacts import canonical_json, file_sha256, write_json
 from ctr_platform.benchmark import run_benchmark, validate_limits
 from ctr_platform.kafka import TopicSet, connection_settings, consumer_settings, create_topics
+from ctr_platform.sampling import _json
 from ctr_platform.trace_io import validate_audit_buffer_bytes, validate_writer_mode
 from ctr_platform.worker import WorkerConfig
 
@@ -28,6 +31,138 @@ READINESS_TIMEOUT_S = 30
 SHUTDOWN_TIMEOUT_S = 10
 PARTITIONS = 12
 LAG_SAMPLE_BUDGET_NS = 2_000_000_000
+
+
+def _is_linux() -> bool:
+    return sys.platform.startswith("linux")
+
+
+def _parse_cpu_ids(value: str) -> list[int]:
+    """Bounded Linux cpulist grammar, also used for captured cgroup evidence."""
+    if not isinstance(value, str) or not value.strip() or len(value) > 65536:
+        raise ValueError("CPU set must be bounded nonblank cpulist text")
+    result = set()
+    for part in value.strip().split(","):
+        match = re.fullmatch(r"([0-9]+)(?:-([0-9]+))?", part)
+        if match is None:
+            raise ValueError("invalid CPU set syntax")
+        start, end = int(match[1]), int(match[2] or match[1])
+        if not 0 <= start <= end <= 65535 or end - start >= 4096:
+            raise ValueError("CPU set exceeds its explicit bound")
+        values = set(range(start, end + 1))
+        if result & values or len(result | values) > 4096:
+            raise ValueError("CPU set contains repeats or too many IDs")
+        result.update(values)
+    return sorted(result)
+
+
+def _effective_cpuset() -> str:
+    return Path("/sys/fs/cgroup/cpuset.cpus.effective").read_text(encoding="ascii").strip()
+
+
+def _reference_cpu_budget(original: list[int] | None) -> dict:
+    report = {
+        "available_ids": original,
+        "declared_ids": None,
+        "effective_cgroup_ids": None,
+        "scope": "original process affinity; no reference-budget widening",
+    }
+    declared = os.environ.get("CTR_REFERENCE_CPU_IDS")
+    if not _is_linux() or declared is None:
+        return report
+    ids, effective = _parse_cpu_ids(declared), _parse_cpu_ids(_effective_cpuset())
+    if not set(ids) <= set(effective):
+        raise ValueError("declared reference CPU budget exceeds the actual cgroup cpuset")
+    if not original or not set(original) <= set(ids):
+        raise ValueError("original parent affinity is outside the declared reference CPU budget")
+    return {
+        "available_ids": ids,
+        "declared_ids": ids,
+        "effective_cgroup_ids": effective,
+        "scope": "Linux explicit reference declaration verified against cgroup-v2 effective cpuset; not exclusive host reservation",
+    }
+
+
+def _thread_ids(pid: int) -> set[int]:
+    return {
+        int(path.name)
+        for path in Path(f"/proc/{pid}/task").iterdir()
+        if path.name.isascii() and path.name.isdecimal() and int(path.name) > 0
+    }
+
+
+def _verify_thread_affinity(process, expected: list[int]) -> dict:
+    """Require a stable complete live-TID snapshot, without repairing bad masks."""
+    if not expected:
+        raise RuntimeError("Linux TID affinity requires an explicit effective mask")
+    for _ in range(3):
+        before = _thread_ids(process.pid)
+        if not before:
+            raise RuntimeError("source/worker has no live TIDs to verify")
+        observed = {}
+        for tid in sorted(before):
+            try:
+                observed[str(tid)] = sorted(os.sched_getaffinity(tid))
+            except ProcessLookupError:
+                continue
+        after = _thread_ids(process.pid)
+        if before != after or set(map(int, observed)) != after:
+            continue
+        if any(set(mask) != set(expected) for mask in observed.values()):
+            raise RuntimeError(f"live TID affinity mismatch for process {process.pid}")
+        return {
+            "pid": process.pid,
+            "expected_mask": list(expected),
+            "tids": observed,
+            "scope": "stable readiness snapshot; later threads inherit their creating thread mask",
+        }
+    raise RuntimeError("could not obtain a stable complete live-TID affinity snapshot")
+
+
+def _read_broker_environment(
+    path: Path | None, bootstrap_servers: str
+) -> tuple[dict | None, str | None]:
+    if path is None:
+        return None, None
+    path = Path(path)
+    if path.stat().st_size > 4_194_304:
+        raise ValueError("broker environment evidence exceeds 4 MiB")
+    raw = path.read_bytes()
+    if len(raw) > 4_194_304:
+        raise ValueError("broker environment evidence exceeds 4 MiB")
+    evidence = _json(raw)
+    if type(evidence.get("format_version")) is not int or evidence["format_version"] != 1:
+        raise ValueError("unsupported broker environment evidence version")
+    if evidence.get("bootstrap_servers") != bootstrap_servers:
+        raise ValueError("broker evidence bootstrap differs from the requested endpoint")
+    digest = evidence.get("image_digest")
+    if (
+        not isinstance(digest, str)
+        or re.fullmatch(r"(?:[^@\s]+@)?sha256:[0-9a-f]{64}", digest) is None
+    ):
+        raise ValueError("broker image digest must pin actual SHA256 bytes")
+    if (
+        not isinstance(evidence.get("compose_configuration"), dict)
+        or not evidence["compose_configuration"]
+    ):
+        raise ValueError("actual resolved Compose configuration is required")
+    resources = evidence.get("resources")
+    if not isinstance(resources, dict):
+        raise ValueError("broker/runner cgroup resources are required")
+    for role in ("broker", "runner"):
+        values = resources.get(role)
+        if not isinstance(values, dict):
+            raise ValueError(f"{role} resource evidence must be an object")
+        _parse_cpu_ids(values.get("cpuset_cpus"))
+        cpu, memory = values.get("cpu_max"), values.get("memory_max")
+        if (
+            not isinstance(cpu, str)
+            or re.fullmatch(r"(?:max|[1-9][0-9]*)\s+[1-9][0-9]*", cpu.strip()) is None
+        ):
+            raise ValueError(f"invalid captured {role} cpu_max")
+        if not isinstance(memory, str) or re.fullmatch(r"max|[1-9][0-9]*", memory.strip()) is None:
+            raise ValueError(f"invalid captured {role} memory_max")
+    return evidence, sha256(raw).hexdigest()
 
 
 def _cpu_mask(values: list[int] | None, available: list[int] | None, name: str) -> list[int] | None:
@@ -40,7 +175,7 @@ def _cpu_mask(values: list[int] | None, available: list[int] | None, name: str) 
     ):
         raise ValueError(f"{name} requires distinct nonnegative integer CPU IDs")
     if available is None or not set(values) <= set(available):
-        raise ValueError(f"{name} contains CPUs unavailable to the original parent process")
+        raise ValueError(f"{name} contains CPUs outside the verified available CPU budget")
     return list(values)
 
 
@@ -595,6 +730,7 @@ def run_experiment(
     max_records: int = 1_000_000,
     audit_writer_mode: str = "shared",
     audit_buffer_bytes: int = 8192,
+    broker_environment_path: Path | None = None,
 ) -> dict:
     """Run separate real worker processes with reproducible local evidence."""
     data, bundle_path, output_dir = (
@@ -629,8 +765,18 @@ def run_experiment(
         original_affinity = parent.cpu_affinity()
     except (AttributeError, NotImplementedError):
         original_affinity = None
-    worker_mask = _cpu_mask(worker_cpu_ids, original_affinity, "worker_cpu_ids")
-    source_mask = _cpu_mask(source_cpu_ids, original_affinity, "source_cpu_ids")
+    cpu_budget = _reference_cpu_budget(original_affinity)
+    worker_mask = _cpu_mask(worker_cpu_ids, cpu_budget["available_ids"], "worker_cpu_ids")
+    source_mask = _cpu_mask(source_cpu_ids, cpu_budget["available_ids"], "source_cpu_ids")
+    linux = _is_linux()
+    effective_worker_mask = worker_mask if worker_mask is not None else original_affinity
+    taskset = shutil.which("taskset") if linux else None
+    if linux and (not taskset or not effective_worker_mask):
+        raise ValueError("Linux placement requires taskset and a known effective worker mask")
+    broker_path = (
+        Path(broker_environment_path).resolve() if broker_environment_path is not None else None
+    )
+    broker_evidence, broker_hash = _read_broker_environment(broker_path, bootstrap_servers)
     manifest = json.loads((bundle_path / "manifest.json").read_text(encoding="utf-8"))
     if not isinstance(manifest, dict):
         raise ValueError("bundle manifest must be an object")
@@ -663,6 +809,11 @@ def run_experiment(
             "source_cpu_ids": source_mask,
         },
         "source_affinity_before": original_affinity,
+        "cpu_budget": cpu_budget,
+        "source_thread_affinity": None,
+        "broker_environment_path": str(broker_path) if broker_path is not None else None,
+        "broker_environment_sha256": broker_hash,
+        "broker_environment": broker_evidence,
         "topology_notes": [
             "one local RF=1 development broker; no host/AZ resilience claim",
             "CPU IDs are logical, not inferred physical cores",
@@ -713,6 +864,13 @@ def run_experiment(
                 "--diagnostics-file",
                 str(output_dir / f"worker-{index}-telemetry.jsonl"),
             ]
+            if linux:
+                command = [
+                    taskset,
+                    "--cpu-list",
+                    ",".join(map(str, effective_worker_mask)),
+                    *command,
+                ]
             environment = dict(os.environ)
             environment.update(
                 {"OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"}
@@ -781,6 +939,13 @@ def run_experiment(
             if worker_mask is not None and set(affinity) != set(worker_mask):
                 raise RuntimeError(f"actual worker {actual.pid} did not retain its CPU mask")
             record["affinity"] = affinity
+            if linux:
+                record["thread_affinity"] = _verify_thread_affinity(actual, effective_worker_mask)
+                record["preimport_affinity_method"] = "taskset before Python exec"
+        if linux:
+            metadata["source_thread_affinity"] = _verify_thread_affinity(
+                parent, source_mask or original_affinity
+            )
         write_json(output_dir / "configuration.json", metadata)
         monitor = _ResourceMonitor(
             output_dir / "resources.jsonl",
@@ -876,6 +1041,12 @@ def run_experiment(
     metadata["resource_samples"] = monitor.sample_count if monitor is not None else 0
     metadata["complete_lag_samples"] = monitor.complete_lag_samples if monitor is not None else 0
     metadata["source_tree_unchanged"] = snapshot == _source_snapshot()
+    try:
+        metadata["broker_environment_unchanged"] = (
+            broker_path is None or file_sha256(broker_path) == broker_hash
+        )
+    except OSError:
+        metadata["broker_environment_unchanged"] = False
     metadata["worker_diagnostics"] = [
         _inspect_worker_diagnostics(
             Path(record["diagnostics_file"]),
@@ -908,6 +1079,7 @@ def run_experiment(
         and metadata["resource_samples"] > 0
         and metadata["complete_lag_samples"] > 0
         and metadata["source_tree_unchanged"]
+        and metadata["broker_environment_unchanged"]
         and metadata["worker_diagnostics_valid"]
         and all(item["returncode"] == 0 for item in metadata["worker_exits"])
     )

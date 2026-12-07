@@ -1,0 +1,51 @@
+# Optional Linux reference overlay; layer after compose.yaml in a fresh project.
+# Requires Compose >=2.24.4 for !override; no old volume is renamed or deleted.
+services:
+  kafka:
+    cpuset: "16,18"
+    ports: !override
+      - "127.0.0.1:9094:9094"
+    environment:
+      CLUSTER_ID: ${CTR_REFERENCE_CLUSTER_ID:-5L6g3nShT-eMCtK--X86sw}
+      KAFKA_LISTENERS: PLAINTEXT://:9094,INTERNAL://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:9094,INTERNAL://kafka:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9094 >/dev/null 2>&1"]
+
+  runner:
+    profiles: ["reference"]
+    platform: linux/amd64
+    image: ctr-platform-reference:py3127-uv0135
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.reference
+    init: true
+    working_dir: /workspace
+    cpuset: "0,2,4,6,8,10,12,14"
+    cpus: 8
+    mem_limit: 16g
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=256m
+    environment:
+      CTR_REFERENCE_CPU_IDS: "0,2,4,6,8,10,12,14"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - type: bind
+        source: ..
+        target: /workspace
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: reference-output
+        target: /output
+        volume:
+          nocopy: true
+
+volumes:
+  reference-output:
