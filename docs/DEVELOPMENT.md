@@ -1,5 +1,47 @@
 # Development progress
 
+## 2026-12-07: readiness latch, matched capture evidence and observer-gap association
+
+[Spec 043](specs/043-collector-readiness-latch.md) removes repeated native
+assignment queries after the collector's existing readiness latch. Deterministic
+red tests observed three calls instead of one and five instead of three for
+initial empty assignments; the one-line guard preserves initial readiness,
+polling, validation, timestamps, accounting and cleanup. A native empty-consumer
+probe recorded fewer queries/less collector CPU, but did not reproduce the old
+multi-second tails and has an explicit realised-order confound.
+
+[Spec 044](specs/044-matched-capture-cpu.md) adds opt-in matched wall/thread-CPU
+samples around the real capture component call. Disabled mode uses its original
+path. Enabled runs retain failed calls, CPU>wall readings and bounded outliers,
+and are always rate/capacity-ineligible. A deterministic concurrent-error red case
+exposed over-retention; an error-only lock fixes the shared cap without adding a
+successful-call lock. Original exceptions remain authoritative.
+
+The balanced four-pair [capture matrix](results/CAPTURE_ATTRIBUTION.md) conserved
+all admitted frames, but some workload-fidelity gates failed. Coarse Windows CPU
+updates produced zero CPU on all retained sub-millisecond wall tails; no zero-cost,
+off-CPU-fraction, disk-latency or GIL-causation claim is made from those readings.
+The unprofiled [latched pipeline diagnostic](results/LATCHED_SOURCE_DIAGNOSTIC.md)
+sent/ACKed/scored all 300,000 measured requests within deadline (60.52 ms p99),
+without monitoring/clock/worker errors. It still failed 89 ten-millisecond burst
+buckets, so it remains control-invalid and did not advance the long studies.
+
+A post-hoc exact source-spool/resource audit links all 125 gaps over 4 ms,
+including all 121 over 10 ms, and all 89 bad burst buckets to pre-lag process-stat
+windows covering only 1.8181% of measurement time. This is association, not proof
+of one native call's causal contribution. Pinned Windows library code retains
+the GIL through system-wide thread-count snapshots; preserving those observations
+in an owned sampler process is the next controlled intervention, not dropping
+observability or relaxing gates. The warm-up-only 22.7 ms source write is not used
+to explain measured bursts.
+
+Full local Windows validation with real Kafka: **482 tests + 697 subtests,
+90.87% combined coverage**; lint/format/whitespace and editor diagnostics pass.
+Independent code/spec/counter reviews found no blocker. Executable sources were
+frozen during all timed probes; raw outputs, failures and owned broker volumes
+remain preserved, and the brokers were stopped. No ML fitting/holdout access or
+global clock/priority/kernel change was made.
+
 ## 2026-12-07: bounded clock preflight and opt-in prepared source encoding
 
 [Spec 041](specs/041-clock-coherence-preflight.md) adds a model/Kafka-free

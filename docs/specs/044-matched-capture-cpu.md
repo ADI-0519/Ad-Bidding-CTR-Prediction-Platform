@@ -1,6 +1,11 @@
 # Spec 044: opt-in component capture-call wall/CPU attribution
 
-Status: specification and deterministic acceptance tests before implementation.
+Status: implemented after observed missing-helper and concurrent-error-cap red
+phases. Root's final helper/component check passed 36 tests; the complete suite
+passed 482 tests plus 697 subtests, including actual Kafka, at 90.87% combined
+coverage. Ruff passed all 67 Python files. Independent review found no blocker.
+Timed component/full-pipeline conclusions remain separate evidence. Specification
+and deterministic acceptance tests preceded implementation.
 
 This is a diagnostic of the existing capture component, not another writer,
 model benchmark or explanation of every pipeline stall. Thread CPU excludes

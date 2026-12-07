@@ -1,0 +1,3169 @@
+{
+  "format_version": 1,
+  "status": "complete_cohort_source_burst_gate_failed",
+  "run_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c",
+  "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+  "source_sha256": "9398361a3454c19852515b5c8e605f02bf0c28eeaf026bb5cd0a70ff0a511d6e",
+  "counts": {
+    "attempted": 300000,
+    "completed": 300000,
+    "duplicate_scores": 0,
+    "enqueue_failed": 0,
+    "expired": 0,
+    "foreign_results": 0,
+    "goodput_completions": 299974,
+    "input_acknowledged": 300000,
+    "invalid": 0,
+    "mixed_outcomes": 0,
+    "producer_errors": 0,
+    "scheduled": 300000,
+    "sent": 300000,
+    "timely": 300000,
+    "unsent": 0,
+    "window_completions": 299974
+  },
+  "rates_per_second": {
+    "attempted": 2500.0,
+    "completed_in_window": 2499.7833333333333,
+    "deadline_valid_goodput": 2499.7833333333333,
+    "input_acknowledged_cohort": 2500.0,
+    "scheduled": 2500.0,
+    "sent": 2500.0
+  },
+  "latency_ms": {
+    "p50": 10.4298,
+    "p95": 40.1653,
+    "p99": 60.5162
+  },
+  "service_deadline_success": 1.0,
+  "claim_valid": false,
+  "delivery_accounting_valid": true,
+  "arrival_fidelity": {
+    "bucket_method": "fixed half-open buckets anchored at measurement start; trailing partial reported separately, excluded from max gate",
+    "buckets": {
+      "100ms": {
+        "allowed_max_count": 314,
+        "buckets_exceeding_limit": 0,
+        "full_bucket_count": 1200,
+        "max_count": 288,
+        "max_count_to_target": 1.152,
+        "target_count": 250.0,
+        "trailing_partial": {
+          "duration_ns": 0,
+          "sent_count": 0
+        },
+        "width_ns": 100000000
+      },
+      "10ms": {
+        "allowed_max_count": 51,
+        "buckets_exceeding_limit": 89,
+        "full_bucket_count": 12000,
+        "max_count": 85,
+        "max_count_to_target": 3.4,
+        "target_count": 25.0,
+        "trailing_partial": {
+          "duration_ns": 0,
+          "sent_count": 0
+        },
+        "width_ns": 10000000
+      }
+    },
+    "checks": {
+      "100ms_full_bucket_present": true,
+      "100ms_peak_within_limit": true,
+      "10ms_full_bucket_present": true,
+      "10ms_peak_within_limit": false,
+      "lateness_p99_within_limit": true,
+      "rate_known": true,
+      "scheduled_count_matches_rate": true,
+      "zero_early": true,
+      "zero_outside_window": true,
+      "zero_unsent": true
+    },
+    "counts": {
+      "early": 0,
+      "outside_window": 0,
+      "scheduled": 300000,
+      "sent": 300000,
+      "unsent": 0
+    },
+    "expected_rate_per_second": 2500,
+    "expected_scheduled_count": 300000,
+    "interarrival_ns": {
+      "count": 299999,
+      "max": 24561400,
+      "mean": 400000.2856676189,
+      "min": 9100,
+      "p50": 491700,
+      "p95": 589300,
+      "p99": 816800
+    },
+    "lateness_ns": {
+      "count": 300000,
+      "max": 32410300,
+      "mean": 394434.58166666667,
+      "min": 300,
+      "p50": 218200,
+      "p95": 474000,
+      "p99": 8460300
+    },
+    "policy": "constant_arrival_v1",
+    "population": "measured-phase source initiation timestamps, before encoding/enqueue; not broker receipt",
+    "short_gaps": {
+      "below_100us_count": 65732,
+      "below_100us_fraction": 0.21910739702465676,
+      "below_quarter_nominal_count": 65732
+    },
+    "status": "failed",
+    "thresholds": {
+      "100ms_max_formula": "ceil(1.25 * rate * 0.100) + 1",
+      "10ms_max_formula": "ceil(2 * rate * 0.010) + 1",
+      "lateness_p99_max_ns": 10000000
+    },
+    "valid": false
+  },
+  "source_encoding": {
+    "cache_budget_bytes": 268435456,
+    "cache_bytes": 22176709,
+    "mode": "prepared",
+    "prepared_rows": 40000,
+    "scope": "Immutable normalized feature bytes only; IDs/deadlines encoded per occurrence before enqueue"
+  },
+  "audit_errors": [],
+  "experiment": {
+    "broker_environment": null,
+    "broker_environment_path": null,
+    "broker_environment_sha256": null,
+    "broker_environment_unchanged": true,
+    "cleanup_errors": [],
+    "complete_lag_samples": 263,
+    "cpu_budget": {
+      "available_ids": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ],
+      "declared_ids": null,
+      "effective_cgroup_ids": null,
+      "scope": "original process affinity; no reference-budget widening"
+    },
+    "group_id": "experiment-e185794bc9bf41f2-workers",
+    "monitor_errors": [],
+    "partitions": 12,
+    "ready_group": {
+      "assignments": [
+        {
+          "client_id": "experiment-e185794bc9bf41f2-workers",
+          "member_id": "experiment-e185794bc9bf41f2-workers-44773929-b26c-45c0-b0ee-23a8451c7b8a",
+          "partitions": [
+            [
+              "experiment-e185794bc9bf41f2.requests",
+              9
+            ],
+            [
+              "experiment-e185794bc9bf41f2.requests",
+              10
+            ],
+            [
+              "experiment-e185794bc9bf41f2.requests",
+              11
+            ]
+          ]
+        },
+        {
+          "client_id": "experiment-e185794bc9bf41f2-workers",
+          "member_id": "experiment-e185794bc9bf41f2-workers-88f724e7-0aa8-4ad0-9ad2-0e9f556d2d69",
+          "partitions": [
+            [
+              "experiment-e185794bc9bf41f2.requests",
+              7
+            ],
+            [
+              "experiment-e185794bc9bf41f2.requests",
+              4
+            ],
+            [
+              "experiment-e185794bc9bf41f2.requests",
+              1
+            ]
+          ]
+        },
+        {
+          "client_id": "experiment-e185794bc9bf41f2-workers",
+          "member_id": "experiment-e185794bc9bf41f2-workers-ee5dd8b5-8f4f-4a91-a696-a962f154bac9",
+          "partitions": [
+            [
+              "experiment-e185794bc9bf41f2.requests",
+              6
+            ],
+            [
+              "experiment-e185794bc9bf41f2.requests",
+              3
+            ],
+            [
+              "experiment-e185794bc9bf41f2.requests",
+              0
+            ]
+          ]
+        },
+        {
+          "client_id": "experiment-e185794bc9bf41f2-workers",
+          "member_id": "experiment-e185794bc9bf41f2-workers-10840c37-00e7-45da-bb55-0c56eeb6af28",
+          "partitions": [
+            [
+              "experiment-e185794bc9bf41f2.requests",
+              8
+            ],
+            [
+              "experiment-e185794bc9bf41f2.requests",
+              5
+            ],
+            [
+              "experiment-e185794bc9bf41f2.requests",
+              2
+            ]
+          ]
+        }
+      ],
+      "members": 4,
+      "state": "STABLE"
+    },
+    "requested": {
+      "audit_buffer_bytes": 1048576,
+      "audit_writer_mode": "split",
+      "batch_size": 64,
+      "batch_wait_ms": 5,
+      "bootstrap_servers": "127.0.0.1:9094",
+      "bundle": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+      "data": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\data\\criteo-pilot\\records.jsonl",
+      "drain_seconds": 15,
+      "max_records": 2000000,
+      "measure_seconds": 120,
+      "rate": 2500,
+      "scoring_mode": "vectorized",
+      "source_cpu_ids": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "source_encoding_mode": "prepared",
+      "ttl_ms": 250,
+      "warmup_seconds": 120,
+      "worker_cpu_ids": [
+        0,
+        2,
+        4,
+        6
+      ],
+      "workers": 4
+    },
+    "resource_samples": 263,
+    "runtime": {
+      "executable": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\.venv\\Scripts\\python.exe",
+      "librdkafka": "2.16.0",
+      "logical_cpus": 32,
+      "packages": {
+        "confluent-kafka": "2.16.2",
+        "numpy": "2.5.5",
+        "psutil": "7.2.2",
+        "scikit-learn": "1.9.1",
+        "scipy": "1.18.1",
+        "xgboost": "3.4.1"
+      },
+      "physical_cpus_reported": 16,
+      "platform": "Windows-11-10.0.26300-SP0",
+      "processor": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+      "python": "3.12.7 (main, Oct 16 2024, 00:21:24) [MSC v.1929 64 bit (AMD64)]",
+      "ram_bytes": 66189336576
+    },
+    "source_affinity_before": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14
+    ],
+    "source_affinity_during": [
+      8,
+      10,
+      12,
+      14
+    ],
+    "source_thread_affinity": null,
+    "source_tree": {
+      "files": {
+        "ctr_platform/__init__.py": "bdeb35797af0a313a6cf29addc87f8693851e0f8a38710dc02faba62889dbda7",
+        "ctr_platform/__main__.py": "eb3eeb9c0f61b4275261cbdd79e56d5071c92f482ef719ac7abb99b2110236b9",
+        "ctr_platform/accounting.py": "e4a2c1db47af110422c8ed24ed8a9d53c7036237b0504bdd9e3fd49ee6f91215",
+        "ctr_platform/acquire.py": "9f2ca598c6399e81a485e0af29548a055af47046ce935e5bf92f649cf871e324",
+        "ctr_platform/analysis.py": "efc74e7c6362e790f41c0f08e7e91c0e11c8451825376cce4a86be12ab91881d",
+        "ctr_platform/api.py": "24d529a5985067a21fd90aa833703aabb19ee93e899d539df7271aed41d737af",
+        "ctr_platform/arrival.py": "16f264df721f87da5cbe635efbdb93d787e0dc2d2f6ff99c2d633c3f12155f0d",
+        "ctr_platform/artifacts.py": "9480e5dece2b01b24915322e0f2947fea2aeda675bb015ea74f9d764e6d83cf7",
+        "ctr_platform/benchmark.py": "54b38c5d24f2cf63d4b697300bffe502d0722b498c8e9929365c318a39968075",
+        "ctr_platform/bidding.py": "ad32e014b1b3967c45813d31e0b26fd8a9b423012d409847900d6633d5cb71dd",
+        "ctr_platform/capture_attribution.py": "334ee0c69d168a899835b996cf802a8e4a80977f50da877941613d892112baca",
+        "ctr_platform/capture_benchmark.py": "416fdba606904c1f3516d29c948d3ddfef99a8f04ea3fa7b6034340a02dae5a2",
+        "ctr_platform/cli.py": "439c92f7f9dab0904ec4bb64427cc0aa5d174d14e70a4c66a7bb1aca572c1bc9",
+        "ctr_platform/clock_diagnostic.py": "cc3be894c6639a05ca0ca3cf917e9083102ee75a12e124a540021624482dbcb1",
+        "ctr_platform/collector.py": "202cc96e80ad5bc89d3b759f17bf38669518c60d04cb1d3c932cf7c5cfeb6130",
+        "ctr_platform/data.py": "ed2cb1bc80afb2330a77a145dc7eda72ab9f7c280d71533719fc54b577747734",
+        "ctr_platform/evaluation.py": "5e1774df9636f973df23ea0738016e28f68af8ef7bd54916eb005b66dd29354e",
+        "ctr_platform/experiment.py": "bf8c436e19a32a339ce3f669f3f749cc6dc967727b895dd97ed6a90841c2a93d",
+        "ctr_platform/features.py": "935d28209e5b712552193370577a1856f1976ed4cd2062c95842b4b5da03009d",
+        "ctr_platform/kafka.py": "bd9430193386bd8a2c0458b9ac7b4c65a3662b43d5d18600330631c0077d7b06",
+        "ctr_platform/ml_experiment.py": "4010c27d3e9ace5563ad9395779e93a847d6304eca4e4b7f2af4b969fc6da4c8",
+        "ctr_platform/model.py": "46822c3aab4427cbdacd31e31363ddec40f2c184ee03ef220421c4803ba306b3",
+        "ctr_platform/sampling.py": "07e39cb2e274dcdb253a3de95a3a6c13daaa1e49b2091202cd9fab5f450657ee",
+        "ctr_platform/store.py": "fc2c43c6c6873ba6f1a075b1164761ef49fb1ccbd5dcf928d0df0122cf2dcd44",
+        "ctr_platform/study.py": "52e28f795c3829ce1d8897078e9400df564086ade26af35d3c4081c2a431c417",
+        "ctr_platform/telemetry.py": "686844a19ed3a48123514c70ae165a1875e21c64e338d85f6d53040200d02d15",
+        "ctr_platform/trace_diagnostics.py": "dd9e7f8c996819247f446c0d059e6d51bfc35ad8d28b65aca00f744becf0d1d3",
+        "ctr_platform/trace_io.py": "60d3f7e54d48f17849ffff63c9e5909d96ad69d93413ed0504278974bf6b73a9",
+        "ctr_platform/training.py": "f43abfa8b4b0f47ca78d878de029f7c96a5be1de2393272312dd4c82b99d758f",
+        "ctr_platform/wire.py": "74becb8268a3871de7104b368759786f2c85dc30e4e46170cc446a553015d427",
+        "ctr_platform/worker.py": "0c76e42799b79c95cf4b93f15798252ee5181627f37dce7a7ea6a1c344498694",
+        "pyproject.toml": "74fc992f03d2b3e6e8f5630e57b4a7c2ee9bbc76c16e3b0804610292510f2e54",
+        "uv.lock": "6acdbfdd41172b7fe9e349bbc6f3a68d470290bbe0bf7aaf4da393c5cf61f570"
+      },
+      "sha256": "ecf8bed58ee612925f2d9dde276b1131087aa58e71ec2a6607a48c6524fc3852"
+    },
+    "source_tree_unchanged": true,
+    "topic_prefix": "experiment-e185794bc9bf41f2",
+    "topology_notes": [
+      "one local RF=1 development broker; no host/AZ resilience claim",
+      "CPU IDs are logical, not inferred physical cores",
+      "all workers share the same requested mask",
+      "actual worker PID verified as launcher/descendant and pinned after readiness, before measurement",
+      "launcher PID may be a Windows venv redirector, not the model-scoring process",
+      "source affinity cannot retroactively certify pre-existing thread placement on every OS",
+      "broker/container limits must be recorded separately; no container CLI inspected here"
+    ],
+    "worker_diagnostics": [
+      {
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "committed_batches": 21493,
+        "consumed_count": 150203,
+        "errors": [],
+        "native_callback_range_ns": {
+          "consumer": {
+            "first": 26825766919300,
+            "last": 27097067913500
+          },
+          "producer": {
+            "first": 26825782029700,
+            "last": 27096664515400
+          }
+        },
+        "native_counts": {
+          "consumer": 271,
+          "producer": 270
+        },
+        "path": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-0-telemetry.jsonl",
+        "pid": 44088,
+        "records": 22034,
+        "scan_complete": true,
+        "scope": "structural stream coverage; not proof of every nominal statistics interval",
+        "valid": true
+      },
+      {
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "committed_batches": 21485,
+        "consumed_count": 149805,
+        "errors": [],
+        "native_callback_range_ns": {
+          "consumer": {
+            "first": 26825828342500,
+            "last": 27096076348500
+          },
+          "producer": {
+            "first": 26825843490200,
+            "last": 27096726575400
+          }
+        },
+        "native_counts": {
+          "consumer": 270,
+          "producer": 270
+        },
+        "path": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-1-telemetry.jsonl",
+        "pid": 49728,
+        "records": 22025,
+        "scan_complete": true,
+        "scope": "structural stream coverage; not proof of every nominal statistics interval",
+        "valid": true
+      },
+      {
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "committed_batches": 21570,
+        "consumed_count": 150533,
+        "errors": [],
+        "native_callback_range_ns": {
+          "consumer": {
+            "first": 26825828356500,
+            "last": 27096060895300
+          },
+          "producer": {
+            "first": 26825843485900,
+            "last": 27096726581300
+          }
+        },
+        "native_counts": {
+          "consumer": 270,
+          "producer": 270
+        },
+        "path": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-2-telemetry.jsonl",
+        "pid": 26432,
+        "records": 22110,
+        "scan_complete": true,
+        "scope": "structural stream coverage; not proof of every nominal statistics interval",
+        "valid": true
+      },
+      {
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "committed_batches": 21585,
+        "consumed_count": 149459,
+        "errors": [],
+        "native_callback_range_ns": {
+          "consumer": {
+            "first": 26825905641500,
+            "last": 27096153923400
+          },
+          "producer": {
+            "first": 26825920877400,
+            "last": 27096804048300
+          }
+        },
+        "native_counts": {
+          "consumer": 270,
+          "producer": 270
+        },
+        "path": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-3-telemetry.jsonl",
+        "pid": 27972,
+        "records": 22125,
+        "scan_complete": true,
+        "scope": "structural stream coverage; not proof of every nominal statistics interval",
+        "valid": true
+      }
+    ],
+    "worker_diagnostics_valid": true,
+    "worker_exits": [
+      {
+        "actual_exited": true,
+        "launcher_pid": 49764,
+        "pid": 44088,
+        "returncode": 0
+      },
+      {
+        "actual_exited": true,
+        "launcher_pid": 49276,
+        "pid": 49728,
+        "returncode": 0
+      },
+      {
+        "actual_exited": true,
+        "launcher_pid": 40648,
+        "pid": 26432,
+        "returncode": 0
+      },
+      {
+        "actual_exited": true,
+        "launcher_pid": 28988,
+        "pid": 27972,
+        "returncode": 0
+      }
+    ],
+    "workers": [
+      {
+        "actual_created_at": 1796670717.953905,
+        "affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "command": [
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\.venv\\Scripts\\python.exe",
+          "-m",
+          "ctr_platform",
+          "worker",
+          "--bundle",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+          "--bootstrap",
+          "127.0.0.1:9094",
+          "--topic-prefix",
+          "experiment-e185794bc9bf41f2",
+          "--group-id",
+          "experiment-e185794bc9bf41f2-workers",
+          "--batch-size",
+          "64",
+          "--batch-wait-ms",
+          "5",
+          "--scoring-mode",
+          "vectorized",
+          "--ready-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-0.ready.json",
+          "--stop-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\stop",
+          "--diagnostics-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-0-telemetry.jsonl"
+        ],
+        "diagnostics_file": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-0-telemetry.jsonl",
+        "initial_ready_assignment": [
+          [
+            "experiment-e185794bc9bf41f2.requests",
+            0
+          ],
+          [
+            "experiment-e185794bc9bf41f2.requests",
+            1
+          ],
+          [
+            "experiment-e185794bc9bf41f2.requests",
+            2
+          ],
+          [
+            "experiment-e185794bc9bf41f2.requests",
+            3
+          ],
+          [
+            "experiment-e185794bc9bf41f2.requests",
+            4
+          ],
+          [
+            "experiment-e185794bc9bf41f2.requests",
+            5
+          ],
+          [
+            "experiment-e185794bc9bf41f2.requests",
+            6
+          ],
+          [
+            "experiment-e185794bc9bf41f2.requests",
+            7
+          ],
+          [
+            "experiment-e185794bc9bf41f2.requests",
+            8
+          ],
+          [
+            "experiment-e185794bc9bf41f2.requests",
+            9
+          ],
+          [
+            "experiment-e185794bc9bf41f2.requests",
+            10
+          ],
+          [
+            "experiment-e185794bc9bf41f2.requests",
+            11
+          ]
+        ],
+        "launcher_affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "launcher_created_at": 1796670717.9336655,
+        "launcher_pid": 49764,
+        "native_thread_env": {
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "OPENBLAS_NUM_THREADS": "1"
+        },
+        "pid": 44088
+      },
+      {
+        "actual_created_at": 1796670718.0163698,
+        "affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "command": [
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\.venv\\Scripts\\python.exe",
+          "-m",
+          "ctr_platform",
+          "worker",
+          "--bundle",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+          "--bootstrap",
+          "127.0.0.1:9094",
+          "--topic-prefix",
+          "experiment-e185794bc9bf41f2",
+          "--group-id",
+          "experiment-e185794bc9bf41f2-workers",
+          "--batch-size",
+          "64",
+          "--batch-wait-ms",
+          "5",
+          "--scoring-mode",
+          "vectorized",
+          "--ready-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-1.ready.json",
+          "--stop-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\stop",
+          "--diagnostics-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-1-telemetry.jsonl"
+        ],
+        "diagnostics_file": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-1-telemetry.jsonl",
+        "initial_ready_assignment": [],
+        "launcher_affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "launcher_created_at": 1796670717.9973965,
+        "launcher_pid": 49276,
+        "native_thread_env": {
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "OPENBLAS_NUM_THREADS": "1"
+        },
+        "pid": 49728
+      },
+      {
+        "actual_created_at": 1796670718.023962,
+        "affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "command": [
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\.venv\\Scripts\\python.exe",
+          "-m",
+          "ctr_platform",
+          "worker",
+          "--bundle",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+          "--bootstrap",
+          "127.0.0.1:9094",
+          "--topic-prefix",
+          "experiment-e185794bc9bf41f2",
+          "--group-id",
+          "experiment-e185794bc9bf41f2-workers",
+          "--batch-size",
+          "64",
+          "--batch-wait-ms",
+          "5",
+          "--scoring-mode",
+          "vectorized",
+          "--ready-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-2.ready.json",
+          "--stop-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\stop",
+          "--diagnostics-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-2-telemetry.jsonl"
+        ],
+        "diagnostics_file": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-2-telemetry.jsonl",
+        "initial_ready_assignment": [],
+        "launcher_affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "launcher_created_at": 1796670718.0041847,
+        "launcher_pid": 40648,
+        "native_thread_env": {
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "OPENBLAS_NUM_THREADS": "1"
+        },
+        "pid": 26432
+      },
+      {
+        "actual_created_at": 1796670718.0300324,
+        "affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "bundle_id": "1a01e233a28382a8aa4e49c8c23ba67aa4f1a7c96d9a41a95a414d411f4dbc55",
+        "command": [
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\.venv\\Scripts\\python.exe",
+          "-m",
+          "ctr_platform",
+          "worker",
+          "--bundle",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+          "--bootstrap",
+          "127.0.0.1:9094",
+          "--topic-prefix",
+          "experiment-e185794bc9bf41f2",
+          "--group-id",
+          "experiment-e185794bc9bf41f2-workers",
+          "--batch-size",
+          "64",
+          "--batch-wait-ms",
+          "5",
+          "--scoring-mode",
+          "vectorized",
+          "--ready-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-3.ready.json",
+          "--stop-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\stop",
+          "--diagnostics-file",
+          "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-3-telemetry.jsonl"
+        ],
+        "diagnostics_file": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\latched-source-diagnostic-v1\\runs\\prepared-split-worker4\\repeat-00\\worker-3-telemetry.jsonl",
+        "initial_ready_assignment": [],
+        "launcher_affinity": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "launcher_created_at": 1796670718.0110366,
+        "launcher_pid": 28988,
+        "native_thread_env": {
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "OPENBLAS_NUM_THREADS": "1"
+        },
+        "pid": 27972
+      }
+    ]
+  },
+  "measurement_clock": {
+    "epoch_assumption": "wire auditing assumes stable synchronized producer/worker epoch clocks",
+    "epoch_monotonic_drift_ns": -200,
+    "measure_end_monotonic_ns": 27073388132700,
+    "measure_start_monotonic_ns": 26953388132700,
+    "paired_end": {
+      "epoch_ns": 1796670983754401900,
+      "monotonic_ns": 27089676059000
+    },
+    "paired_start": {
+      "epoch_ns": 1796670727366480000,
+      "monotonic_ns": 26833288136900
+    },
+    "primary_latency": "same-process monotonic send-to-collector"
+  },
+  "controller_status": {
+    "all_evidence_valid": false,
+    "failed": 0,
+    "format_version": 1,
+    "incomplete": 0,
+    "interrupted": false,
+    "interruption": null,
+    "runs": [
+      {
+        "case_id": "prepared-split-worker4",
+        "claim_valid": false,
+        "finished_at_ns": 1796670993742252800,
+        "relative_output": "runs/prepared-split-worker4/repeat-00",
+        "repeat": 0,
+        "started_at_ns": 1796670717776723800,
+        "status": "completed",
+        "topic_cleanup": {
+          "status": "deleted",
+          "topic_prefix": "experiment-e185794bc9bf41f2",
+          "topics": [
+            "experiment-e185794bc9bf41f2.requests",
+            "experiment-e185794bc9bf41f2.results",
+            "experiment-e185794bc9bf41f2.dlq"
+          ]
+        }
+      }
+    ],
+    "scheduled": 1
+  },
+  "plan": {
+    "config": {
+      "baseline_case": "prepared-split-worker4",
+      "bootstrap_servers": "127.0.0.1:9094",
+      "broker_environment_path": null,
+      "bundle_path": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\artifacts\\criteo-pilot-v2",
+      "cases": [
+        {
+          "audit_buffer_bytes": 1048576,
+          "audit_writer_mode": "split",
+          "batch_size": 64,
+          "batch_wait_ms": 5,
+          "case_id": "prepared-split-worker4",
+          "rate": 2500,
+          "scoring_mode": "vectorized",
+          "source_encoding_mode": "prepared",
+          "workers": 4
+        }
+      ],
+      "cleanup_topics_after_run": true,
+      "common": {
+        "drain_seconds": 15,
+        "max_records": 2000000,
+        "measure_seconds": 120,
+        "ttl_ms": 250,
+        "warmup_seconds": 120
+      },
+      "data": "C:\\Users\\adirj\\GitHub\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\we-need-to-make-this-project-since-we\\data\\criteo-pilot\\records.jsonl",
+      "random_seed": 20261207,
+      "repeats": 1,
+      "source_cpu_ids": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "worker_cpu_ids": [
+        0,
+        2,
+        4,
+        6
+      ]
+    },
+    "config_sha256": "c1dbee24b5c870d7239f91ae500a73ad70c02447e0dd81790676b73353e94cce",
+    "format_version": 1,
+    "planned_at_ns": 1796670717775724600,
+    "schedule": [
+      {
+        "case_id": "prepared-split-worker4",
+        "relative_output": "runs/prepared-split-worker4/repeat-00",
+        "repeat": 0
+      }
+    ]
+  },
+  "fresh_broker": {
+    "cluster_id": "kGNVvxGwRWyLQiCetB2lIg",
+    "compose_sha256": "a452778889c1146304a6c93331b51ff79b72c1aa1c60c18d0a6dfb366200d6b8",
+    "container_id": "c2881b29f358f6181e7903944f385c4992da1be84f1f3637a3b6ec6157e36b6a",
+    "exact_smoke_namespace_deleted": "reference-smoke-bd47d6d23e91",
+    "image_id": "sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f",
+    "initial_noninternal_partitions": 0,
+    "initial_noninternal_topics": 0,
+    "memory_bytes": 2147483648,
+    "nano_cpus": 2000000000,
+    "native_roundtrip_passed": true,
+    "old_project_commands_issued": false,
+    "owned_reference_stopped": true,
+    "port": 9094,
+    "project": "ctr-reference-147969d2ce",
+    "prospective_study_config_sha256": "c1dbee24b5c870d7239f91ae500a73ad70c02447e0dd81790676b73353e94cce",
+    "retained_project_not_targeted": "ctr-research",
+    "scope": "Fresh environment plus explicitly recorded diagnostic; no automatic SLO or capacity certificate",
+    "status": "passed",
+    "study_process_exit_code": 0,
+    "study_status": {
+      "all_evidence_valid": false,
+      "failed": 0,
+      "format_version": 1,
+      "incomplete": 0,
+      "interrupted": false,
+      "interruption": null,
+      "runs": [
+        {
+          "case_id": "prepared-split-worker4",
+          "claim_valid": false,
+          "finished_at_ns": 1796670993742252800,
+          "relative_output": "runs/prepared-split-worker4/repeat-00",
+          "repeat": 0,
+          "started_at_ns": 1796670717776723800,
+          "status": "completed",
+          "topic_cleanup": {
+            "status": "deleted",
+            "topic_prefix": "experiment-e185794bc9bf41f2",
+            "topics": [
+              "experiment-e185794bc9bf41f2.requests",
+              "experiment-e185794bc9bf41f2.results",
+              "experiment-e185794bc9bf41f2.dlq"
+            ]
+          }
+        }
+      ],
+      "scheduled": 1
+    },
+    "volume_created_at": "2026-12-07T19:11:48Z",
+    "volume_name": "ctr-reference-147969d2ce_kafka-data",
+    "wrapper_sha256": "faf3bf48b6c4dccb01e1f3123f5d993bceeefbb977926e3897179899f3f9a486"
+  },
+  "independent_audit": {
+    "ok": true,
+    "actual": {
+      "counts": {
+        "scheduled": 300000,
+        "attempted": 300000,
+        "sent": 300000,
+        "input_acknowledged": 300000,
+        "unsent": 0,
+        "enqueue_failed": 0,
+        "producer_errors": 0,
+        "completed": 300000,
+        "timely": 300000,
+        "goodput_completions": 299974,
+        "window_completions": 299974,
+        "expired": 0,
+        "invalid": 0,
+        "duplicate_scores": 0,
+        "mixed_outcomes": 0,
+        "foreign_results": 0
+      },
+      "latency_ms": {
+        "p50": 10.4298,
+        "p95": 40.1653,
+        "p99": 60.5162
+      },
+      "rates_per_second": {
+        "scheduled": 2500,
+        "attempted": 2500,
+        "sent": 2500,
+        "input_acknowledged_cohort": 2500,
+        "completed_in_window": 2499.7833333333333,
+        "deadline_valid_goodput": 2499.7833333333333
+      },
+      "service_deadline_success": 1,
+      "workload_fulfillment": 1,
+      "missing_acknowledged_ids": [],
+      "unknown_ack_ids": []
+    },
+    "errors": [],
+    "error_count": 0,
+    "mismatches": [],
+    "diagnostics": {
+      "trace_lines": 1800000,
+      "unique_ids_including_warmup": 600000,
+      "duplicate_source_records": 0,
+      "duplicate_ack_records": 0,
+      "duplicate_expiry_records": 0,
+      "unknown_source_ids": [],
+      "max_events": 2000000,
+      "float_absolute_tolerance": 1e-09
+    },
+    "summary_claim_valid": false,
+    "scope": "Independent streaming source/ACK/result recount; exact safe-integer monotonic timing only. Nanosecond epoch precision/deadline equality, monitor health, authenticity and capacity certification are NOT validated.",
+    "latency_population": "unique measured-phase scored outcomes observed at collector; expiry excluded",
+    "goodput_population": "timely measured-cohort outcomes observed inside the half-open measurement window"
+  },
+  "sampler_gap_association": {
+    "format_version": 1,
+    "scope": "Closed-run temporal association only; no causal, GIL-hold, CPU-cost or network-service attribution.",
+    "method": {
+      "script": "artifacts/latched-source-diagnostic-v1/sampler-gap-audit/scan-gaps.mjs",
+      "script_sha256": "a9764e5fc4ad0f90fdc4006889e38bdc02b2e3332342b7611b6e6c9c3309614c",
+      "node": "v24.22.3",
+      "precision": "Nanosecond JSON integer source tokens parsed directly into BigInt; ns output uses exact decimal strings.",
+      "population": "Consecutive actual starts with both endpoints in the measured source cohort and half-open measurement window. Warm-up-to-measurement boundary gap excluded; first-start delay retained separately.",
+      "intersection": "Strict positive-duration overlap of the open consecutive-start gap and clipped monitor intervals; touching endpoints alone do not count.",
+      "pre_lag_definition": "resources.monotonic_ns through lag_query_started_monotonic_ns; includes five process snapshots plus intervening Python/native scheduling, not pure psutil CPU or measured GIL hold.",
+      "query_definition": "lag_query_started through lag_query_completed; includes local wrapper/future work and remote queries, not pure network latency.",
+      "examples": "Largest32 gap durations selected independently of overlap; exact aggregate counts use all gaps. Up to50000 long gaps retained transiently; no per-request state array retained."
+    },
+    "inputs": {
+      "summary": {
+        "path": "artifacts/latched-source-diagnostic-v1/runs/prepared-split-worker4/repeat-00/measurement/summary.json",
+        "bytes": 18054,
+        "sha256": "f1c6ba10e9c26e4f463a723cd864abfa92bc85bb3440ccbeda24515a504f0137"
+      },
+      "resources": {
+        "path": "artifacts/latched-source-diagnostic-v1/runs/prepared-split-worker4/repeat-00/resources.jsonl",
+        "bytes": 398136,
+        "sha256": "0ce2d33deb69bb345e662df13a6ac3ba8784487f170c31a7924d2bacd1aeaf29"
+      },
+      "source_spool": {
+        "path": "artifacts/latched-source-diagnostic-v1/runs/prepared-split-worker4/repeat-00/measurement/source-observations.jsonl",
+        "bytes": 344977900,
+        "sha256": "dc628267b620826f480f23bc6f10fdbd512b482659c090e724b5731441fde6be"
+      }
+    },
+    "measured_window": {
+      "start_ns": "26953388132700",
+      "end_ns": "27073388132700",
+      "duration_ns": "120000000000"
+    },
+    "rows": {
+      "physical_rows": 1200000,
+      "kinds": {
+        "source": 600000,
+        "input_ack": 600000
+      },
+      "source_rows_all_phases": 600000,
+      "measured_source_sent": 300000,
+      "measured_source_unsent": 0,
+      "outside_window": 0,
+      "consecutive_measured_intervals": 299999,
+      "backwards_measured_monotonic": 0,
+      "first_start_delay_ns": "282700",
+      "last_start_before_end_ns": "31600"
+    },
+    "monitor": {
+      "resource_rows": 263,
+      "pre_lag_intervals_intersecting_window": 120,
+      "lag_query_intervals_intersecting_window": 120,
+      "malformed_pre_lag_intervals": 0,
+      "malformed_lag_query_intervals": 0,
+      "pre_lag_duration": {
+        "count": 120,
+        "min_ns": "16098400",
+        "p50_ns": "17579000",
+        "p95_ns": "21215400",
+        "p99_ns": "32464300",
+        "max_ns": "32853900"
+      },
+      "lag_query_duration": {
+        "count": 120,
+        "min_ns": "1916000",
+        "p50_ns": "2391900",
+        "p95_ns": "25087400",
+        "p99_ns": "41407900",
+        "max_ns": "45045600"
+      },
+      "pre_lag_union_coverage_ns": "2181742700",
+      "pre_lag_window_fraction": 0.018181189166666667,
+      "lag_query_union_coverage_ns": "557133100",
+      "lag_query_window_fraction": 0.004642775833333333,
+      "top32_pre_lag_intervals": [
+        {
+          "sample_line": 208,
+          "start_ns": "27039204060900",
+          "end_ns": "27039236914800"
+        },
+        {
+          "sample_line": 210,
+          "start_ns": "27041217558300",
+          "end_ns": "27041250022600"
+        },
+        {
+          "sample_line": 173,
+          "start_ns": "27004062216400",
+          "end_ns": "27004090359500"
+        },
+        {
+          "sample_line": 196,
+          "start_ns": "27027148579400",
+          "end_ns": "27027172191700"
+        },
+        {
+          "sample_line": 209,
+          "start_ns": "27040195738500",
+          "end_ns": "27040218935800"
+        },
+        {
+          "sample_line": 130,
+          "start_ns": "26960827646900",
+          "end_ns": "26960850829700"
+        },
+        {
+          "sample_line": 148,
+          "start_ns": "26978911773300",
+          "end_ns": "26978932988700"
+        },
+        {
+          "sample_line": 163,
+          "start_ns": "26994004918500",
+          "end_ns": "26994025578700"
+        },
+        {
+          "sample_line": 123,
+          "start_ns": "26953810515200",
+          "end_ns": "26953830921400"
+        },
+        {
+          "sample_line": 132,
+          "start_ns": "26962841438000",
+          "end_ns": "26962861550100"
+        },
+        {
+          "sample_line": 201,
+          "start_ns": "27032183501100",
+          "end_ns": "27032203110600"
+        },
+        {
+          "sample_line": 179,
+          "start_ns": "27010089434800",
+          "end_ns": "27010108923600"
+        },
+        {
+          "sample_line": 174,
+          "start_ns": "27005069261100",
+          "end_ns": "27005088674600"
+        },
+        {
+          "sample_line": 204,
+          "start_ns": "27035205610600",
+          "end_ns": "27035224944600"
+        },
+        {
+          "sample_line": 190,
+          "start_ns": "27021137117500",
+          "end_ns": "27021156318100"
+        },
+        {
+          "sample_line": 169,
+          "start_ns": "27000032854000",
+          "end_ns": "27000051859500"
+        },
+        {
+          "sample_line": 180,
+          "start_ns": "27011096926500",
+          "end_ns": "27011115851300"
+        },
+        {
+          "sample_line": 155,
+          "start_ns": "26985946392700",
+          "end_ns": "26985965270900"
+        },
+        {
+          "sample_line": 241,
+          "start_ns": "27072333996700",
+          "end_ns": "27072352808400"
+        },
+        {
+          "sample_line": 126,
+          "start_ns": "26956831711600",
+          "end_ns": "26956850427400"
+        },
+        {
+          "sample_line": 206,
+          "start_ns": "27037205009600",
+          "end_ns": "27037223669500"
+        },
+        {
+          "sample_line": 161,
+          "start_ns": "26991976177000",
+          "end_ns": "26991994714300"
+        },
+        {
+          "sample_line": 150,
+          "start_ns": "26980941606900",
+          "end_ns": "26980960120600"
+        },
+        {
+          "sample_line": 212,
+          "start_ns": "27043232472200",
+          "end_ns": "27043250978900"
+        },
+        {
+          "sample_line": 152,
+          "start_ns": "26982955971100",
+          "end_ns": "26982974448500"
+        },
+        {
+          "sample_line": 192,
+          "start_ns": "27023136464100",
+          "end_ns": "27023154919500"
+        },
+        {
+          "sample_line": 238,
+          "start_ns": "27069311770100",
+          "end_ns": "27069330211800"
+        },
+        {
+          "sample_line": 146,
+          "start_ns": "26976896931000",
+          "end_ns": "26976915309000"
+        },
+        {
+          "sample_line": 227,
+          "start_ns": "27058294516600",
+          "end_ns": "27058312832300"
+        },
+        {
+          "sample_line": 193,
+          "start_ns": "27024142966900",
+          "end_ns": "27024161274500"
+        },
+        {
+          "sample_line": 237,
+          "start_ns": "27068304811800",
+          "end_ns": "27068323080200"
+        },
+        {
+          "sample_line": 158,
+          "start_ns": "26988969134500",
+          "end_ns": "26988987386500"
+        }
+      ]
+    },
+    "gap_thresholds": {
+      "over4ms": {
+        "threshold_ns": "4000000",
+        "count": 125,
+        "gaps": {
+          "count": 125,
+          "min_ns": "5356900",
+          "p50_ns": "17395300",
+          "p95_ns": "19506400",
+          "p99_ns": "23254700",
+          "max_ns": "24561400"
+        },
+        "pre_lag_intersecting_gaps": 125,
+        "lag_query_intersecting_gaps": 28,
+        "pre_lag_only": 97,
+        "lag_query_only": 0,
+        "both": 28,
+        "neither": 0,
+        "distinct_pre_lag_samples_intersected": 120,
+        "distinct_lag_queries_intersected": 28,
+        "gaps_containing_a_complete_pre_lag_interval": 24,
+        "summed_gap_wall_ns": "2153645100",
+        "pre_lag_overlap_wall_ns": "2105387000",
+        "lag_query_overlap_wall_ns": "2327200",
+        "gap_ends_in_burst_bucket": 87
+      },
+      "over10ms": {
+        "threshold_ns": "10000000",
+        "count": 121,
+        "gaps": {
+          "count": 121,
+          "min_ns": "10691700",
+          "p50_ns": "17430400",
+          "p95_ns": "19506400",
+          "p99_ns": "23254700",
+          "max_ns": "24561400"
+        },
+        "pre_lag_intersecting_gaps": 121,
+        "lag_query_intersecting_gaps": 24,
+        "pre_lag_only": 97,
+        "lag_query_only": 0,
+        "both": 24,
+        "neither": 0,
+        "distinct_pre_lag_samples_intersected": 120,
+        "distinct_lag_queries_intersected": 24,
+        "gaps_containing_a_complete_pre_lag_interval": 24,
+        "summed_gap_wall_ns": "2125980800",
+        "pre_lag_overlap_wall_ns": "2079018100",
+        "lag_query_overlap_wall_ns": "1031800",
+        "gap_ends_in_burst_bucket": 86
+      }
+    },
+    "burst_buckets_10ms": {
+      "bucket_count": 12000,
+      "max_count": 85,
+      "allowed_max_count": 51,
+      "buckets_exceeding_limit": 89,
+      "burst_buckets_intersecting_pre_lag": 89,
+      "burst_buckets_intersecting_query": 87,
+      "burst_buckets_with_long_gap_ending": 86,
+      "top32_by_count": [
+        {
+          "bucket": 8584,
+          "count": 85,
+          "start_ns": "27039228132700",
+          "end_ns": "27039238132700",
+          "pre_lag_sample_lines": [
+            208
+          ],
+          "lag_query_sample_lines": [
+            208
+          ],
+          "long_gap_ends_here": 2
+        },
+        {
+          "bucket": 7378,
+          "count": 75,
+          "start_ns": "27027168132700",
+          "end_ns": "27027178132700",
+          "pre_lag_sample_lines": [
+            196
+          ],
+          "lag_query_sample_lines": [
+            196
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 44,
+          "count": 69,
+          "start_ns": "26953828132700",
+          "end_ns": "26953838132700",
+          "pre_lag_sample_lines": [
+            123
+          ],
+          "lag_query_sample_lines": [
+            123
+          ],
+          "long_gap_ends_here": 0
+        },
+        {
+          "bucket": 6676,
+          "count": 69,
+          "start_ns": "27020148132700",
+          "end_ns": "27020158132700",
+          "pre_lag_sample_lines": [
+            189
+          ],
+          "lag_query_sample_lines": [
+            189
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 9589,
+          "count": 68,
+          "start_ns": "27049278132700",
+          "end_ns": "27049288132700",
+          "pre_lag_sample_lines": [
+            218
+          ],
+          "lag_query_sample_lines": [
+            218
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 346,
+          "count": 67,
+          "start_ns": "26956848132700",
+          "end_ns": "26956858132700",
+          "pre_lag_sample_lines": [
+            126
+          ],
+          "lag_query_sample_lines": [
+            126
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 2757,
+          "count": 67,
+          "start_ns": "26980958132700",
+          "end_ns": "26980968132700",
+          "pre_lag_sample_lines": [
+            150
+          ],
+          "lag_query_sample_lines": [
+            150
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 3659,
+          "count": 67,
+          "start_ns": "26989978132700",
+          "end_ns": "26989988132700",
+          "pre_lag_sample_lines": [
+            159
+          ],
+          "lag_query_sample_lines": [
+            159
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 645,
+          "count": 66,
+          "start_ns": "26959838132700",
+          "end_ns": "26959848132700",
+          "pre_lag_sample_lines": [
+            129
+          ],
+          "lag_query_sample_lines": [
+            129
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 947,
+          "count": 66,
+          "start_ns": "26962858132700",
+          "end_ns": "26962868132700",
+          "pre_lag_sample_lines": [
+            132
+          ],
+          "lag_query_sample_lines": [
+            132
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 2151,
+          "count": 66,
+          "start_ns": "26974898132700",
+          "end_ns": "26974908132700",
+          "pre_lag_sample_lines": [
+            144
+          ],
+          "lag_query_sample_lines": [
+            144
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 2554,
+          "count": 66,
+          "start_ns": "26978928132700",
+          "end_ns": "26978938132700",
+          "pre_lag_sample_lines": [
+            148
+          ],
+          "lag_query_sample_lines": [
+            148
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 6273,
+          "count": 66,
+          "start_ns": "27016118132700",
+          "end_ns": "27016128132700",
+          "pre_lag_sample_lines": [
+            185
+          ],
+          "lag_query_sample_lines": [
+            185
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 7277,
+          "count": 66,
+          "start_ns": "27026158132700",
+          "end_ns": "27026168132700",
+          "pre_lag_sample_lines": [
+            195
+          ],
+          "lag_query_sample_lines": [
+            195
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 11997,
+          "count": 66,
+          "start_ns": "27073358132700",
+          "end_ns": "27073368132700",
+          "pre_lag_sample_lines": [
+            242
+          ],
+          "lag_query_sample_lines": [
+            242
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 1449,
+          "count": 65,
+          "start_ns": "26967878132700",
+          "end_ns": "26967888132700",
+          "pre_lag_sample_lines": [
+            137
+          ],
+          "lag_query_sample_lines": [
+            137
+          ],
+          "long_gap_ends_here": 0
+        },
+        {
+          "bucket": 7579,
+          "count": 65,
+          "start_ns": "27029178132700",
+          "end_ns": "27029188132700",
+          "pre_lag_sample_lines": [
+            198
+          ],
+          "lag_query_sample_lines": [
+            198
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 8986,
+          "count": 65,
+          "start_ns": "27043248132700",
+          "end_ns": "27043258132700",
+          "pre_lag_sample_lines": [
+            212
+          ],
+          "lag_query_sample_lines": [
+            212
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 10593,
+          "count": 65,
+          "start_ns": "27059318132700",
+          "end_ns": "27059328132700",
+          "pre_lag_sample_lines": [
+            228
+          ],
+          "lag_query_sample_lines": [
+            228
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 11594,
+          "count": 65,
+          "start_ns": "27069328132700",
+          "end_ns": "27069338132700",
+          "pre_lag_sample_lines": [
+            238
+          ],
+          "lag_query_sample_lines": [
+            238
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 5371,
+          "count": 64,
+          "start_ns": "27007098132700",
+          "end_ns": "27007108132700",
+          "pre_lag_sample_lines": [
+            176
+          ],
+          "lag_query_sample_lines": [
+            176
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 1249,
+          "count": 63,
+          "start_ns": "26965878132700",
+          "end_ns": "26965888132700",
+          "pre_lag_sample_lines": [
+            135
+          ],
+          "lag_query_sample_lines": [
+            135
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 4666,
+          "count": 63,
+          "start_ns": "27000048132700",
+          "end_ns": "27000058132700",
+          "pre_lag_sample_lines": [
+            169
+          ],
+          "lag_query_sample_lines": [
+            169
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 7881,
+          "count": 63,
+          "start_ns": "27032198132700",
+          "end_ns": "27032208132700",
+          "pre_lag_sample_lines": [
+            201
+          ],
+          "lag_query_sample_lines": [
+            201
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 10190,
+          "count": 63,
+          "start_ns": "27055288132700",
+          "end_ns": "27055298132700",
+          "pre_lag_sample_lines": [
+            224
+          ],
+          "lag_query_sample_lines": [
+            224
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 11394,
+          "count": 63,
+          "start_ns": "27067328132700",
+          "end_ns": "27067338132700",
+          "pre_lag_sample_lines": [
+            236
+          ],
+          "lag_query_sample_lines": [
+            236
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 445,
+          "count": 62,
+          "start_ns": "26957838132700",
+          "end_ns": "26957848132700",
+          "pre_lag_sample_lines": [
+            127
+          ],
+          "lag_query_sample_lines": [
+            127
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 7077,
+          "count": 62,
+          "start_ns": "27024158132700",
+          "end_ns": "27024168132700",
+          "pre_lag_sample_lines": [
+            193
+          ],
+          "lag_query_sample_lines": [
+            193
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 11896,
+          "count": 62,
+          "start_ns": "27072348132700",
+          "end_ns": "27072358132700",
+          "pre_lag_sample_lines": [
+            241
+          ],
+          "lag_query_sample_lines": [
+            241
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 3358,
+          "count": 61,
+          "start_ns": "26986968132700",
+          "end_ns": "26986978132700",
+          "pre_lag_sample_lines": [
+            156
+          ],
+          "lag_query_sample_lines": [
+            156
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 6575,
+          "count": 61,
+          "start_ns": "27019138132700",
+          "end_ns": "27019148132700",
+          "pre_lag_sample_lines": [
+            188
+          ],
+          "lag_query_sample_lines": [
+            188
+          ],
+          "long_gap_ends_here": 1
+        },
+        {
+          "bucket": 9488,
+          "count": 61,
+          "start_ns": "27048268132700",
+          "end_ns": "27048278132700",
+          "pre_lag_sample_lines": [
+            217
+          ],
+          "lag_query_sample_lines": [
+            217
+          ],
+          "long_gap_ends_here": 1
+        }
+      ]
+    },
+    "top32_gaps": [
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-514539",
+          "sent_ns": "27039204012600",
+          "scheduled_ns": "27039203732700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-514540",
+          "sent_ns": "27039228574000",
+          "scheduled_ns": "27039204132700"
+        },
+        "duration_ns": "24561400",
+        "since_measurement_start_ns": "85815879900",
+        "right_bucket": 8584,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 208,
+            "interval_start_ns": "27039204060900",
+            "interval_end_ns": "27039236914800",
+            "overlap_start_ns": "27039204060900",
+            "overlap_end_ns": "27039228574000",
+            "overlap_ns": "24513100",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-8340800"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 85
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-484399",
+          "sent_ns": "27027147979400",
+          "scheduled_ns": "27027147732700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-484400",
+          "sent_ns": "27027171234100",
+          "scheduled_ns": "27027148132700"
+        },
+        "duration_ns": "23254700",
+        "since_measurement_start_ns": "73759846700",
+        "right_bucket": 7378,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 196,
+            "interval_start_ns": "27027148579400",
+            "interval_end_ns": "27027172191700",
+            "overlap_start_ns": "27027148579400",
+            "overlap_end_ns": "27027171234100",
+            "overlap_ns": "22654700",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-957600"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 75
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-401541",
+          "sent_ns": "26994004832200",
+          "scheduled_ns": "26994004532700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-401542",
+          "sent_ns": "26994025515700",
+          "scheduled_ns": "26994004932700"
+        },
+        "duration_ns": "20683500",
+        "since_measurement_start_ns": "40616699500",
+        "right_bucket": 4063,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 163,
+            "interval_start_ns": "26994004918500",
+            "interval_end_ns": "26994025578700",
+            "overlap_start_ns": "26994004918500",
+            "overlap_end_ns": "26994025515700",
+            "overlap_ns": "20597200",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-63000"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 58
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-426683",
+          "sent_ns": "27004061458700",
+          "scheduled_ns": "27004061332700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-426684",
+          "sent_ns": "27004081282400",
+          "scheduled_ns": "27004061732700"
+        },
+        "duration_ns": "19823700",
+        "since_measurement_start_ns": "50673326000",
+        "right_bucket": 5069,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 173,
+            "interval_start_ns": "27004062216400",
+            "interval_end_ns": "27004090359500",
+            "overlap_start_ns": "27004062216400",
+            "overlap_end_ns": "27004081282400",
+            "overlap_ns": "19066000",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-9077100"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 52
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-416610",
+          "sent_ns": "27000032152600",
+          "scheduled_ns": "27000032132700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-416611",
+          "sent_ns": "27000051884100",
+          "scheduled_ns": "27000032532700"
+        },
+        "duration_ns": "19731500",
+        "since_measurement_start_ns": "46644019900",
+        "right_bucket": 4666,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 169,
+            "interval_start_ns": "27000032854000",
+            "interval_end_ns": "27000051859500",
+            "overlap_start_ns": "27000032854000",
+            "overlap_end_ns": "27000051859500",
+            "overlap_ns": "19005500",
+            "interval_fully_inside_gap": true,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "24600"
+          }
+        ],
+        "lag_query_overlaps": [
+          {
+            "sample_line": 169,
+            "interval_start_ns": "27000051859500",
+            "interval_end_ns": "27000054536500",
+            "overlap_start_ns": "27000051859500",
+            "overlap_end_ns": "27000051884100",
+            "overlap_ns": "24600",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-2652400"
+          }
+        ],
+        "right_bucket_count": 63
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-496986",
+          "sent_ns": "27032182775600",
+          "scheduled_ns": "27032182532700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-496987",
+          "sent_ns": "27032202369400",
+          "scheduled_ns": "27032182932700"
+        },
+        "duration_ns": "19593800",
+        "since_measurement_start_ns": "78794642900",
+        "right_bucket": 7881,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 201,
+            "interval_start_ns": "27032183501100",
+            "interval_end_ns": "27032203110600",
+            "overlap_start_ns": "27032183501100",
+            "overlap_end_ns": "27032202369400",
+            "overlap_ns": "18868300",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-741200"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 63
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-519573",
+          "sent_ns": "27041217514300",
+          "scheduled_ns": "27041217332700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-519574",
+          "sent_ns": "27041237020700",
+          "scheduled_ns": "27041217732700"
+        },
+        "duration_ns": "19506400",
+        "since_measurement_start_ns": "87829381600",
+        "right_bucket": 8784,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 210,
+            "interval_start_ns": "27041217558300",
+            "interval_end_ns": "27041250022600",
+            "overlap_start_ns": "27041217558300",
+            "overlap_end_ns": "27041237020700",
+            "overlap_ns": "19462400",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-13001900"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 1
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-308607",
+          "sent_ns": "26956831017200",
+          "scheduled_ns": "26956830932700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-308608",
+          "sent_ns": "26956850452100",
+          "scheduled_ns": "26956831332700"
+        },
+        "duration_ns": "19434900",
+        "since_measurement_start_ns": "3442884500",
+        "right_bucket": 346,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 126,
+            "interval_start_ns": "26956831711600",
+            "interval_end_ns": "26956850427400",
+            "overlap_start_ns": "26956831711600",
+            "overlap_end_ns": "26956850427400",
+            "overlap_ns": "18715800",
+            "interval_fully_inside_gap": true,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "24700"
+          }
+        ],
+        "lag_query_overlaps": [
+          {
+            "sample_line": 126,
+            "interval_start_ns": "26956850427400",
+            "interval_end_ns": "26956852902300",
+            "overlap_start_ns": "26956850427400",
+            "overlap_end_ns": "26956850452100",
+            "overlap_ns": "24700",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-2450200"
+          }
+        ],
+        "right_bucket_count": 67
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-474369",
+          "sent_ns": "27023135758200",
+          "scheduled_ns": "27023135732700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-474370",
+          "sent_ns": "27023154827600",
+          "scheduled_ns": "27023136132700"
+        },
+        "duration_ns": "19069400",
+        "since_measurement_start_ns": "69747625500",
+        "right_bucket": 6976,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 192,
+            "interval_start_ns": "27023136464100",
+            "interval_end_ns": "27023154919500",
+            "overlap_start_ns": "27023136464100",
+            "overlap_end_ns": "27023154827600",
+            "overlap_ns": "18363500",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-91900"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 54
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-469370",
+          "sent_ns": "27021136399700",
+          "scheduled_ns": "27021136132700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-469371",
+          "sent_ns": "27021155214800",
+          "scheduled_ns": "27021136532700"
+        },
+        "duration_ns": "18815100",
+        "since_measurement_start_ns": "67748267000",
+        "right_bucket": 6776,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 190,
+            "interval_start_ns": "27021137117500",
+            "interval_end_ns": "27021156318100",
+            "overlap_start_ns": "27021137117500",
+            "overlap_end_ns": "27021155214800",
+            "overlap_ns": "18097300",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-1103300"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 54
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-368882",
+          "sent_ns": "26980941548100",
+          "scheduled_ns": "26980940932700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-368883",
+          "sent_ns": "26980960336400",
+          "scheduled_ns": "26980941332700"
+        },
+        "duration_ns": "18788300",
+        "since_measurement_start_ns": "27553415400",
+        "right_bucket": 2757,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 150,
+            "interval_start_ns": "26980941606900",
+            "interval_end_ns": "26980960120600",
+            "overlap_start_ns": "26980941606900",
+            "overlap_end_ns": "26980960120600",
+            "overlap_ns": "18513700",
+            "interval_fully_inside_gap": true,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "215800"
+          }
+        ],
+        "lag_query_overlaps": [
+          {
+            "sample_line": 150,
+            "interval_start_ns": "26980960120600",
+            "interval_end_ns": "26980998572400",
+            "overlap_start_ns": "26980960120600",
+            "overlap_end_ns": "26980960336400",
+            "overlap_ns": "215800",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-38236000"
+          }
+        ],
+        "right_bucket_count": 67
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-399023",
+          "sent_ns": "26992997399800",
+          "scheduled_ns": "26992997332700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-399024",
+          "sent_ns": "26993016167700",
+          "scheduled_ns": "26992997732700"
+        },
+        "duration_ns": "18767900",
+        "since_measurement_start_ns": "39609267100",
+        "right_bucket": 3962,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 162,
+            "interval_start_ns": "26992998180700",
+            "interval_end_ns": "26993016225000",
+            "overlap_start_ns": "26992998180700",
+            "overlap_end_ns": "26993016167700",
+            "overlap_ns": "17987000",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-57300"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 51
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-466855",
+          "sent_ns": "27020130320200",
+          "scheduled_ns": "27020130132700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-466856",
+          "sent_ns": "27020148907000",
+          "scheduled_ns": "27020130532700"
+        },
+        "duration_ns": "18586800",
+        "since_measurement_start_ns": "66742187500",
+        "right_bucket": 6676,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 189,
+            "interval_start_ns": "27020131013300",
+            "interval_end_ns": "27020148882800",
+            "overlap_start_ns": "27020131013300",
+            "overlap_end_ns": "27020148882800",
+            "overlap_ns": "17869500",
+            "interval_fully_inside_gap": true,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "24200"
+          }
+        ],
+        "lag_query_overlaps": [
+          {
+            "sample_line": 189,
+            "interval_start_ns": "27020148882800",
+            "interval_end_ns": "27020150981000",
+            "overlap_start_ns": "27020148882800",
+            "overlap_end_ns": "27020148907000",
+            "overlap_ns": "24200",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-2074000"
+          }
+        ],
+        "right_bucket_count": 69
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-451747",
+          "sent_ns": "27014087055200",
+          "scheduled_ns": "27014086932700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-451748",
+          "sent_ns": "27014105478100",
+          "scheduled_ns": "27014087332700"
+        },
+        "duration_ns": "18422900",
+        "since_measurement_start_ns": "60698922500",
+        "right_bucket": 6071,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 183,
+            "interval_start_ns": "27014087782800",
+            "interval_end_ns": "27014105540100",
+            "overlap_start_ns": "27014087782800",
+            "overlap_end_ns": "27014105478100",
+            "overlap_ns": "17695300",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-62000"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 52
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-584811",
+          "sent_ns": "27067312712200",
+          "scheduled_ns": "27067312532700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-584812",
+          "sent_ns": "27067331131800",
+          "scheduled_ns": "27067312932700"
+        },
+        "duration_ns": "18419600",
+        "since_measurement_start_ns": "113924579500",
+        "right_bucket": 11394,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 236,
+            "interval_start_ns": "27067313300900",
+            "interval_end_ns": "27067331190700",
+            "overlap_start_ns": "27067313300900",
+            "overlap_end_ns": "27067331131800",
+            "overlap_ns": "17830900",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-58900"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 63
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-409094",
+          "sent_ns": "26997025901200",
+          "scheduled_ns": "26997025732700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-409095",
+          "sent_ns": "26997044316100",
+          "scheduled_ns": "26997026132700"
+        },
+        "duration_ns": "18414900",
+        "since_measurement_start_ns": "43637768500",
+        "right_bucket": 4365,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 166,
+            "interval_start_ns": "26997026383000",
+            "interval_end_ns": "26997044285600",
+            "overlap_start_ns": "26997026383000",
+            "overlap_end_ns": "26997044285600",
+            "overlap_ns": "17902600",
+            "interval_fully_inside_gap": true,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "30500"
+          }
+        ],
+        "lag_query_overlaps": [
+          {
+            "sample_line": 166,
+            "interval_start_ns": "26997044285600",
+            "interval_end_ns": "26997047110700",
+            "overlap_start_ns": "26997044285600",
+            "overlap_end_ns": "26997044316100",
+            "overlap_ns": "30500",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-2794600"
+          }
+        ],
+        "right_bucket_count": 54
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-363807",
+          "sent_ns": "26978911219200",
+          "scheduled_ns": "26978910932700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-363808",
+          "sent_ns": "26978929558400",
+          "scheduled_ns": "26978911332700"
+        },
+        "duration_ns": "18339200",
+        "since_measurement_start_ns": "25523086500",
+        "right_bucket": 2554,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 148,
+            "interval_start_ns": "26978911773300",
+            "interval_end_ns": "26978932988700",
+            "overlap_start_ns": "26978911773300",
+            "overlap_end_ns": "26978929558400",
+            "overlap_ns": "17785100",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-3430300"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 66
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-461818",
+          "sent_ns": "27018115646500",
+          "scheduled_ns": "27018115332700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-461819",
+          "sent_ns": "27018133924900",
+          "scheduled_ns": "27018115732700"
+        },
+        "duration_ns": "18278400",
+        "since_measurement_start_ns": "64727513800",
+        "right_bucket": 6474,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 187,
+            "interval_start_ns": "27018116226900",
+            "interval_end_ns": "27018133980700",
+            "overlap_start_ns": "27018116226900",
+            "overlap_end_ns": "27018133924900",
+            "overlap_ns": "17698000",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-55800"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 56
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-499545",
+          "sent_ns": "27033206394100",
+          "scheduled_ns": "27033206132700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-499546",
+          "sent_ns": "27033224605800",
+          "scheduled_ns": "27033206532700"
+        },
+        "duration_ns": "18211700",
+        "since_measurement_start_ns": "79818261400",
+        "right_bucket": 7983,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 202,
+            "interval_start_ns": "27033206505600",
+            "interval_end_ns": "27033224586800",
+            "overlap_start_ns": "27033206505600",
+            "overlap_end_ns": "27033224586800",
+            "overlap_ns": "18081200",
+            "interval_fully_inside_gap": true,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "19000"
+          }
+        ],
+        "lag_query_overlaps": [
+          {
+            "sample_line": 202,
+            "interval_start_ns": "27033224586800",
+            "interval_end_ns": "27033227166900",
+            "overlap_start_ns": "27033224586800",
+            "overlap_end_ns": "27033224605800",
+            "overlap_ns": "19000",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-2561100"
+          }
+        ],
+        "right_bucket_count": 54
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-597362",
+          "sent_ns": "27072333247100",
+          "scheduled_ns": "27072332932700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-597363",
+          "sent_ns": "27072351452900",
+          "scheduled_ns": "27072333332700"
+        },
+        "duration_ns": "18205800",
+        "since_measurement_start_ns": "118945114400",
+        "right_bucket": 11896,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 241,
+            "interval_start_ns": "27072333996700",
+            "interval_end_ns": "27072352808400",
+            "overlap_start_ns": "27072333996700",
+            "overlap_end_ns": "27072351452900",
+            "overlap_ns": "17456200",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-1355500"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 62
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-311086",
+          "sent_ns": "26957822632500",
+          "scheduled_ns": "26957822532700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-311087",
+          "sent_ns": "26957840777500",
+          "scheduled_ns": "26957822932700"
+        },
+        "duration_ns": "18145000",
+        "since_measurement_start_ns": "4434499800",
+        "right_bucket": 445,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 127,
+            "interval_start_ns": "26957823189300",
+            "interval_end_ns": "26957840835000",
+            "overlap_start_ns": "26957823189300",
+            "overlap_end_ns": "26957840777500",
+            "overlap_ns": "17588200",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-57500"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 62
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-446750",
+          "sent_ns": "27012088364200",
+          "scheduled_ns": "27012088132700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-446751",
+          "sent_ns": "27012106502100",
+          "scheduled_ns": "27012088532700"
+        },
+        "duration_ns": "18137900",
+        "since_measurement_start_ns": "58700231500",
+        "right_bucket": 5871,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 181,
+            "interval_start_ns": "27012089079700",
+            "interval_end_ns": "27012106571600",
+            "overlap_start_ns": "27012089079700",
+            "overlap_end_ns": "27012106502100",
+            "overlap_ns": "17422400",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-69500"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 49
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-524609",
+          "sent_ns": "27043231830400",
+          "scheduled_ns": "27043231732700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-524610",
+          "sent_ns": "27043249964800",
+          "scheduled_ns": "27043232132700"
+        },
+        "duration_ns": "18134400",
+        "since_measurement_start_ns": "89843697700",
+        "right_bucket": 8986,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 212,
+            "interval_start_ns": "27043232472200",
+            "interval_end_ns": "27043250978900",
+            "overlap_start_ns": "27043232472200",
+            "overlap_end_ns": "27043249964800",
+            "overlap_ns": "17492600",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-1014100"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 65
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-373918",
+          "sent_ns": "26982955420200",
+          "scheduled_ns": "26982955332700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-373919",
+          "sent_ns": "26982973547100",
+          "scheduled_ns": "26982955732700"
+        },
+        "duration_ns": "18126900",
+        "since_measurement_start_ns": "29567287500",
+        "right_bucket": 2958,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 152,
+            "interval_start_ns": "26982955971100",
+            "interval_end_ns": "26982974448500",
+            "overlap_start_ns": "26982955971100",
+            "overlap_end_ns": "26982973547100",
+            "overlap_ns": "17576000",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-901400"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 56
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-577295",
+          "sent_ns": "27064306266000",
+          "scheduled_ns": "27064306132700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-577296",
+          "sent_ns": "27064324344600",
+          "scheduled_ns": "27064306532700"
+        },
+        "duration_ns": "18078600",
+        "since_measurement_start_ns": "110918133300",
+        "right_bucket": 11093,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 233,
+            "interval_start_ns": "27064306842900",
+            "interval_end_ns": "27064324319500",
+            "overlap_start_ns": "27064306842900",
+            "overlap_end_ns": "27064324319500",
+            "overlap_ns": "17476600",
+            "interval_fully_inside_gap": true,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "25100"
+          }
+        ],
+        "lag_query_overlaps": [
+          {
+            "sample_line": 233,
+            "interval_start_ns": "27064324319500",
+            "interval_end_ns": "27064326439400",
+            "overlap_start_ns": "27064324319500",
+            "overlap_end_ns": "27064324344600",
+            "overlap_ns": "25100",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-2094800"
+          }
+        ],
+        "right_bucket_count": 54
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-542199",
+          "sent_ns": "27050267925900",
+          "scheduled_ns": "27050267732700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-542200",
+          "sent_ns": "27050286004300",
+          "scheduled_ns": "27050268132700"
+        },
+        "duration_ns": "18078400",
+        "since_measurement_start_ns": "96879793200",
+        "right_bucket": 9689,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 219,
+            "interval_start_ns": "27050267985400",
+            "interval_end_ns": "27050285950900",
+            "overlap_start_ns": "27050267985400",
+            "overlap_end_ns": "27050285950900",
+            "overlap_ns": "17965500",
+            "interval_fully_inside_gap": true,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "53400"
+          }
+        ],
+        "lag_query_overlaps": [
+          {
+            "sample_line": 219,
+            "interval_start_ns": "27050285950900",
+            "interval_end_ns": "27050288190900",
+            "overlap_start_ns": "27050285950900",
+            "overlap_end_ns": "27050286004300",
+            "overlap_ns": "53400",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-2186600"
+          }
+        ],
+        "right_bucket_count": 50
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-569817",
+          "sent_ns": "27061315053700",
+          "scheduled_ns": "27061314932700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-569818",
+          "sent_ns": "27061333113600",
+          "scheduled_ns": "27061315332700"
+        },
+        "duration_ns": "18059900",
+        "since_measurement_start_ns": "107926921000",
+        "right_bucket": 10794,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 230,
+            "interval_start_ns": "27061315597800",
+            "interval_end_ns": "27061333834400",
+            "overlap_start_ns": "27061315597800",
+            "overlap_end_ns": "27061333113600",
+            "overlap_ns": "17515800",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-720800"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 57
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-366364",
+          "sent_ns": "26979933985500",
+          "scheduled_ns": "26979933732700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-366365",
+          "sent_ns": "26979952028500",
+          "scheduled_ns": "26979934132700"
+        },
+        "duration_ns": "18043000",
+        "since_measurement_start_ns": "26545852800",
+        "right_bucket": 2656,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 149,
+            "interval_start_ns": "26979934684500",
+            "interval_end_ns": "26979952084500",
+            "overlap_start_ns": "26979934684500",
+            "overlap_end_ns": "26979952028500",
+            "overlap_ns": "17344000",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-56000"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 60
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-331186",
+          "sent_ns": "26965862765200",
+          "scheduled_ns": "26965862532700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-331187",
+          "sent_ns": "26965880718600",
+          "scheduled_ns": "26965862932700"
+        },
+        "duration_ns": "17953400",
+        "since_measurement_start_ns": "12474632500",
+        "right_bucket": 1249,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 135,
+            "interval_start_ns": "26965863331800",
+            "interval_end_ns": "26965880693000",
+            "overlap_start_ns": "26965863331800",
+            "overlap_end_ns": "26965880693000",
+            "overlap_ns": "17361200",
+            "interval_fully_inside_gap": true,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "25600"
+          }
+        ],
+        "lag_query_overlaps": [
+          {
+            "sample_line": 135,
+            "interval_start_ns": "26965880693000",
+            "interval_end_ns": "26965883156800",
+            "overlap_start_ns": "26965880693000",
+            "overlap_end_ns": "26965880718600",
+            "overlap_ns": "25600",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-2438200"
+          }
+        ],
+        "right_bucket_count": 63
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-381394",
+          "sent_ns": "26985945865600",
+          "scheduled_ns": "26985945732700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-381395",
+          "sent_ns": "26985963799600",
+          "scheduled_ns": "26985946132700"
+        },
+        "duration_ns": "17934000",
+        "since_measurement_start_ns": "32557732900",
+        "right_bucket": 3257,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 155,
+            "interval_start_ns": "26985946392700",
+            "interval_end_ns": "26985965270900",
+            "overlap_start_ns": "26985946392700",
+            "overlap_end_ns": "26985963799600",
+            "overlap_ns": "17406900",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-1471300"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 55
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-549676",
+          "sent_ns": "27053258933000",
+          "scheduled_ns": "27053258532700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-549677",
+          "sent_ns": "27053276863300",
+          "scheduled_ns": "27053258932700"
+        },
+        "duration_ns": "17930300",
+        "since_measurement_start_ns": "99870800300",
+        "right_bucket": 9988,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 222,
+            "interval_start_ns": "27053258998400",
+            "interval_end_ns": "27053276824000",
+            "overlap_start_ns": "27053258998400",
+            "overlap_end_ns": "27053276824000",
+            "overlap_ns": "17825600",
+            "interval_fully_inside_gap": true,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "39300"
+          }
+        ],
+        "lag_query_overlaps": [
+          {
+            "sample_line": 222,
+            "interval_start_ns": "27053276824000",
+            "interval_end_ns": "27053279136500",
+            "overlap_start_ns": "27053276824000",
+            "overlap_end_ns": "27053276863300",
+            "overlap_ns": "39300",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-2273200"
+          }
+        ],
+        "right_bucket_count": 48
+      },
+      {
+        "left": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-316083",
+          "sent_ns": "26959821553100",
+          "scheduled_ns": "26959821332700"
+        },
+        "right": {
+          "event_id": "5b3c48b2c81a4046ae58bc3b5ef9e53c-316084",
+          "sent_ns": "26959839461900",
+          "scheduled_ns": "26959821732700"
+        },
+        "duration_ns": "17908800",
+        "since_measurement_start_ns": "6433420400",
+        "right_bucket": 645,
+        "pre_lag_overlaps": [
+          {
+            "sample_line": 129,
+            "interval_start_ns": "26959822093100",
+            "interval_end_ns": "26959839517100",
+            "overlap_start_ns": "26959822093100",
+            "overlap_end_ns": "26959839461900",
+            "overlap_ns": "17368800",
+            "interval_fully_inside_gap": false,
+            "gap_fully_inside_interval": false,
+            "gap_end_minus_interval_end_ns": "-55200"
+          }
+        ],
+        "lag_query_overlaps": [],
+        "right_bucket_count": 66
+      }
+    ],
+    "interpretation": "Overlap and coverage establish temporal association, not direction of causation. A common scheduling event, native GIL-held waits and other process activity remain alternatives; a targeted process-stat sampler isolation is needed. No run gates, counts, deadlines or raw data were changed."
+  },
+  "capture_spans": {
+    "buffer_memory_scope": "configured binary I/O buffer capacity, additional to queue payload limits, foreground encoding temporaries and bounded container overhead; not fsync durability",
+    "capture_complete": true,
+    "close_duration_ns": 421900,
+    "errors": [],
+    "intervention": "same serializer; shared role lock/file, split owned role files, or bounded queued writes to those same role files",
+    "maximum_total_buffer_bytes": 2097152,
+    "merge": {
+      "bytes_copied": 835714724,
+      "duration_ns": 581924000,
+      "order": "source_then_collector_not_chronological"
+    },
+    "mode": "split",
+    "number_streams": 2,
+    "per_stream_buffer_bytes": 1048576,
+    "roles": {
+      "collector": {
+        "bytes": 490736824,
+        "records": 600000,
+        "spans": {
+          "enqueue": {
+            "count": 0,
+            "max_ns": 0,
+            "top": [],
+            "total_ns": 0
+          },
+          "format": {
+            "count": 600000,
+            "max_ns": 273000,
+            "top": [
+              {
+                "duration_ns": 273000,
+                "ended_ns": 27071775938000,
+                "kind": "result",
+                "started_ns": 27071775665000
+              },
+              {
+                "duration_ns": 264500,
+                "ended_ns": 26890827989100,
+                "kind": "result",
+                "started_ns": 26890827724600
+              },
+              {
+                "duration_ns": 145600,
+                "ended_ns": 26996809268500,
+                "kind": "result",
+                "started_ns": 26996809122900
+              },
+              {
+                "duration_ns": 134400,
+                "ended_ns": 26897084772000,
+                "kind": "result",
+                "started_ns": 26897084637600
+              },
+              {
+                "duration_ns": 124500,
+                "ended_ns": 26948572624000,
+                "kind": "result",
+                "started_ns": 26948572499500
+              },
+              {
+                "duration_ns": 107400,
+                "ended_ns": 27066151396200,
+                "kind": "result",
+                "started_ns": 27066151288800
+              },
+              {
+                "duration_ns": 101100,
+                "ended_ns": 27073000200700,
+                "kind": "result",
+                "started_ns": 27073000099600
+              },
+              {
+                "duration_ns": 98300,
+                "ended_ns": 26996096224600,
+                "kind": "result",
+                "started_ns": 26996096126300
+              }
+            ],
+            "total_ns": 2987505900
+          },
+          "lock_wait": {
+            "count": 600000,
+            "max_ns": 40900,
+            "top": [
+              {
+                "duration_ns": 40900,
+                "ended_ns": 26861599039000,
+                "kind": "result",
+                "started_ns": 26861598998100
+              },
+              {
+                "duration_ns": 39500,
+                "ended_ns": 26900118765900,
+                "kind": "result",
+                "started_ns": 26900118726400
+              },
+              {
+                "duration_ns": 32500,
+                "ended_ns": 26887153836700,
+                "kind": "result",
+                "started_ns": 26887153804200
+              },
+              {
+                "duration_ns": 30700,
+                "ended_ns": 26878036715900,
+                "kind": "result",
+                "started_ns": 26878036685200
+              },
+              {
+                "duration_ns": 24100,
+                "ended_ns": 26931376072400,
+                "kind": "result",
+                "started_ns": 26931376048300
+              },
+              {
+                "duration_ns": 23600,
+                "ended_ns": 26913422612400,
+                "kind": "result",
+                "started_ns": 26913422588800
+              },
+              {
+                "duration_ns": 23400,
+                "ended_ns": 26962383731000,
+                "kind": "result",
+                "started_ns": 26962383707600
+              },
+              {
+                "duration_ns": 23300,
+                "ended_ns": 26938533145900,
+                "kind": "result",
+                "started_ns": 26938533122600
+              }
+            ],
+            "total_ns": 189929400
+          },
+          "queue_wait": {
+            "count": 0,
+            "max_ns": 0,
+            "top": [],
+            "total_ns": 0
+          },
+          "write": {
+            "count": 600000,
+            "max_ns": 3103000,
+            "top": [
+              {
+                "duration_ns": 3103000,
+                "ended_ns": 26847338366200,
+                "kind": "result",
+                "started_ns": 26847335263200
+              },
+              {
+                "duration_ns": 682200,
+                "ended_ns": 26895570909700,
+                "kind": "result",
+                "started_ns": 26895570227500
+              },
+              {
+                "duration_ns": 655800,
+                "ended_ns": 26999043044600,
+                "kind": "result",
+                "started_ns": 26999042388800
+              },
+              {
+                "duration_ns": 639300,
+                "ended_ns": 26971893628200,
+                "kind": "result",
+                "started_ns": 26971892988900
+              },
+              {
+                "duration_ns": 634400,
+                "ended_ns": 26921696513300,
+                "kind": "result",
+                "started_ns": 26921695878900
+              },
+              {
+                "duration_ns": 597900,
+                "ended_ns": 26987759350700,
+                "kind": "result",
+                "started_ns": 26987758752800
+              },
+              {
+                "duration_ns": 564900,
+                "ended_ns": 26893704968600,
+                "kind": "result",
+                "started_ns": 26893704403700
+              },
+              {
+                "duration_ns": 437500,
+                "ended_ns": 26891458898700,
+                "kind": "result",
+                "started_ns": 26891458461200
+              }
+            ],
+            "total_ns": 284519800
+          }
+        }
+      },
+      "source": {
+        "bytes": 344977900,
+        "records": 1200000,
+        "spans": {
+          "enqueue": {
+            "count": 0,
+            "max_ns": 0,
+            "top": [],
+            "total_ns": 0
+          },
+          "format": {
+            "count": 1200000,
+            "max_ns": 1231000,
+            "top": [
+              {
+                "duration_ns": 1231000,
+                "ended_ns": 26942414321000,
+                "kind": "input_ack",
+                "started_ns": 26942413090000
+              },
+              {
+                "duration_ns": 416900,
+                "ended_ns": 26998732612700,
+                "kind": "source",
+                "started_ns": 26998732195800
+              },
+              {
+                "duration_ns": 212000,
+                "ended_ns": 27007222145100,
+                "kind": "source",
+                "started_ns": 27007221933100
+              },
+              {
+                "duration_ns": 163500,
+                "ended_ns": 26978032965400,
+                "kind": "source",
+                "started_ns": 26978032801900
+              },
+              {
+                "duration_ns": 158900,
+                "ended_ns": 26869629263500,
+                "kind": "source",
+                "started_ns": 26869629104600
+              },
+              {
+                "duration_ns": 139300,
+                "ended_ns": 27035841196700,
+                "kind": "input_ack",
+                "started_ns": 27035841057400
+              },
+              {
+                "duration_ns": 123100,
+                "ended_ns": 27060369938100,
+                "kind": "source",
+                "started_ns": 27060369815000
+              },
+              {
+                "duration_ns": 111900,
+                "ended_ns": 27001299549000,
+                "kind": "input_ack",
+                "started_ns": 27001299437100
+              }
+            ],
+            "total_ns": 4204109000
+          },
+          "lock_wait": {
+            "count": 1200000,
+            "max_ns": 64400,
+            "top": [
+              {
+                "duration_ns": 64400,
+                "ended_ns": 26943679749800,
+                "kind": "source",
+                "started_ns": 26943679685400
+              },
+              {
+                "duration_ns": 56900,
+                "ended_ns": 26920946269800,
+                "kind": "source",
+                "started_ns": 26920946212900
+              },
+              {
+                "duration_ns": 42000,
+                "ended_ns": 26845952469500,
+                "kind": "source",
+                "started_ns": 26845952427500
+              },
+              {
+                "duration_ns": 34200,
+                "ended_ns": 27015156745900,
+                "kind": "source",
+                "started_ns": 27015156711700
+              },
+              {
+                "duration_ns": 31700,
+                "ended_ns": 26922982096800,
+                "kind": "source",
+                "started_ns": 26922982065100
+              },
+              {
+                "duration_ns": 31200,
+                "ended_ns": 26845953525400,
+                "kind": "input_ack",
+                "started_ns": 26845953494200
+              },
+              {
+                "duration_ns": 30300,
+                "ended_ns": 26920702972900,
+                "kind": "source",
+                "started_ns": 26920702942600
+              },
+              {
+                "duration_ns": 28700,
+                "ended_ns": 26914202575900,
+                "kind": "source",
+                "started_ns": 26914202547200
+              }
+            ],
+            "total_ns": 358930200
+          },
+          "queue_wait": {
+            "count": 0,
+            "max_ns": 0,
+            "top": [],
+            "total_ns": 0
+          },
+          "write": {
+            "count": 1200000,
+            "max_ns": 22713100,
+            "top": [
+              {
+                "duration_ns": 22713100,
+                "ended_ns": 26936486581900,
+                "kind": "input_ack",
+                "started_ns": 26936463868800
+              },
+              {
+                "duration_ns": 840000,
+                "ended_ns": 27007110787300,
+                "kind": "source",
+                "started_ns": 27007109947300
+              },
+              {
+                "duration_ns": 470400,
+                "ended_ns": 26977991088700,
+                "kind": "source",
+                "started_ns": 26977990618300
+              },
+              {
+                "duration_ns": 439900,
+                "ended_ns": 26854674813900,
+                "kind": "input_ack",
+                "started_ns": 26854674374000
+              },
+              {
+                "duration_ns": 438800,
+                "ended_ns": 27061709413700,
+                "kind": "source",
+                "started_ns": 27061708974900
+              },
+              {
+                "duration_ns": 427500,
+                "ended_ns": 27071901229100,
+                "kind": "source",
+                "started_ns": 27071900801600
+              },
+              {
+                "duration_ns": 410000,
+                "ended_ns": 27001298473500,
+                "kind": "input_ack",
+                "started_ns": 27001298063500
+              },
+              {
+                "duration_ns": 409500,
+                "ended_ns": 26848076937400,
+                "kind": "input_ack",
+                "started_ns": 26848076527900
+              }
+            ],
+            "total_ns": 420259800
+          }
+        }
+      }
+    },
+    "scope": "whole capture including warm-up/measurement/drain; local wall spans include scheduling/GIL and buffered I/O, exclude role/probe bookkeeping; not CPU time or fsync latency"
+  },
+  "evidence": {
+    "experiment": {
+      "sha256": "465da2dc2ef6882c5b11dc723c30eadcd05c275c21f44993e4eeb495315adb61",
+      "bytes": 35901
+    },
+    "raw_trace": {
+      "sha256": "d826a86862fe3eb917e3f708e5040ba5c50dd2745816ae739bc2e7d01c26cd84",
+      "bytes": 835714724
+    },
+    "resources": {
+      "sha256": "0ce2d33deb69bb345e662df13a6ac3ba8784487f170c31a7924d2bacd1aeaf29",
+      "bytes": 398136
+    },
+    "independent_audit": {
+      "sha256": "42e18e1a2a3f8e68dcf80fd28c454f102fdb29a6e37ce588d9177a2ffb730305",
+      "bytes": 1420
+    },
+    "sampler_gap_association": {
+      "sha256": "493b62a27c5a55212e26a672d85155904f5ea18e482a0108c89a2d9b03d44088",
+      "bytes": 54354
+    }
+  },
+  "interpretation": [
+    "All scheduled measured requests were sent/ACKed/scored/timely; one prospective burst control still failed",
+    "Before/after single runs on a shared host do not establish a controlled pipeline-speedup estimate",
+    "Pre-lag process-stat windows associate with all measured >10ms source gaps and all failing10ms buckets; association alone does not prove a specific native call or GIL causality",
+    "Largest22.7ms capture-write span occurred in warm-up, not measurement; do not attribute measured bursts to that span",
+    "No long reference or paired optimisation study was advanced from a control-invalid cohort"
+  ]
+}
