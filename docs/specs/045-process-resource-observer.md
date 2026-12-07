@@ -1,6 +1,11 @@
 # Spec 045: optional owned process for the existing resource sampler
 
-Status: specification and lifecycle acceptance tests before implementation.
+Status: implemented after observed missing-module and six lifecycle-regression
+red phases. All 22 standalone pytest cases passed, including actual standard
+Windows spawning with an explicitly labelled fake control sampler. Independent
+review found no remaining lifecycle blocker. Real shared-sampler/Kafka execution
+and comparative performance evidence remain separate checks. Specification and
+lifecycle acceptance tests preceded implementation.
 
 Pinned Windows psutil process/thread-count queries retain the interpreter GIL.
 Closed-run attribution places every >10 ms source gap and bad burst bucket in

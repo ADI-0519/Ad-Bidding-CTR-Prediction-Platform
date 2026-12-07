@@ -1,5 +1,43 @@
 # Development progress
 
+## 2026-12-07: owned sampler process qualifies a pilot; long input controls remain
+
+[Spec 045](specs/045-process-resource-observer.md) introduces an optional owned
+spawned resource observer, reusing the existing complete sampler rather than
+dropping process statistics or Kafka lag observations. Source and observer share
+the existing source affinity allowance; actual observer CPU/RSS is visible
+separately. PID/create-time/mask/source checks, bounded ready/final JSON status,
+first complete flushed sample, continued sampling after recoverable errors and
+owned finite cleanup are covered. Default thread mode remains unchanged.
+Native-host quota/exclusivity is not inferred, and the first-complete startup
+wait plus separate-runtime/self-snapshot costs remain part of this intervention.
+
+The [process-observer pilot](results/PROCESS_MONITOR_PILOT.md) passed all existing
+source, delivery, monitoring and service controls: 300,000 scheduled/sent/ACKed/
+scored, 299,980 timely, 68.30 ms p99 and 0.61 ms source lateness p99. Independent
+recount matched; monitoring coverage and observer cost are recorded. This is a
+qualifying 120-second observation, not a long certificate or pure-GIL experiment.
+
+The [predeclared ten-minute reference](results/PROCESS_MONITOR_REFERENCE.md)
+observed 2,499.72 timely completions/s and 99.9904% sent-cohort deadline success,
+but one missed start and three burst-bin violations invalidate its input control.
+A 59.66 ms measured foreground source-write span overlaps the large source
+lateness episode. The existing queued writer was then tested as a separately
+declared intervention: its bounded queue fully drained without rejection and all
+other source gates passed, but one final scheduled start was missed. Both failed
+results, original limits and unresolved endpoint cause are retained; neither
+advanced the formal paired optimisation study.
+
+Functional validation includes actual standard spawning and an actual Kafka
+pipeline with a separate observer PID, cost rows and closed terminal status.
+Fatal observer cleanup is deferred until owned model workers are reaped and
+parent affinity restored; an existing fatal stays authoritative, while an
+unreaped observer escalates an ordinary source error with its cause retained.
+Full local Windows suite: **512 tests + 703 subtests, 90.08% combined coverage**;
+lint/format/editor diagnostics and independent lifecycle/integration review pass.
+The implementation commit also passed Windows and Linux/real-Kafka CI. No model
+fitting/holdout access, global clock/priority change or weaker gate was used.
+
 ## 2026-12-07: readiness latch, matched capture evidence and observer-gap association
 
 [Spec 043](specs/043-collector-readiness-latch.md) removes repeated native
