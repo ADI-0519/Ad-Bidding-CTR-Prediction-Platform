@@ -15,10 +15,10 @@ from ctr_platform.benchmark import (
 from ctr_platform.experiment import _read_broker_environment, run_experiment
 from ctr_platform.kafka import TopicSet, delete_topics
 from ctr_platform.resource_observer import validate_resource_monitor_mode
+from ctr_platform.study_design import SAFE_STUDY_ID, resolve_contrasts
 from ctr_platform.trace_io import validate_audit_buffer_bytes, validate_writer_mode
 from ctr_platform.worker import WorkerConfig
 
-_CASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")
 _COMMON = {"warmup_seconds", "measure_seconds", "drain_seconds", "ttl_ms", "max_records"}
 
 
@@ -27,7 +27,8 @@ def build_schedule(case_ids: list[str], *, repeats: int, seed: int) -> list[dict
         not case_ids
         or len(set(case_ids)) != len(case_ids)
         or any(
-            not isinstance(value, str) or _CASE_ID.fullmatch(value) is None for value in case_ids
+            not isinstance(value, str) or SAFE_STUDY_ID.fullmatch(value) is None
+            for value in case_ids
         )
     ):
         raise ValueError("case IDs must be unique safe names")
@@ -60,6 +61,7 @@ def _configuration(path: Path) -> tuple[dict, list[dict]]:
         "repeats",
         "random_seed",
         "baseline_case",
+        "contrasts",
         "worker_cpu_ids",
         "source_cpu_ids",
         "cleanup_topics_after_run",
@@ -135,10 +137,7 @@ def _configuration(path: Path) -> tuple[dict, list[dict]]:
     schedule = build_schedule(
         [case["case_id"] for case in cases], repeats=config["repeats"], seed=config["random_seed"]
     )
-    if config.get("baseline_case") is not None and config["baseline_case"] not in {
-        case["case_id"] for case in cases
-    }:
-        raise ValueError("baseline_case must name a declared case")
+    resolve_contrasts(config, [case["case_id"] for case in cases])
     root = Path(__file__).resolve().parents[1]
     for name in ("data", "bundle_path"):
         value = Path(config[name])
