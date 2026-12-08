@@ -8,11 +8,13 @@ A reproducible CPU CTR modelling and serving project using **Kafka, XGBoost, log
 |---|---|---|
 | Expanded ML evaluation | 800k records, 15 development trials, one 300k-record future test; LR/raw/calibrated XGBoost log loss **0.131414 / 0.131058 / 0.131073** | Conditional shard intervals include zero; calibration effects vary by day. [Full report](docs/results/EXPANDED_ML.md). |
 | Selected 400-tree model qualification | **300,000 measured requests**, all sent, acknowledged and scored within deadline; **61.49 ms p99**, **100% deadline success** | Two-minute qualification at 2,500 offered/s, not a ten-minute reference or paired speedup. [Qualification and retained feasibility failures](docs/results/SELECTED_MODEL_SYSTEMS.md). |
+| Selected-model formal study | Three control-valid W4 runs each scored **1.5 million measured requests** at 2,500 offered/s, with **58.41–64.62 ms p99** | The campaign was interrupted after 16 closed cases and includes integrity failures. Fifteen available recounts match; **no qualified full-study optimisation gain** is claimed. [Interrupted study and postmortem](docs/results/SELECTED_MODEL_ABLATION.md). |
 | Native Kafka reference | **1.5 million measured requests**, all sent, acknowledged and scored within deadline; **59.81 ms p99**, **100% deadline success**, **2,499.795 timely completions/s** in the measurement window | One ten-minute run at 2,500 offered/s with the **original 25-tree bundle**; all source/accounting/monitoring gates and an independent 5.4-million-line recount passed. [Full report](docs/results/NATIVE_REFERENCE.md). |
 
-Current code validation: **568 tests, 90.55% combined line/branch coverage**,
-including all seven real-Kafka tests; Windows and Linux/real-Kafka CI passed.
-The native-reference report records its separate executable checkpoint.
+Serving-runtime checkpoint: **568 tests, 90.55% combined line/branch coverage**,
+including all seven real-Kafka tests. The later offline reporting repair passed
+**576 broker-free tests and 951 subtests** locally; transport checks run separately
+in Linux/real-Kafka CI. The reports identify each executable checkpoint.
 Tests establish behaviour, not throughput.
 
 The native reference uses prepared replay, queued audit capture, an
@@ -28,8 +30,10 @@ The [selected-model study protocol](docs/specs/048-selected-model-paired-study.m
 separates model qualification from paired batching/vectorisation/parallelism
 experiments. Its [formal configuration](configs/kafka-selected400-paired-study.json)
 and [prospective freeze](docs/results/selected-model-protocol-freeze.json) retain
-the control-valid but all-expired B8 comparator; no formal effects are reported
-yet. No new fitting or held-out evaluation is part of these systems experiments. The
+the control-valid but all-expired B8 comparator. The
+[interrupted formal report](docs/results/SELECTED_MODEL_ABLATION.md) retains every
+failed, partial and unstarted slot; its paired summaries are descriptive, not
+qualified causal effects. No new fitting or held-out evaluation is part of these systems experiments. The
 [native-runner guide](docs/NATIVE_STUDY.md) uses the same study harness with a
 single reusable launcher, frozen environment binding and owned affinity restoration.
 
