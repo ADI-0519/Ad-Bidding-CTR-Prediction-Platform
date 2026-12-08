@@ -23,6 +23,78 @@ class TraceIOTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
 
+    def test_deferred_finalize_seals_before_merge_without_waiving_conservation(self):
+        with AuditTrace(self.root, mode="queued", defer_finalize=True) as audit:
+            audit.write("source", "source", {"event_id": "one"})
+            audit.write("collector", "result", {"event_id": "one"})
+        self.assertTrue(audit.summary()["capture_sealed"])
+        self.assertFalse(audit.summary()["capture_complete"])
+        self.assertFalse((self.root / "observations.jsonl").exists())
+        self.assertEqual(audit.summary()["queue"]["pending_records"], 0)
+        audit.seal()  # Repeated shutdown is safe, not a second merge.
+        audit.finalize()
+        self.assertTrue(audit.summary()["capture_complete"])
+        self.assertEqual(
+            (self.root / "observations.jsonl").read_bytes(),
+            (self.root / "source-observations.jsonl").read_bytes()
+            + (self.root / "collector-observations.jsonl").read_bytes(),
+        )
+        audit.finalize()
+
+    def test_deferred_finalize_preserves_original_interrupt_and_cannot_retry_merge(self):
+        with AuditTrace(self.root, mode="split", defer_finalize=True) as audit:
+            audit.write("source", "source", {"event_id": "one"})
+        interrupt = KeyboardInterrupt("controlled merge interruption")
+        with patch("ctr_platform.trace_io.merge_audit_spools", side_effect=interrupt) as merge:
+            with self.assertRaises(KeyboardInterrupt) as raised:
+                audit.finalize()
+            self.assertIs(raised.exception, interrupt)
+            with self.assertRaisesRegex(RuntimeError, "healthy sealed"):
+                audit.finalize()
+            merge.assert_called_once()
+        self.assertFalse(audit.summary()["capture_complete"])
+        self.assertTrue((self.root / "source-observations.jsonl").exists())
+
+    def test_metadata_fatal_promotes_ordinary_merge_error_without_masking_original_fatal(self):
+        for index, original in enumerate(
+            (OSError("merge failed"), KeyboardInterrupt("merge interrupted"))
+        ):
+            directory = self.root / str(index)
+            with AuditTrace(directory, mode="split", defer_finalize=True) as audit:
+                audit.write("source", "source", {"event_id": "one"})
+            fatal = KeyboardInterrupt("metadata interrupted")
+            with (
+                self.subTest(original=type(original).__name__),
+                patch("ctr_platform.trace_io.merge_audit_spools", side_effect=original),
+                patch("ctr_platform.trace_io.write_json", side_effect=fatal),
+            ):
+                with self.assertRaises(KeyboardInterrupt) as raised:
+                    audit.finalize()
+                if isinstance(original, Exception):
+                    self.assertIs(raised.exception, fatal)
+                    self.assertIs(fatal.__cause__, original)
+                else:
+                    self.assertIs(raised.exception, original)
+                self.assertFalse(audit.summary()["capture_complete"])
+
+    def test_metadata_fatal_during_seal_promotes_application_error_and_preserves_fatal(self):
+        for index, original in enumerate(
+            (ValueError("application failed"), KeyboardInterrupt("application interrupted"))
+        ):
+            fatal = KeyboardInterrupt("seal metadata interrupted")
+            with self.subTest(original=type(original).__name__):
+                with self.assertRaises(KeyboardInterrupt) as raised:
+                    with AuditTrace(self.root / str(index), mode="split") as audit:
+                        audit.write("source", "source", {"event_id": "one"})
+                        with patch("ctr_platform.trace_io.write_json", side_effect=fatal):
+                            audit.seal(exception=original)
+                        raise original
+                if isinstance(original, Exception):
+                    self.assertIs(raised.exception, fatal)
+                    self.assertIs(fatal.__cause__, original)
+                else:
+                    self.assertIs(raised.exception, original)
+
     def test_both_modes_preserve_every_record_with_bounded_per_role_probe_counts(self):
         expected = [
             {"kind": "source", "event_id": "one", "sent_monotonic_ns": 10},

@@ -65,6 +65,7 @@ def _configuration(path: Path) -> tuple[dict, list[dict]]:
         "worker_cpu_ids",
         "source_cpu_ids",
         "cleanup_topics_after_run",
+        "stop_on_invalid_evidence",
         "broker_environment_path",
     }
     if (
@@ -80,11 +81,14 @@ def _configuration(path: Path) -> tuple[dict, list[dict]]:
         "worker_cpu_ids": None,
         "source_cpu_ids": None,
         "cleanup_topics_after_run": True,
+        "stop_on_invalid_evidence": False,
         "broker_environment_path": None,
         **raw,
     }
     if type(config["cleanup_topics_after_run"]) is not bool:
         raise ValueError("cleanup_topics_after_run must be a boolean")
+    if type(config["stop_on_invalid_evidence"]) is not bool:
+        raise ValueError("stop_on_invalid_evidence must be a boolean")
     if not isinstance(config["common"], dict) or set(config["common"]) != _COMMON:
         raise ValueError("declare every shared phase/TTL/record-budget field")
     cases = config["cases"]
@@ -176,6 +180,7 @@ def run_study(config_path: Path | str, output_dir: Path | str) -> dict:
     results = []
     interrupted = False
     interruption = None
+    stop = None
     try:
         for index, planned in enumerate(schedule):
             case = cases[planned["case_id"]]
@@ -218,8 +223,21 @@ def run_study(config_path: Path | str, output_dir: Path | str) -> dict:
                     != config["broker_environment_sha256"]
                 ):
                     raise ValueError("returned broker evidence differs from the frozen study plan")
-                record.update({"status": "completed", "claim_valid": summary["claim_valid"]})
-                if not config["cleanup_topics_after_run"]:
+                claim_valid = (
+                    summary.get("claim_valid")
+                    if config["stop_on_invalid_evidence"]
+                    else summary["claim_valid"]
+                )
+                record.update({"status": "completed", "claim_valid": claim_valid})
+                if config["stop_on_invalid_evidence"] and claim_valid is not True:
+                    record["topic_cleanup"] = {
+                        "status": "preserved",
+                        "reason": "invalid_evidence_forensics",
+                    }
+                    metadata = summary.get("experiment")
+                    if isinstance(metadata, dict) and isinstance(metadata.get("topic_prefix"), str):
+                        record["topic_cleanup"]["topic_prefix"] = metadata["topic_prefix"]
+                elif not config["cleanup_topics_after_run"]:
                     record["topic_cleanup"] = {"status": "disabled"}
                 elif "experiment" not in summary:
                     record["topic_cleanup"] = {
@@ -261,6 +279,17 @@ def run_study(config_path: Path | str, output_dir: Path | str) -> dict:
             record["finished_at_ns"] = time.time_ns()
             results.append(record)
             write_json(output / f"progress-{index:03d}.json", record)
+            if config["stop_on_invalid_evidence"] and record["claim_valid"] is not True:
+                stop = {
+                    **planned,
+                    "schedule_index": index,
+                    "reason": "topic_cleanup_failure"
+                    if record.get("failure_stage") == "topic_cleanup"
+                    else "experiment_exception"
+                    if record["status"] == "failed"
+                    else "invalid_claim",
+                }
+                break
     except BaseException as error:
         interrupted = True
         interruption = {"error_type": type(error).__name__, "message": str(error)[:1024]}
@@ -274,8 +303,11 @@ def run_study(config_path: Path | str, output_dir: Path | str) -> dict:
             "interrupted": interrupted,
             "interruption": interruption,
             "incomplete": len(schedule) - len(results),
-            "all_evidence_valid": len(results) == len(schedule)
+            "all_evidence_valid": stop is None
+            and len(results) == len(schedule)
             and all(record["claim_valid"] for record in results),
         }
+        if stop is not None:
+            status.update({"status": "stopped_on_invalid_evidence", "stop": stop})
         write_json(output / "study_status.json", status)
     return status

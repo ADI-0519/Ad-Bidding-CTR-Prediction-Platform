@@ -1,0 +1,9 @@
+# Benchmark-only: retain application-level startup readiness without repeatedly
+# launching a JVM inside the broker's measured quota. Engine 25+/Compose 2.20.2+.
+# Docker "healthy" is a startup receipt; native API/lag checks monitor each run.
+services:
+  kafka:
+    healthcheck:
+      interval: 24h
+      start_period: 90s
+      start_interval: 5s

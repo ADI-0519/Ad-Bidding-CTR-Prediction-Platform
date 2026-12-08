@@ -24,7 +24,12 @@ from ctr_platform.arrival import summarize_arrivals
 from ctr_platform.artifacts import write_json
 from ctr_platform.data import parse_record
 from ctr_platform.model import load_bundle
-from ctr_platform.trace_io import AuditTrace, validate_audit_buffer_bytes, validate_writer_mode
+from ctr_platform.trace_io import (
+    AuditTrace,
+    FatalAuditCleanupError,
+    validate_audit_buffer_bytes,
+    validate_writer_mode,
+)
 from ctr_platform.wire import (
     PreparedJobFeatures,
     ScoreJob,
@@ -35,6 +40,38 @@ from ctr_platform.wire import (
 )
 
 MAX_PREPARED_CACHE_BYTES = 256 * 1024 * 1024
+SOURCE_CLOSE_TIMEOUT_S = 10
+
+
+def _close_source_producer(producer):
+    """The pinned native close releases the GIL, but has no timeout argument."""
+    _close_source_client(producer, "source producer", require_accepted=True)
+
+
+def _close_source_client(client, label, *, require_accepted=False):
+    """Bound owned client close; never call the SDK's GIL-holding purge API."""
+    errors = []
+
+    def close():
+        try:
+            accepted = client.close()
+            if require_accepted and accepted is not True:
+                raise RuntimeError(f"{label} close was not accepted")
+        except BaseException as error:
+            errors.append(error)
+
+    actor = threading.Thread(target=close, name=f"{label.replace(' ', '-')}-close", daemon=True)
+    try:
+        actor.start()
+    except Exception as error:
+        raise FatalAuditCleanupError(f"{label} shutdown actor could not start") from error
+    actor.join(timeout=SOURCE_CLOSE_TIMEOUT_S)
+    if actor.is_alive():
+        raise FatalAuditCleanupError(f"{label} cannot be closed within its shutdown bound")
+    if errors:
+        # Interrupt/fatal exceptions cannot become a recoverable failed case.
+        primary = next((error for error in errors if not isinstance(error, Exception)), errors[0])
+        raise primary
 
 
 def validate_source_encoding_mode(value: str) -> str:
@@ -492,6 +529,7 @@ def run_benchmark(
     audit_buffer_bytes: int = 8192,
     source_encoding_mode: str = "per_record",
     source_poll_tail_ns: int = 0,
+    on_capture_closed=None,
 ) -> dict:
     """Replay canonical real feature rows through Kafka; caller starts workers."""
     from confluent_kafka import Consumer, Producer
@@ -502,6 +540,8 @@ def run_benchmark(
     audit_buffer_bytes = validate_audit_buffer_bytes(audit_buffer_bytes)
     source_encoding_mode = validate_source_encoding_mode(source_encoding_mode)
     source_poll_tail_ns = validate_source_poll_tail_ns(source_poll_tail_ns)
+    if on_capture_closed is not None and not callable(on_capture_closed):
+        raise ValueError("on_capture_closed must be callable")
     warm_count, measure_count = validate_limits(
         rate,
         warmup_seconds,
@@ -539,8 +579,6 @@ def run_benchmark(
     run_id = uuid.uuid4().hex
     p_settings = producer_settings(bootstrap_servers, f"source-{run_id}")
     c_settings = consumer_settings(bootstrap_servers, f"collector-{run_id}")
-    producer = Producer(p_settings)
-    consumer = Consumer(c_settings)
     output_dir.mkdir(parents=True)
     reproducibility = _snapshot_reproducibility(output_dir)
     ready, stop = threading.Event(), threading.Event()
@@ -553,20 +591,61 @@ def run_benchmark(
     pacer_options = {"poll_tail_ns": source_poll_tail_ns} if source_poll_tail_ns else {}
     events: list[SourceEvent] = []
     gc_diagnostics = GCPauseTrace(suspend_cyclic_gc=True)
+    producer = consumer = None
+    producer_closed = collector_started = False
+    callback_admission = True
+    drain_end_ns = None
+    closure = {"excluded_delivery_callbacks": 0, "excluded_results_after_drain": 0}
+
+    def close_producer(exception_type=None, exception=None, traceback=None):
+        nonlocal producer_closed, callback_admission
+        callback_admission = False
+        if producer is None or producer_closed:
+            return False
+        producer_closed = True
+        try:
+            _close_source_producer(producer)
+            closure["producer_closed"] = True
+        except BaseException as error:
+            closure["producer_closed"] = False
+            collector_errors.append(
+                f"source producer cleanup failed: {type(error).__name__}: {error}"
+            )
+            if exception is not None:
+                exception.add_note(collector_errors[-1])
+            if not isinstance(error, Exception):
+                if exception is not None and not isinstance(exception, Exception):
+                    exception.add_note(f"source producer cleanup also failed: {error}")
+                else:
+                    raise
+        return False
+
+    def close_unstarted_consumer(exception_type=None, exception=None, traceback=None):
+        if consumer is not None and not collector_started:
+            try:
+                _close_source_client(consumer, "unstarted consumer")
+            except BaseException as error:
+                collector_errors.append(f"unstarted consumer cleanup failed: {error}")
+                if exception is not None:
+                    exception.add_note(collector_errors[-1])
+                if not isinstance(error, Exception):
+                    if exception is None or isinstance(exception, Exception):
+                        raise error from exception
+        return False
 
     with ExitStack() as capture_stack:
-        try:
-            trace = capture_stack.enter_context(
-                AuditTrace(output_dir, mode=audit_writer_mode, buffer_bytes=audit_buffer_bytes)
+        producer = Producer(p_settings)
+        capture_stack.push(close_producer)
+        consumer = Consumer(c_settings)
+        capture_stack.push(close_unstarted_consumer)
+        trace = capture_stack.enter_context(
+            AuditTrace(
+                output_dir,
+                mode=audit_writer_mode,
+                buffer_bytes=audit_buffer_bytes,
+                defer_finalize=True,
             )
-        except BaseException as error:
-            # No collector thread or source publication exists yet. Preserve a
-            # fatal writer-startup type while closing the unstarted consumer.
-            try:
-                consumer.close()
-            except Exception as cleanup_error:
-                error.add_note(f"unstarted consumer cleanup failed: {cleanup_error}")
-            raise
+        )
 
         def log(kind: str, payload: dict) -> None:
             trace.write("collector" if kind == "result" else "source", kind, payload)
@@ -583,6 +662,9 @@ def run_benchmark(
                     observed_mono, observed_epoch = time.perf_counter_ns(), time.time_ns()
                     if message.error():
                         raise RuntimeError(str(message.error()))
+                    if drain_end_ns is not None and observed_mono > drain_end_ns:
+                        closure["excluded_results_after_drain"] += 1
+                        continue
                     payload = message.value()
                     log(
                         "result",
@@ -619,6 +701,7 @@ def run_benchmark(
         foreign_count = [0]
         collector = threading.Thread(target=collect, name="kafka-result-collector", daemon=True)
         collector.start()
+        collector_started = True
         try:
             if not ready.wait(timeout=15) or stop.is_set():
                 raise RuntimeError(f"collector did not become ready: {collector_errors}")
@@ -647,8 +730,12 @@ def run_benchmark(
             paired_clock = {"epoch_ns": time.time_ns(), "monotonic_ns": time.perf_counter_ns()}
 
             def acknowledged(error, message, event: SourceEvent) -> None:
+                observed_ns = time.perf_counter_ns()
+                if not callback_admission or observed_ns > drain_end_ns:
+                    closure["excluded_delivery_callbacks"] += 1
+                    return
                 if error is None:
-                    event.acked_ns = time.perf_counter_ns()
+                    event.acked_ns = observed_ns
                     event.input_source = SourcePosition(
                         message.topic(), message.partition(), message.offset()
                     )
@@ -723,14 +810,30 @@ def run_benchmark(
                 producer.poll(min(0.05, max(0, (drain_end_ns - time.perf_counter_ns()) / 1e9)))
             producer.poll(0)
         finally:
-            gc_diagnostics.close()
-            stop.set()
-            collector.join(timeout=10)
-            if collector.is_alive():
-                raise RuntimeError("collector did not stop within its shutdown bound")
+            callback_admission = False
+            observation_end = {"epoch_ns": time.time_ns(), "monotonic_ns": time.perf_counter_ns()}
+            try:
+                gc_diagnostics.close()
+            finally:
+                stop.set()
+                collector.join(timeout=10)
+                if collector.is_alive():
+                    primary = sys.exception()
+                    if primary is not None and not isinstance(primary, Exception):
+                        primary.add_note("collector also did not stop within its shutdown bound")
+                    else:
+                        raise FatalAuditCleanupError(
+                            "collector did not stop within its shutdown bound"
+                        ) from primary
+        close_producer()
         for interval in gc_diagnostics.intervals:
             log("gc_pause", interval)
 
+    capture_sealed = {"epoch_ns": time.time_ns(), "monotonic_ns": time.perf_counter_ns()}
+    if on_capture_closed is not None:
+        on_capture_closed()
+    postprocessing_start = {"epoch_ns": time.time_ns(), "monotonic_ns": time.perf_counter_ns()}
+    trace.finalize()
     paired_end = {"epoch_ns": time.time_ns(), "monotonic_ns": time.perf_counter_ns()}
     summary = summarize(
         events,
@@ -751,6 +854,11 @@ def run_benchmark(
             "run_id": run_id,
             "bundle_id": bundle.bundle_id,
             "source_gc": gc_diagnostics.summary(),
+            "observation_closure": {
+                **closure,
+                "declared_drain_end_monotonic_ns": drain_end_ns,
+                "scope": "Excluded teardown/after-drain callbacks and results never repair timed ACKs or outcomes; original drain and validity gates unchanged",
+            },
             "audit_io": trace.summary(),
             "reproducibility": reproducibility,
             "source_sha256": digest.hexdigest(),
@@ -783,6 +891,11 @@ def run_benchmark(
             "measurement_clock": {
                 "paired_start": paired_clock,
                 "paired_end": paired_end,
+                "paired_end_scope": "legacy after audit merge, before reconciliation; not observation cutoff",
+                "observation_end": observation_end,
+                "capture_sealed": capture_sealed,
+                "postprocessing_start": postprocessing_start,
+                "postprocessing_end_scope": "after reconciliation and summary construction, before summary serialization",
                 "epoch_monotonic_drift_ns": (paired_end["epoch_ns"] - paired_clock["epoch_ns"])
                 - (paired_end["monotonic_ns"] - paired_clock["monotonic_ns"]),
                 "measure_start_monotonic_ns": measure_start_ns,
@@ -804,5 +917,9 @@ def run_benchmark(
             ],
         }
     )
+    summary["measurement_clock"]["postprocessing_end"] = {
+        "epoch_ns": time.time_ns(),
+        "monotonic_ns": time.perf_counter_ns(),
+    }
     write_json(output_dir / "summary.json", summary)
     return summary

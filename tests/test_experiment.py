@@ -732,6 +732,55 @@ class ExperimentTests(unittest.TestCase):
         self.assertTrue(self.children[0].waited)
         self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
 
+    def test_capture_closure_reaps_runtime_before_benchmark_postprocessing(self):
+        def benchmark(*args, **kwargs):
+            self.assertIn("on_capture_closed", kwargs)
+            kwargs["on_capture_closed"]()
+            self.monitor.return_value.finish.assert_called_once_with()
+            self.assertTrue(all(child.waited for child in self.children))
+            kwargs["on_capture_closed"]()  # Outer finally must also be idempotent.
+            return {"claim_valid": True, "counts": {"completed": 10}}
+
+        self.benchmark.side_effect = benchmark
+        self.experiment()
+        self.monitor.return_value.finish.assert_called_once_with()
+
+    def test_ordinary_observer_closure_failure_preserves_postprocessing_then_fails(self):
+        postprocessed = []
+        self.monitor.return_value.finish.side_effect = RuntimeError("controlled terminal failure")
+
+        def benchmark(*args, **kwargs):
+            self.assertIn("on_capture_closed", kwargs)
+            kwargs["on_capture_closed"]()
+            self.assertTrue(all(child.waited for child in self.children))
+            postprocessed.append(True)
+            return {"claim_valid": True, "counts": {"completed": 10}}
+
+        self.benchmark.side_effect = benchmark
+        with self.assertRaisesRegex(RuntimeError, "cleanup failed"):
+            self.experiment()
+        self.assertEqual(postprocessed, [True])
+        self.assertFalse((self.root / "experiment" / "experiment.json").exists())
+
+    def test_fatal_observer_at_closure_reaps_workers_before_aborting_postprocessing(self):
+        from ctr_platform.resource_observer import FatalResourceObserverCleanupError
+
+        fatal = FatalResourceObserverCleanupError("controlled unreaped observer")
+        self.monitor.return_value.finish.side_effect = fatal
+        postprocessed = []
+
+        def benchmark(*args, **kwargs):
+            kwargs["on_capture_closed"]()
+            postprocessed.append(True)
+
+        self.benchmark.side_effect = benchmark
+        with self.assertRaises(FatalResourceObserverCleanupError) as raised:
+            self.experiment(source_cpu_ids=[2])
+        self.assertIs(raised.exception, fatal)
+        self.assertTrue(all(child.waited for child in self.children))
+        self.assertEqual(postprocessed, [])
+        self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
+
     def test_process_monitor_uses_verified_worker_identities_and_existing_source_mask(self):
         with patch("ctr_platform.experiment.ProcessResourceMonitor", create=True) as isolated:
             monitor = isolated.return_value
@@ -823,15 +872,34 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
 
     def test_resource_monitor_watchdog_reports_thread_that_did_not_stop(self):
+        from ctr_platform.resource_observer import FatalResourceObserverCleanupError
+
         monitor = _ResourceMonitor(
             self.root / "resources.jsonl", "127.0.0.1:9092", "group", "requests", [], self.parent
         )
         monitor._thread = Mock()
         monitor._thread.is_alive.return_value = True
-        with self.assertRaisesRegex(RuntimeError, "did not stop"):
+        with self.assertRaisesRegex(FatalResourceObserverCleanupError, "did not stop"):
             monitor.finish()
         self.assertTrue(monitor._stop.is_set())
         monitor._thread.join.assert_called_once_with(timeout=6)
+
+    def test_default_thread_unreaped_monitor_promotes_ordinary_failure_with_original_cause(self):
+        from ctr_platform.resource_observer import FatalResourceObserverCleanupError
+
+        monitor = _ResourceMonitor(
+            self.root / "resources.jsonl", "fake:9092", "group", "requests", [], self.parent
+        )
+        monitor._thread = Mock()
+        monitor._thread.is_alive.return_value = True
+        self.monitor.return_value.finish.side_effect = monitor.finish
+        original = ValueError("source failed before observer cleanup")
+        self.benchmark.side_effect = original
+        with self.assertRaises(FatalResourceObserverCleanupError) as raised:
+            self.experiment(source_cpu_ids=[2])
+        self.assertIs(raised.exception.__cause__, original)
+        self.assertTrue(all(child.waited for child in self.children))
+        self.assertEqual(self.parent.affinity, [0, 1, 2, 3])
 
     def test_partial_lag_monitor_sample_is_retained_without_joining_worker_group(self):
         monitor = _ResourceMonitor(

@@ -36,6 +36,7 @@ from ctr_platform.environment_ledger import (
 )
 from ctr_platform.kafka import TopicSet, connection_settings, consumer_settings, create_topics
 from ctr_platform.resource_observer import (
+    FatalResourceObserverCleanupError,
     ProcessIdentity,
     ProcessResourceMonitor,
     validate_resource_monitor_mode,
@@ -382,7 +383,9 @@ class _ResourceMonitor:
         self._stop.set()
         self._thread.join(timeout=6)
         if self._thread.is_alive():
-            raise RuntimeError("resource monitor did not stop within its bound")
+            raise FatalResourceObserverCleanupError(
+                "resource monitor did not stop within its bound"
+            )
 
     def _run(self) -> None:
         observer = None
@@ -827,6 +830,7 @@ def run_experiment(
     failure = None
     summary = None
     cleanup_errors = []
+    runtime_closed = False
 
     def record_cleanup_error(stage: str, error: BaseException) -> None:
         nonlocal failure
@@ -839,6 +843,33 @@ def run_experiment(
             if failure is not None:
                 error.__cause__ = failure
             failure = error
+
+    def close_runtime(*, abort_fatal=False):
+        """One cleanup path, before untimed analysis or from any failing finally."""
+        nonlocal runtime_closed
+        if runtime_closed:
+            return
+        runtime_closed = True
+        metadata["runtime_closure_started_monotonic_ns"] = time.perf_counter_ns()
+        if monitor is not None:
+            try:
+                monitor.finish()
+            except BaseException as error:
+                record_cleanup_error("monitor shutdown", error)
+        try:
+            cleanup_errors.extend(
+                _stop_children(children, stop_file, worker_processes=list(actual_workers.values()))
+            )
+        except BaseException as error:
+            record_cleanup_error("worker shutdown", error)
+        for log in logs:
+            try:
+                log.close()
+            except BaseException as error:
+                record_cleanup_error("worker log close", error)
+        metadata["runtime_closure_finished_monotonic_ns"] = time.perf_counter_ns()
+        if abort_fatal and failure is not None and not isinstance(failure, Exception):
+            raise failure
 
     try:
         create_topics(bootstrap_servers, topics, partitions=PARTITIONS)
@@ -1004,26 +1035,12 @@ def run_experiment(
             audit_buffer_bytes=audit_buffer_bytes,
             source_encoding_mode=source_encoding_mode,
             source_poll_tail_ns=source_poll_tail_ns,
+            on_capture_closed=lambda: close_runtime(abort_fatal=True),
         )
     except BaseException as error:
         failure = error
     finally:
-        if monitor is not None:
-            try:
-                monitor.finish()
-            except BaseException as error:
-                record_cleanup_error("monitor shutdown", error)
-        try:
-            cleanup_errors.extend(
-                _stop_children(children, stop_file, worker_processes=list(actual_workers.values()))
-            )
-        except BaseException as error:
-            record_cleanup_error("worker shutdown", error)
-        for log in logs:
-            try:
-                log.close()
-            except BaseException as error:
-                record_cleanup_error("worker log close", error)
+        close_runtime()
         if original_affinity is not None:
             try:
                 parent.cpu_affinity(original_affinity)

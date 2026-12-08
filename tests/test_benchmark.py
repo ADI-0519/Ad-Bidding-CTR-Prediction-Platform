@@ -589,6 +589,7 @@ class _LifecycleBackend:
         self.now = 1_000_000_000
         self.messages = queue.Queue()
         self.processed, self.closed = Event(), Event()
+        self.producer_closed = Event()
         self.inputs, self.callbacks = [], []
         self.first_poll, self.delivered = True, False
 
@@ -641,6 +642,8 @@ class _LifecycleBackend:
         except queue.Empty:
             return None
         self.delivered = True
+        if self.mode == "result_after_drain":
+            self.now = 2_300_000_000
         return message
 
     def close(self):
@@ -680,12 +683,28 @@ class _LifecycleBackend:
     def producer_poll(self, timeout):
         if timeout > 0:
             self.now += max(1, round(timeout * 1e9))
+        if self.mode == "ack_on_close":
+            return
+        self.deliver_callbacks()
+
+    def deliver_callbacks(self):
         callbacks, self.callbacks = self.callbacks, []
         for callback in callbacks:
             callback(
                 "controlled delivery ambiguity" if self.mode == "ack_error" else None,
                 self.Message(),
             )
+
+    def close_producer(self):
+        self.producer_closed.set()
+        if self.mode == "ack_on_close":
+            for callback in self.callbacks:
+                callback("delivery failed during teardown", self.Message())
+            self.callbacks = []
+        self.deliver_callbacks()
+        if self.mode == "producer_close_failure":
+            raise RuntimeError("controlled producer close failure")
+        return True
 
 
 class BenchmarkHarnessTests(unittest.TestCase):
@@ -729,6 +748,7 @@ class BenchmarkHarnessTests(unittest.TestCase):
         audit_writer_mode="shared",
         source_encoding_mode="per_record",
         source_poll_tail_ns=0,
+        on_capture_closed=None,
     ):
         # The fake clock controls scheduling. Thread Events/Queue establish
         # completion order; watchdog timeouts detect deadlocks, not performance.
@@ -740,7 +760,11 @@ class BenchmarkHarnessTests(unittest.TestCase):
             assignment=backend.assignment,
             close=backend.close,
         )
-        producer = SimpleNamespace(produce=backend.produce, poll=backend.producer_poll)
+        producer = SimpleNamespace(
+            produce=backend.produce,
+            poll=backend.producer_poll,
+            close=backend.close_producer,
+        )
         with ExitStack() as stack:
             stack.enter_context(patch("confluent_kafka.Consumer", return_value=consumer))
             backend.producer_factory = stack.enter_context(
@@ -797,6 +821,7 @@ class BenchmarkHarnessTests(unittest.TestCase):
                 audit_writer_mode=audit_writer_mode,
                 source_encoding_mode=source_encoding_mode,
                 source_poll_tail_ns=source_poll_tail_ns,
+                **({"on_capture_closed": on_capture_closed} if on_capture_closed else {}),
             )
 
     def test_prepared_replay_preserves_original_deadlines_and_accounting(self):
@@ -1098,6 +1123,208 @@ class BenchmarkHarnessTests(unittest.TestCase):
             consumer.assert_not_called()
         self.assertEqual(gc.isenabled(), before)
         self.assertEqual(gc.callbacks, callbacks)
+
+
+class ObservationClosureTests(unittest.TestCase):
+    """No training or broker: a fake model and clock prove lifecycle boundaries."""
+
+    def setUp(self):
+        from types import SimpleNamespace
+
+        BenchmarkHarnessTests.setUp(self)
+        self.bundle_path = self.root / "unused-bundle"
+        self.bundle = SimpleNamespace(
+            bundle_id="bundle",
+            predict=lambda rows: [0.2] * len(rows),
+            validate_row=lambda row: None,
+        )
+        for target, value in (
+            ("ctr_platform.benchmark.load_bundle", self.bundle),
+            ("ctr_platform.benchmark._snapshot_reproducibility", {}),
+        ):
+            context = patch(target, return_value=value)
+            context.start()
+            self.addCleanup(context.stop)
+
+    run_controlled = BenchmarkHarnessTests.run_controlled
+
+    def test_observation_runtime_is_closed_before_merge_and_summary(self):
+        from ctr_platform.benchmark import summarize as original_summary
+        from ctr_platform.trace_io import merge_audit_spools
+
+        backend = _LifecycleBackend(self.bundle)
+        order = []
+
+        def runtime_closed():
+            self.assertTrue(backend.closed.is_set())
+            self.assertTrue(backend.producer_closed.is_set())
+            order.append("runtime_closed")
+
+        def merge(*args):
+            self.assertEqual(order, ["runtime_closed"])
+            order.append("merge")
+            backend.now += 900_000_000
+            return merge_audit_spools(*args)
+
+        def summary(*args, **kwargs):
+            self.assertEqual(order, ["runtime_closed", "merge"])
+            order.append("summary")
+            return original_summary(*args, **kwargs)
+
+        with (
+            patch("ctr_platform.trace_io.merge_audit_spools", side_effect=merge),
+            patch("ctr_platform.benchmark.summarize", side_effect=summary),
+        ):
+            report = self.run_controlled(
+                backend, audit_writer_mode="queued", on_capture_closed=runtime_closed
+            )
+        clock = report["measurement_clock"]
+        self.assertEqual(order, ["runtime_closed", "merge", "summary"])
+        self.assertLess(
+            clock["observation_end"]["monotonic_ns"], clock["paired_end"]["monotonic_ns"]
+        )
+        self.assertTrue(report["audit_io"]["capture_complete"])
+
+    def test_producer_teardown_callback_cannot_upgrade_unknown_ack(self):
+        backend = _LifecycleBackend(self.bundle, "ack_on_close")
+        report = self.run_controlled(backend)
+        self.assertTrue(backend.producer_closed.is_set())
+        self.assertEqual(report["counts"]["input_acknowledged"], 0)
+        self.assertEqual(report["counts"]["producer_errors"], 0)
+        self.assertEqual(len(report["unknown_ack_ids"]), 1)
+        self.assertEqual(report["observation_closure"]["excluded_delivery_callbacks"], 1)
+        self.assertEqual(report["audit_io"]["roles"]["source"]["records"], 1)
+        self.assertFalse(report["claim_valid"])
+
+    def test_collector_poll_crossing_original_drain_does_not_extend_capture(self):
+        backend = _LifecycleBackend(self.bundle, "result_after_drain")
+        report = self.run_controlled(backend)
+        self.assertEqual(report["counts"]["completed"], 0)
+        self.assertEqual(report["observation_closure"]["excluded_results_after_drain"], 1)
+        self.assertEqual(report["counts"]["input_acknowledged"], 0)
+        self.assertFalse(report["claim_valid"])
+
+    def test_consumer_construction_failure_still_closes_source_producer(self):
+        producer = MagicMock()
+        producer.close.return_value = True
+        with (
+            patch("confluent_kafka.Producer", return_value=producer),
+            patch(
+                "confluent_kafka.Consumer",
+                side_effect=RuntimeError("controlled consumer constructor"),
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "consumer constructor"):
+                run_benchmark(
+                    self.data,
+                    self.bundle_path,
+                    "fake:9092",
+                    "requests",
+                    "results",
+                    self.root / "setup-failure",
+                    rate=1,
+                    warmup_seconds=0,
+                    measure_seconds=1,
+                    drain_seconds=0.1,
+                )
+        producer.purge.assert_not_called()
+        producer.close.assert_called_once_with()
+
+    def test_ordinary_source_close_failure_invalidates_saved_measurement(self):
+        backend = _LifecycleBackend(self.bundle, "producer_close_failure")
+        report = self.run_controlled(backend)
+        self.assertFalse(report["claim_valid"])
+        self.assertFalse(report["observation_closure"]["producer_closed"])
+        self.assertTrue(any("producer cleanup failed" in error for error in report["audit_errors"]))
+
+    def test_unjoinable_source_close_is_fatal_not_an_ordinary_case_failure(self):
+        from ctr_platform.benchmark import SOURCE_CLOSE_TIMEOUT_S, _close_source_producer
+        from ctr_platform.trace_io import FatalAuditCleanupError
+
+        with patch("ctr_platform.benchmark.threading.Thread") as thread:
+            thread.return_value.is_alive.return_value = True
+            with self.assertRaises(FatalAuditCleanupError):
+                _close_source_producer(MagicMock())
+            thread.return_value.join.assert_called_once_with(timeout=SOURCE_CLOSE_TIMEOUT_S)
+
+    def test_unstarted_consumer_close_accepts_none_but_unjoinable_actor_is_fatal(self):
+        from ctr_platform.benchmark import SOURCE_CLOSE_TIMEOUT_S, _close_source_client
+        from ctr_platform.trace_io import FatalAuditCleanupError
+
+        consumer = MagicMock()
+        consumer.close.return_value = None
+        _close_source_client(consumer, "unstarted consumer")
+        consumer.close.assert_called_once_with()
+        with patch("ctr_platform.benchmark.threading.Thread") as thread:
+            thread.return_value.is_alive.return_value = True
+            with self.assertRaisesRegex(FatalAuditCleanupError, "unstarted consumer"):
+                _close_source_client(consumer, "unstarted consumer")
+            thread.return_value.join.assert_called_once_with(timeout=SOURCE_CLOSE_TIMEOUT_S)
+
+    def test_unjoinable_collector_is_fatal_not_recoverable(self):
+        from threading import Thread
+        from types import SimpleNamespace
+
+        from ctr_platform.trace_io import FatalAuditCleanupError
+
+        def factory(*args, **kwargs):
+            actor = Thread(*args, **kwargs)
+            if kwargs.get("name") == "kafka-result-collector":
+                # Execute/close a real tiny collector, but report failure to reap.
+                return SimpleNamespace(start=actor.start, join=actor.join, is_alive=lambda: True)
+            return actor
+
+        backend = _LifecycleBackend(self.bundle)
+        with patch("ctr_platform.benchmark.threading.Thread", side_effect=factory):
+            with self.assertRaisesRegex(FatalAuditCleanupError, "collector did not stop"):
+                self.run_controlled(backend)
+        self.assertTrue(backend.producer_closed.is_set())
+        self.assertFalse((self.root / "measurement" / "summary.json").exists())
+
+    def test_unjoinable_collector_preserves_existing_fatal_identity_and_ordinary_cause(self):
+        from threading import Thread
+        from types import SimpleNamespace
+
+        from ctr_platform.trace_io import FatalAuditCleanupError
+
+        def factory(*args, **kwargs):
+            actor = Thread(*args, **kwargs)
+            if kwargs.get("name") == "kafka-result-collector":
+                return SimpleNamespace(start=actor.start, join=actor.join, is_alive=lambda: True)
+            return actor
+
+        for index, original in enumerate(
+            (KeyboardInterrupt("source interrupted"), ValueError("source failed"))
+        ):
+            backend = _LifecycleBackend(self.bundle)
+            backend.produce = MagicMock(side_effect=original)
+            with (
+                self.subTest(original=type(original).__name__),
+                patch("ctr_platform.benchmark.threading.Thread", side_effect=factory),
+            ):
+                with self.assertRaises(BaseException) as raised:
+                    self.run_controlled(backend, name=f"unreaped-{index}")
+                if isinstance(original, Exception):
+                    self.assertIsInstance(raised.exception, FatalAuditCleanupError)
+                    self.assertIs(raised.exception.__cause__, original)
+                else:
+                    self.assertIs(raised.exception, original)
+                    self.assertTrue(any("collector" in note for note in original.__notes__))
+            self.assertTrue(backend.producer_closed.is_set())
+
+    def test_capture_callback_failure_never_creates_merged_or_summary_success(self):
+        backend = _LifecycleBackend(self.bundle)
+
+        def failure():
+            raise RuntimeError("controlled runtime closure failure")
+
+        with self.assertRaisesRegex(RuntimeError, "runtime closure failure"):
+            self.run_controlled(backend, audit_writer_mode="queued", on_capture_closed=failure)
+        self.assertTrue(backend.closed.is_set())
+        self.assertTrue(backend.producer_closed.is_set())
+        self.assertTrue((self.root / "measurement" / "audit_seal.json").exists())
+        self.assertFalse((self.root / "measurement" / "observations.jsonl").exists())
+        self.assertFalse((self.root / "measurement" / "summary.json").exists())
 
 
 if __name__ == "__main__":
