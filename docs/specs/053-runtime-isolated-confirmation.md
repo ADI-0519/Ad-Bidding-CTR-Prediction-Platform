@@ -53,9 +53,12 @@ not zero. Preserve broker/GC logs after observation. Native API/lag monitoring
 retains its existing cadence and two-second deadline; context observations do
 not replace or relax that gate.
 
-Run long work in an independently supervised background workspace task, with
-an exact-source manifest, exclusive output generation and six-hour owned-process
-watchdog. Keep owner identities and final completion/stop/cleanup receipts. A
+Prefer a supervised background workspace task, with an exact-source manifest,
+exclusive output generation and six-hour owned-process watchdog. If the editor
+task API is unavailable, record that fact before execution and use the same
+reviewed supervised command. Its watchdog is not a guarantee of survival across
+editor, host or inherited-job termination; no job escape is permitted. Keep
+owner identities and final completion/stop/cleanup receipts. A
 missing receipt is not a clean stop. Do not terminate unrelated processes or
 delete retained generations. Independent trace audits occur only after all
 timed work closes; preserve original auditor bytes and every raw output.
