@@ -6,11 +6,13 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from ctr_platform.trace_io import (
     AUDIT_WRITER_MODES,
     AuditTrace,
+    FatalAuditCleanupError,
     _serialize_record,
     merge_audit_spools,
     validate_writer_mode,
@@ -442,6 +444,211 @@ class QueuedAuditTests(unittest.TestCase):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 AuditTrace(self.root, mode="queued", **options)
         self.assertEqual(list(self.root.iterdir()), [])
+
+
+class WriterTimeoutDiagnosticsTests(unittest.TestCase):
+    """Fault snapshots locate controlled waits; they are not load/deadlock evidence."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+
+    def reap(self, audit, release):
+        release.set()
+        audit._writer_thread.join(timeout=2)
+        self.assertFalse(audit._writer_thread.is_alive())
+
+    def blocked_write(self, directory=None):
+        audit = AuditTrace(directory or self.root, mode="queued", drain_timeout_s=0.01)
+        audit.__enter__()
+        entered, release, closed = QueuedAuditTests.block_source(self, audit)
+        self.addCleanup(self.reap, audit, release)
+        audit.write("source", "source", {"secret": "payload-must-not-enter-stack-evidence"})
+        self.assertTrue(entered.wait(timeout=2))
+        return audit, closed
+
+    def test_blocked_write_timeout_captures_exact_writer_without_locals_or_source(self):
+        audit, closed = self.blocked_write()
+        with self.assertRaisesRegex(FatalAuditCleanupError, "cannot be joined"):
+            audit.seal()
+        report = audit.summary()
+        snapshot = report["writer_timeout_diagnostic"]
+        self.assertEqual(snapshot["phase"], "drain")
+        self.assertEqual(snapshot["status"], "captured")
+        self.assertEqual(snapshot["writer_ident"], audit._writer_thread.ident)
+        self.assertEqual(snapshot["writer_native_id"], audit._writer_thread.native_id)
+        self.assertIsInstance(snapshot["observed_monotonic_ns"], int)
+        self.assertGreater(snapshot["observed_monotonic_ns"], 0)
+        self.assertIn("non-atomic", snapshot["scope"])
+        self.assertLessEqual(len(snapshot["frames"]), 16)
+        self.assertTrue(
+            all(set(frame) == {"filename", "function", "lineno"} for frame in snapshot["frames"])
+        )
+        names = {frame["function"] for frame in snapshot["frames"]}
+        self.assertTrue({"write", "_persist", "_run_writer"} <= names)
+        self.assertNotIn("payload-must-not-enter-stack-evidence", json.dumps(snapshot))
+        self.assertFalse(report["capture_complete"])
+        self.assertFalse(report["capture_sealed"])
+        self.assertTrue(report["queue"]["fatal_cleanup_timeout"])
+        self.assertFalse(closed.is_set())
+        saved = json.loads((self.root / "audit_io.json").read_text())
+        self.assertEqual(saved["writer_timeout_diagnostic"], snapshot)
+
+    def test_wait_after_persistence_has_accounting_stack_not_active_write(self):
+        audit = AuditTrace(self.root, mode="queued", drain_timeout_s=0.01)
+        audit.__enter__()
+        entered, release = threading.Event(), threading.Event()
+        self.addCleanup(self.reap, audit, release)
+        persist = audit._persist
+
+        def blocked_accounting(role, kind, encoded):
+            persist(role, kind, encoded)
+            entered.set()
+            if not release.wait(timeout=3):
+                raise RuntimeError("test accounting watchdog expired")
+
+        with patch.object(audit, "_persist", side_effect=blocked_accounting):
+            audit.write("source", "source", {"index": 1})
+            self.assertTrue(entered.wait(timeout=2))
+            with self.assertRaises(FatalAuditCleanupError):
+                audit.seal()
+        report = audit.summary()
+        names = {frame["function"] for frame in report["writer_timeout_diagnostic"]["frames"]}
+        self.assertIn("blocked_accounting", names)
+        self.assertIn("_run_writer", names)
+        self.assertNotIn("_persist", names)
+        self.assertNotIn("write", names)
+        self.assertEqual(report["roles"]["source"]["records"], 1)
+        self.assertEqual(report["queue"]["written_records"], 0)
+        self.assertEqual(report["queue"]["pending_records"], 1)
+
+    def test_startup_timeout_captures_owned_open_stack_without_waiting_production_bound(self):
+        audit = AuditTrace(self.root, mode="queued")
+        entered, release = threading.Event(), threading.Event()
+        self.addCleanup(self.reap, audit, release)
+        open_streams = audit._open_streams
+
+        def blocked_open():
+            entered.set()
+            if not release.wait(timeout=3):
+                raise RuntimeError("test startup watchdog expired")
+            open_streams()
+
+        def timeout_after_entry(*, timeout):
+            self.assertEqual(timeout, 10)
+            self.assertTrue(entered.wait(timeout=2))
+            return False
+
+        with (
+            patch.object(audit, "_open_streams", side_effect=blocked_open),
+            patch.object(audit._writer_ready, "wait", side_effect=timeout_after_entry),
+            self.assertRaisesRegex(FatalAuditCleanupError, "startup did not complete"),
+        ):
+            audit.__enter__()
+        snapshot = audit.summary()["writer_timeout_diagnostic"]
+        self.assertEqual(snapshot["phase"], "startup")
+        self.assertEqual(snapshot["writer_ident"], audit._writer_thread.ident)
+        self.assertIn("blocked_open", {frame["function"] for frame in snapshot["frames"]})
+
+    def test_missing_or_failed_snapshot_never_replaces_fatal_cleanup(self):
+        for index, failure in enumerate(
+            (None, OSError("private message"), KeyboardInterrupt("private message"))
+        ):
+            with self.subTest(failure=type(failure).__name__):
+                audit, _closed = self.blocked_write(self.root / str(index))
+                options = {"return_value": {}} if failure is None else {"side_effect": failure}
+                with (
+                    patch("sys._current_frames", **options) as snapshotter,
+                    self.assertRaisesRegex(FatalAuditCleanupError, "cannot be joined"),
+                ):
+                    audit.seal()
+                snapshotter.assert_called_once()
+                snapshot = audit.summary()["writer_timeout_diagnostic"]
+                self.assertEqual(
+                    snapshot["status"], "missing" if failure is None else "unavailable"
+                )
+                self.assertEqual(snapshot["frames"], [])
+                self.assertNotIn("private message", json.dumps(snapshot))
+                if failure is not None:
+                    self.assertEqual(snapshot["error_type"], type(failure).__name__)
+
+    def test_existing_interrupt_identity_survives_snapshot_and_reporting_interrupts(self):
+        audit, _closed = self.blocked_write()
+        primary = KeyboardInterrupt("original interruption")
+        with (
+            patch("sys._current_frames", side_effect=KeyboardInterrupt("snapshot interruption")),
+            patch(
+                "ctr_platform.trace_io.write_json",
+                side_effect=KeyboardInterrupt("report interruption"),
+            ),
+            self.assertRaises(KeyboardInterrupt) as raised,
+        ):
+            try:
+                raise primary
+            finally:
+                audit.seal(exception=primary)
+        self.assertIs(raised.exception, primary)
+        self.assertEqual(audit.summary()["writer_timeout_diagnostic"]["status"], "unavailable")
+
+    def test_established_cleanup_fatal_is_not_replaced_by_reporting_interrupt(self):
+        audit, _closed = self.blocked_write()
+        raised = None
+        with patch(
+            "ctr_platform.trace_io.write_json",
+            side_effect=KeyboardInterrupt("report interrupted"),
+        ):
+            try:
+                audit.seal()
+            except BaseException as error:
+                raised = error
+        self.assertIsInstance(raised, FatalAuditCleanupError)
+        self.assertIn("cannot be joined", str(raised))
+
+    def test_fault_stack_bounds_and_exact_thread_selection_do_not_retain_frame_objects(self):
+        audit, _closed = self.blocked_write()
+        frame = None
+        for _index in range(20):
+            frame = SimpleNamespace(
+                f_code=SimpleNamespace(co_filename="p" * 2048, co_name="f" * 512),
+                f_lineno=1,
+                f_back=frame,
+                f_locals={"secret": "excluded"},
+            )
+        with (
+            patch(
+                "sys._current_frames",
+                return_value={audit._writer_thread.ident: frame, -1: object()},
+            ),
+            self.assertRaises(FatalAuditCleanupError),
+        ):
+            audit.seal()
+        snapshot = audit.summary()["writer_timeout_diagnostic"]
+        self.assertEqual(len(snapshot["frames"]), 16)
+        self.assertTrue(snapshot["truncated"])
+        self.assertTrue(
+            all(
+                len(item["filename"]) == 1024 and len(item["function"]) == 256
+                for item in snapshot["frames"]
+            )
+        )
+        self.assertNotIn("excluded", json.dumps(snapshot))
+
+    def test_healthy_and_ordinary_failed_capture_have_no_stack_lookup_or_diagnostic(self):
+        with patch(
+            "sys._current_frames", side_effect=AssertionError("unexpected stack lookup")
+        ) as lookup:
+            with AuditTrace(self.root / "healthy", mode="queued") as healthy:
+                healthy.write("source", "source", {"index": 1})
+            with self.assertRaisesRegex(RuntimeError, "incomplete"):
+                with AuditTrace(
+                    self.root / "ordinary", mode="queued", max_frame_bytes=64
+                ) as failed:
+                    with self.assertRaisesRegex(RuntimeError, "frame.*capacity"):
+                        failed.write("source", "source", {"large": "x" * 128})
+            lookup.assert_not_called()
+        self.assertNotIn("writer_timeout_diagnostic", healthy.summary())
+        self.assertNotIn("writer_timeout_diagnostic", failed.summary())
 
 
 class AuditBufferTests(unittest.TestCase):
