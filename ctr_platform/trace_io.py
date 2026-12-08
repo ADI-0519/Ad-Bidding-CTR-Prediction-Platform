@@ -1,6 +1,7 @@
 """Role-owned audit capture with bounded probes and untimed spool merging."""
 
 import heapq
+import sys
 import threading
 import time
 from collections import deque
@@ -157,6 +158,7 @@ class AuditTrace:
         self._writer_thread = None
         self._writer_ready, self._writer_done = threading.Event(), threading.Event()
         self._fatal_timeout = False
+        self._writer_timeout_diagnostic = None
         self._drain_ns = 0
         self._drain_timeout_s = drain_timeout_s
         self._limits = {
@@ -215,18 +217,22 @@ class AuditTrace:
                 self._record_error(
                     "writer startup", RuntimeError("writer did not open within 10 seconds")
                 )
-                self._publish_metadata(preserve_exception=True)
-                raise FatalAuditCleanupError(
+                fatal = FatalAuditCleanupError(
                     "audit writer startup did not complete; source process must exit"
                 )
+                self._snapshot_writer_timeout("startup")
+                self._publish_metadata(preserve_exception=True, primary=fatal)
+                raise fatal
             if self._writer_failure is not None:
                 self._writer_thread.join(timeout=self._drain_timeout_s)
                 if self._writer_thread.is_alive():
                     self._fatal_timeout = True
-                    self._publish_metadata(preserve_exception=True)
-                    raise FatalAuditCleanupError(
+                    fatal = FatalAuditCleanupError(
                         "failed audit writer cannot be joined; source process must exit"
                     )
+                    self._snapshot_writer_timeout("startup_join")
+                    self._publish_metadata(preserve_exception=True, primary=fatal)
+                    raise fatal
                 self._publish_metadata(preserve_exception=True)
                 raise RuntimeError(f"audit writer startup failed: {self._writer_failure}")
             with self._condition:
@@ -422,7 +428,57 @@ class AuditTrace:
                     }
                 )
             report["queue"] = queue
+        if self._writer_timeout_diagnostic is not None:
+            report["writer_timeout_diagnostic"] = {
+                **self._writer_timeout_diagnostic,
+                "frames": [dict(frame) for frame in self._writer_timeout_diagnostic["frames"]],
+            }
         return report
+
+    def _snapshot_writer_timeout(self, phase):
+        """Fault-time observation only; never retain frames or affect fatal cleanup."""
+        diagnostic = {
+            "phase": phase,
+            "status": "unavailable",
+            "observed_monotonic_ns": None,
+            "writer_ident": None,
+            "writer_native_id": None,
+            "frames": [],
+            "truncated": False,
+            "scope": "best-effort non-atomic Python stack of the owned writer at fatal timeout; innermost first; no locals/source/native stack or deadlock proof; not acceptance evidence",
+        }
+        frame = None
+        try:
+            diagnostic["observed_monotonic_ns"] = self.clock_ns()
+            diagnostic["writer_ident"] = self._writer_thread.ident
+            diagnostic["writer_native_id"] = self._writer_thread.native_id
+            frame = sys._current_frames().get(diagnostic["writer_ident"])
+            if frame is None:
+                diagnostic["status"] = "missing"
+            else:
+                while frame is not None and len(diagnostic["frames"]) < 16:
+                    diagnostic["frames"].append(
+                        {
+                            "filename": frame.f_code.co_filename[:1024],
+                            "function": frame.f_code.co_name[:256],
+                            "lineno": frame.f_lineno,
+                        }
+                    )
+                    frame = frame.f_back
+                diagnostic["truncated"] = frame is not None
+                diagnostic["status"] = "captured"
+        except BaseException as error:
+            # A fatal timeout is already established: even diagnostic interrupts
+            # must not replace it or expose arbitrary exception messages.
+            diagnostic.update(
+                status="unavailable",
+                frames=[],
+                truncated=False,
+                error_type=type(error).__name__[:128],
+            )
+        finally:
+            frame = None
+        self._writer_timeout_diagnostic = diagnostic
 
     def _publish_metadata(self, *, preserve_exception, name="audit_io.json", primary=None):
         try:
@@ -458,15 +514,21 @@ class AuditTrace:
                 self._record_error(
                     "writer drain", RuntimeError("writer did not stop within drain budget")
                 )
-                self._publish_metadata(preserve_exception=True, primary=exception)
+                fatal = (
+                    exception
+                    if exception is not None and not isinstance(exception, Exception)
+                    else FatalAuditCleanupError(
+                        "audit writer cannot be joined; source process must exit"
+                    )
+                )
+                self._snapshot_writer_timeout("drain")
+                self._publish_metadata(preserve_exception=True, primary=fatal)
                 if exception is not None and not isinstance(exception, Exception):
                     exception.add_note(
                         "audit writer also could not be joined within its drain budget"
                     )
                     return  # The original fatal/interrupt still aborts the source/study.
-                raise FatalAuditCleanupError(
-                    "audit writer cannot be joined; source process must exit"
-                )
+                raise fatal
             if (
                 self._queue["pending_records"]
                 or self._queue["pending_bytes"]

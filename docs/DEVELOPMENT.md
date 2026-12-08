@@ -1,5 +1,37 @@
 # Development progress
 
+## 2026-12-08: retain actual capture failure and fault-time writer evidence
+
+The [runtime report](results/RUNTIME_HARDENING.md) separates a newly qualified
+two-minute pilot (300,000 timely results, p99 27.073 ms), interrupted confirmation
+and the user's later manual pilot-v5 failure. The latter exhausted the original
+8,192-record audit limit and exceeded its ten-second writer-join budget. Masks
+remained valid. The queue/stall cause is unknown; late bytes do not upgrade the
+failed capture. No failed cell was resumed, hidden or pooled with successes.
+
+[Spec 056](specs/056-audit-writer-stall-diagnostics.md) adds only fault-time,
+bounded stack evidence for the exact writer, without locals, source or payloads.
+It also preserves an already-established fatal timeout when diagnostic reporting
+is interrupted. Event-controlled tests first reproduced missing evidence and
+fatal replacement; independent review found no new blocker. Full local validation
+passed **635 tests**, all seven real-Kafka cases, **90.83% combined coverage**,
+Ruff and unchanged source manifests. The fresh correctness broker stopped with
+its volume retained. No native serving load/profiler, Criteo fitting or held-out
+evaluation ran for that correctness validation.
+
+A separate local operator-v3 fixes the reporting bug that parsed empty stdout
+before checking native exit one. Seven fake failure tests (including a reviewed
+deep-JSON counterexample) and 15 affinity tests pass. Executed operator-v2 and
+original receipts remain unchanged. The new diagnostics do not repair the
+unidentified serving stall or make another four-hour campaign ready to run.
+
+The single prospective [Spec 057](specs/057-capture-only-diagnostic.md) component
+then closed 450,000 audit frames / 207,328,500 bytes under cooperative pacing in
+60 seconds. Exact queue/file-size conservation passed, with no rejection or
+pending work and a 125-record peak. This was not predictions, native replay,
+constant-rate source fidelity, durability or merged-trace validation. It does
+not identify or eliminate the coupled stall. No further long study was launched.
+
 ## 2026-12-08: manual preflight diagnosis and calibration-study draft
 
 The [runtime report](results/RUNTIME_HARDENING.md) records the user's manual-terminal
