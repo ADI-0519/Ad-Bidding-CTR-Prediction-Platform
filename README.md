@@ -11,11 +11,12 @@ A reproducible CPU CTR modelling and serving project using **Kafka, XGBoost, log
 | Selected-model formal study | Three control-valid W4 runs each scored **1.5 million measured requests** at 2,500 offered/s, with **58.41–64.62 ms p99** | The campaign was interrupted after 16 closed cases and includes integrity failures. Fifteen available recounts match; **no qualified full-study optimisation gain** is claimed. [Interrupted study and postmortem](docs/results/SELECTED_MODEL_ABLATION.md). |
 | Native Kafka reference | **1.5 million measured requests**, all sent, acknowledged and scored within deadline; **59.81 ms p99**, **100% deadline success**, **2,499.795 timely completions/s** in the measurement window | One ten-minute run at 2,500 offered/s with the **original 25-tree bundle**; all source/accounting/monitoring gates and an independent 5.4-million-line recount passed. [Full report](docs/results/NATIVE_REFERENCE.md). |
 
-Serving-runtime checkpoint: **568 tests, 90.55% combined line/branch coverage**,
-including all seven real-Kafka tests. The later offline reporting repair passed
-**576 broker-free tests and 951 subtests** locally; transport checks run separately
-in Linux/real-Kafka CI. The reports identify each executable checkpoint.
-Tests establish behaviour, not throughput.
+Hardened-runtime validation: **627 tests, 90.68% combined line/branch coverage**,
+including all seven real-Kafka tests. The serving reports retain their separate
+historical executable checkpoints. Tests establish behaviour, not throughput.
+The [runtime-hardening report](docs/results/RUNTIME_HARDENING.md) records the
+closure/placement fixes, probe-overhead diagnostic and execution-context blocker;
+no new confirmation result is claimed before stable-budget qualification.
 
 The native reference uses prepared replay, queued audit capture, an
 [owned observer process](docs/RESOURCE_OBSERVER.md) and an explicit

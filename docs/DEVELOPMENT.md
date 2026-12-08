@@ -1,5 +1,32 @@
 # Development progress
 
+## 2026-12-08: observation closure, integrity stop and placement continuity
+
+[Specs 050](specs/050-observation-runtime-closure.md),
+[051](specs/051-stop-on-invalid-campaign.md),
+[052](specs/052-benchmark-startup-probe.md) and
+[054](specs/054-runtime-placement-continuity.md) harden the measurement lifecycle:
+seal capture and stop supervised runtime before untimed postprocessing, exclude
+late teardown admissions, bound owned client cleanup, preserve fatal exception
+precedence, stop strict campaigns on integrity failure rather than SLO failure,
+and retain sampled placement drift without repinning. The benchmark-only broker
+profile keeps the application-level startup check but avoids recurring JVM work.
+
+The [hardening report](results/RUNTIME_HARDENING.md) preserves the four-arm
+probe-cost screen and its outlier/execution limitations. Independent source
+review reproduced fatal-boundary defects before their repair. Final validation
+passed **627 tests**, including all seven real-Kafka tests, with **90.68% combined
+coverage**, Ruff and exact before/after input-manifest equality. Its fresh owned
+broker stopped and its volume was retained. No original experiment was rewritten.
+
+Short owned-context probes then observed declared masks changing to `[0,1]`
+after verification; the actor is unknown. Even an approved external diagnostic
+observed drift. The editor task API is unavailable. No four-hour benchmark was
+launched through that known-unstable context. The first operator preflight failed
+before native-study/model launch and stopped only its own broker. A stable normal
+terminal handoff is prepared and checked; [Spec 053](specs/053-runtime-isolated-confirmation.md)
+still requires actual pilot qualification and a new complete confirmation.
+
 ## 2026-12-08: interrupted formal campaign and failed-run reporting repair
 
 The [formal study report](results/SELECTED_MODEL_ABLATION.md) preserves the actual
