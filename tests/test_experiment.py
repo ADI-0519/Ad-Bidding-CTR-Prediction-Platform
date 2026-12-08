@@ -397,6 +397,82 @@ class ExperimentTests(unittest.TestCase):
             self.assertFalse(kwargs.get("shell", False))
         self.assertTrue((self.root / "experiment" / "stop").exists())
 
+    def test_explicit_verified_startup_masks_are_passed_to_thread_monitor(self):
+        def reordered_affinity(process, values=None):
+            if values is not None:
+                process.affinity = list(values)
+            return list(reversed(process.affinity))
+
+        with patch.object(Process, "cpu_affinity", reordered_affinity):
+            self.experiment(workers=2, source_cpu_ids=[2, 3], worker_cpu_ids=[0, 1])
+        # Preserve verified startup observations, not a new sample or requested list.
+        self.assertEqual(self.monitor.call_args.kwargs["expected_source_mask"], [3, 2])
+        self.assertEqual(self.monitor.call_args.kwargs["expected_worker_masks"], [[1, 0], [1, 0]])
+
+    def test_unrequested_source_and_worker_masks_do_not_become_monitor_expectations(self):
+        self.experiment()
+        self.assertIsNone(self.monitor.call_args.kwargs.get("expected_source_mask"))
+        self.assertIsNone(self.monitor.call_args.kwargs.get("expected_worker_masks"))
+
+    def test_source_expectation_does_not_invent_a_worker_expectation(self):
+        self.experiment(source_cpu_ids=[2, 3])
+        self.assertEqual([2, 3], self.monitor.call_args.kwargs["expected_source_mask"])
+        self.assertIsNone(self.monitor.call_args.kwargs["expected_worker_masks"])
+
+    def test_worker_expectation_does_not_invent_a_source_expectation(self):
+        self.experiment(worker_cpu_ids=[0, 1])
+        self.assertEqual([[0, 1]], self.monitor.call_args.kwargs["expected_worker_masks"])
+        self.assertIsNone(self.monitor.call_args.kwargs["expected_source_mask"])
+
+    def test_explicit_verified_startup_masks_are_passed_to_process_monitor(self):
+        with patch("ctr_platform.experiment.ProcessResourceMonitor") as isolated:
+            monitor = isolated.return_value
+            monitor.errors = []
+            monitor.sample_count = monitor.complete_lag_samples = 1
+            monitor.metadata = {"pid": 9001, "affinity": [2, 3]}
+            self.experiment(
+                workers=2,
+                source_cpu_ids=[2, 3],
+                worker_cpu_ids=[0, 1],
+                resource_monitor_mode="process",
+            )
+        self.assertEqual([2, 3], isolated.call_args.kwargs["expected_source_mask"])
+        self.assertEqual([[0, 1], [0, 1]], isolated.call_args.kwargs["expected_worker_masks"])
+
+    def test_sampled_runtime_drift_invalidates_claim_after_normal_cleanup(self):
+        samplers = []
+
+        def make_monitor(*args, **kwargs):
+            sampler = _ResourceMonitor(*args, **kwargs)
+            # Run the real sampler deterministically inside the fake source,
+            # after actual startup mask verification, with no Kafka/native work.
+            sampler.start = sampler.finish = Mock()
+            samplers.append(sampler)
+            return sampler
+
+        def source(*_args, **_kwargs):
+            self.parent.affinity = [0, 1]
+            samplers[0]._run()
+            return {"claim_valid": True}
+
+        def lag(*_args):
+            samplers[0]._stop.set()
+            return {"lag_sample_complete": True}
+
+        self.monitor.side_effect = make_monitor
+        self.benchmark.side_effect = source
+        with (
+            patch("ctr_platform.experiment.Consumer"),
+            patch("ctr_platform.experiment.AdminClient"),
+            patch("ctr_platform.experiment._fresh_lag_snapshot", side_effect=lag),
+        ):
+            result = self.experiment(source_cpu_ids=[2, 3], worker_cpu_ids=[0, 1])
+        self.assertFalse(result["claim_valid"])
+        self.assertIn("CPU affinity mismatch", result["experiment"]["monitor_errors"][0])
+        self.assertEqual(1, result["experiment"]["complete_lag_samples"])
+        self.assertEqual([0, 1, 2, 3], self.parent.affinity)
+        self.assertTrue(all(child.waited for child in self.children))
+
     def test_invalid_writer_mode_refuses_topic_creation_or_process_launch(self):
         with self.assertRaisesRegex(ValueError, "audit_writer_mode"):
             self.experiment(audit_writer_mode="untracked")
@@ -947,6 +1023,120 @@ class ExperimentTests(unittest.TestCase):
         for method in (observer.subscribe, observer.assign, observer.poll):
             method.assert_not_called()
         observer.close.assert_called_once()
+
+    def test_runtime_affinity_drift_is_sticky_and_sampling_continues_without_repins(self):
+        source, worker, own = self.parent, Process(102), Process(333)
+        monitor = _ResourceMonitor(
+            self.root / "placement-resources.jsonl",
+            "unused",
+            "group",
+            "requests",
+            [worker],
+            source,
+            observer_process=own,
+            expected_source_mask=[2, 3],
+            expected_worker_masks=[[0, 1]],
+            expected_observer_mask=[2, 3],
+        )
+        masks = {
+            source.pid: [[3, 2], [0, 1], [2, 3]],
+            worker.pid: [[1, 0], [2, 3], [0, 1]],
+            own.pid: [[2, 3], [0, 1], [3, 2]],
+        }
+        for process in (source, worker, own):
+            process.cpu_affinity = Mock(side_effect=masks[process.pid])
+        calls = []
+
+        def lag(*_args):
+            calls.append(True)
+            if len(calls) == 3:
+                monitor._stop.set()
+            return {"lag_sample_complete": True}
+
+        with (
+            patch("ctr_platform.experiment.Consumer"),
+            patch("ctr_platform.experiment.AdminClient"),
+            patch("ctr_platform.experiment._fresh_lag_snapshot", side_effect=lag),
+            patch.object(monitor._stop, "wait"),
+        ):
+            monitor._run()
+        rows = [json.loads(line) for line in monitor.path.read_bytes().splitlines()]
+        self.assertEqual(3, monitor.sample_count)
+        self.assertEqual(3, monitor.complete_lag_samples)
+        self.assertNotIn("placement_mismatches", rows[0])
+        self.assertNotIn("placement_mismatches", rows[2])
+        self.assertEqual(3, len(rows[1]["placement_mismatches"]))
+        self.assertEqual(3, len(monitor.errors))
+        for name, process, expected in (
+            ("source", source, [2, 3]),
+            ("workers", worker, [0, 1]),
+            ("observer", own, [2, 3]),
+        ):
+            row = rows[1][name][0] if name == "workers" else rows[1][name]
+            self.assertEqual(expected, row["expected_cpu_affinity"])
+            self.assertFalse(row["affinity_matches_expected"])
+            self.assertEqual(masks[process.pid][1], row["cpu_affinity"])
+            self.assertEqual([unittest.mock.call()] * 3, process.cpu_affinity.call_args_list)
+        self.assertTrue(rows[2]["source"]["affinity_matches_expected"])
+
+    def test_unreadable_runtime_affinity_preserves_other_resources_and_lag(self):
+        worker = Process(102)
+        worker.cpu_affinity = Mock(side_effect=psutil.AccessDenied(worker.pid))
+        monitor = _ResourceMonitor(
+            self.root / "unreadable-placement.jsonl",
+            "unused",
+            "group",
+            "requests",
+            [worker],
+            self.parent,
+            expected_worker_masks=[[0, 1]],
+        )
+
+        def lag(*_args):
+            monitor._stop.set()
+            return {"lag_sample_complete": True}
+
+        with (
+            patch("ctr_platform.experiment.Consumer"),
+            patch("ctr_platform.experiment.AdminClient"),
+            patch("ctr_platform.experiment._fresh_lag_snapshot", side_effect=lag),
+        ):
+            monitor._run()
+        row = json.loads(monitor.path.read_bytes())
+        self.assertEqual(worker.pid, row["workers"][0]["pid"])
+        self.assertEqual(3, row["workers"][0]["threads"])
+        self.assertIsNone(row["workers"][0]["cpu_affinity"])
+        self.assertFalse(row["workers"][0]["affinity_matches_expected"])
+        self.assertNotIn("cpu_affinity", row["source"])
+        self.assertTrue(row["lag_sample_complete"])
+        self.assertIn("AccessDenied", row["placement_mismatches"][0])
+        self.assertEqual(1, len(monitor.errors))
+
+    def test_unrequested_runtime_masks_do_not_add_affinity_queries(self):
+        self.parent.cpu_affinity = Mock(side_effect=AssertionError("unexpected affinity query"))
+        monitor = _ResourceMonitor(
+            self.root / "unrequested-placement.jsonl",
+            "unused",
+            "group",
+            "requests",
+            [],
+            self.parent,
+        )
+
+        def lag(*_args):
+            monitor._stop.set()
+            return {"lag_sample_complete": True}
+
+        with (
+            patch("ctr_platform.experiment.Consumer"),
+            patch("ctr_platform.experiment.AdminClient"),
+            patch("ctr_platform.experiment._fresh_lag_snapshot", side_effect=lag),
+        ):
+            monitor._run()
+        row = json.loads(monitor.path.read_bytes())
+        self.parent.cpu_affinity.assert_not_called()
+        self.assertNotIn("cpu_affinity", row["source"])
+        self.assertFalse(monitor.errors)
 
     def test_lag_rpc_failure_is_audited_and_observer_is_closed(self):
         monitor = _ResourceMonitor(
