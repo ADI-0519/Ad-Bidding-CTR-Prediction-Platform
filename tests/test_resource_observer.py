@@ -233,6 +233,54 @@ def test_ready_and_final_are_validated_and_final_is_read_before_join(tmp_path, m
     assert context.receiver.closed and context.sender.closed
 
 
+def test_runtime_mask_expectations_are_copied_into_bounded_spawn_config(tmp_path):
+    source_mask, worker_masks = [0, 1], [[2, 3]]
+    observer = ProcessResourceMonitor(
+        tmp_path / "resources.jsonl",
+        "unused",
+        "group",
+        "topic",
+        [ProcessIdentity(200, 1000.25)],
+        ProcessIdentity(100, 1000.25),
+        source_mask=[0, 1],
+        expected_source_mask=source_mask,
+        expected_worker_masks=worker_masks,
+        _context=Context(),
+    )
+    source_mask.append(9)
+    worker_masks[0].append(9)
+    assert observer._config["expected_source_mask"] == [0, 1]
+    assert observer._config["expected_worker_masks"] == [[2, 3]]
+
+
+@pytest.mark.parametrize(
+    "expectations",
+    [
+        {"expected_source_mask": []},
+        {"expected_source_mask": [True]},
+        {"expected_worker_masks": []},
+        {"expected_worker_masks": [[0, 0]]},
+        {"expected_worker_masks": [[0], [1]]},
+        {"expected_worker_masks": [[65536]]},
+    ],
+)
+def test_invalid_runtime_mask_expectations_fail_before_spawn(tmp_path, expectations):
+    context = Context()
+    with pytest.raises(ValueError):
+        ProcessResourceMonitor(
+            tmp_path / "resources.jsonl",
+            "unused",
+            "group",
+            "topic",
+            [ProcessIdentity(200, 1000.25)],
+            ProcessIdentity(100, 1000.25),
+            source_mask=[0, 1],
+            _context=context,
+            **expectations,
+        )
+    assert not hasattr(context, "child")
+
+
 @pytest.mark.parametrize("mode", ["no_ready", "oversized", "malformed", "wrong_pid", "wrong_hash"])
 def test_failed_start_never_leaves_owned_child_running(tmp_path, monkeypatch, mode):
     observer, context = monitor(tmp_path, monkeypatch, mode)
@@ -333,9 +381,10 @@ def test_child_continues_recoverable_sampler_error_and_retains_terminal_invalidi
             self.stream.close()
             self.live = False
 
-    samplers = []
+    samplers, sampler_kwargs = [], []
 
     def factory(*args, **kwargs):
+        sampler_kwargs.append(kwargs)
         sampler = RecoveringSampler(*args, **kwargs)
         samplers.append(sampler)
         return sampler
@@ -370,6 +419,8 @@ def test_child_continues_recoverable_sampler_error_and_retains_terminal_invalidi
         "source": {"pid": 100, "created_at": 1000.25},
         "workers": [{"pid": 200, "created_at": 1000.25}],
         "source_mask": [0, 1],
+        "expected_source_mask": [0, 1],
+        "expected_worker_masks": [[2, 3]],
         "source_hashes": resource_observer._source_hashes(),
         "ready_timeout_s": 1,
     }
@@ -382,6 +433,9 @@ def test_child_continues_recoverable_sampler_error_and_retains_terminal_invalidi
     assert final["sample_count"] == 4 and final["complete_lag_samples"] == 3
     assert final["errors"] == ["temporary row error"] and final["error_count"] == 1
     assert final["stopped_cleanly"] is False
+    assert sampler_kwargs[0]["expected_source_mask"] == [0, 1]
+    assert sampler_kwargs[0]["expected_worker_masks"] == [[2, 3]]
+    assert sampler_kwargs[0]["expected_observer_mask"] == [0, 1]
 
 
 def _idle_worker(stop):
@@ -391,7 +445,9 @@ def _idle_worker(stop):
 class _SpawnSampler:
     """Importable real-spawn lifecycle fixture, deliberately no lag/Kafka work."""
 
-    def __init__(self, path, _bootstrap, _group, _topic, _workers, _source, *, observer_process):
+    def __init__(
+        self, path, _bootstrap, _group, _topic, _workers, _source, *, observer_process, **_kwargs
+    ):
         self.path, self.observer = path, observer_process
         self.errors, self.sample_count, self.complete_lag_samples = [], 0, 0
         self.stop = threading.Event()

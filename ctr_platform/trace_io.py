@@ -98,10 +98,15 @@ class AuditTrace:
         max_frame_bytes: int = 2_097_152,
         drain_timeout_s: float = 10,
         buffer_bytes: int = 8192,
+        defer_finalize: bool = False,
     ):
         self.directory = Path(directory)
         self.mode = validate_writer_mode(mode)
         self.buffer_bytes = validate_audit_buffer_bytes(buffer_bytes)
+        if type(defer_finalize) is not bool:
+            raise ValueError("defer_finalize must be boolean")
+        self._defer_finalize = defer_finalize
+        self._sealed = self._finalize_attempted = False
         for name, value, upper in (
             ("max_pending_bytes", max_pending_bytes, 8_388_608),
             ("max_pending_records", max_pending_records, 8192),
@@ -192,7 +197,7 @@ class AuditTrace:
             raise FileExistsError("audit capture entry was already attempted")
         self._enter_attempted = True
         self.directory.mkdir(parents=True, exist_ok=True)
-        names = ["observations.jsonl", "audit_io.json"]
+        names = ["observations.jsonl", "audit_io.json", "audit_seal.json"]
         if self.mode != "shared":
             names += ["source-observations.jsonl", "collector-observations.jsonl"]
         if self._opened or any((self.directory / name).exists() for name in names):
@@ -386,6 +391,7 @@ class AuditTrace:
             "maximum_total_buffer_bytes": self.buffer_bytes * (1 if self.mode == "shared" else 2),
             "buffer_memory_scope": "configured binary I/O buffer capacity, additional to queue payload limits, foreground encoding temporaries and bounded container overhead; not fsync durability",
             "capture_complete": self._capture_complete,
+            "capture_sealed": self._sealed,
             "errors": list(self._errors),
             "roles": roles,
             "close_duration_ns": self._close_ns,
@@ -418,16 +424,24 @@ class AuditTrace:
             report["queue"] = queue
         return report
 
-    def _publish_metadata(self, *, preserve_exception):
+    def _publish_metadata(self, *, preserve_exception, name="audit_io.json", primary=None):
         try:
-            write_json(self.directory / "audit_io.json", self.summary())
+            write_json(self.directory / name, self.summary())
         except BaseException as error:
             self._record_error("audit metadata", error)
             self._capture_complete = False
+            if not isinstance(error, Exception):
+                if primary is not None and not isinstance(primary, Exception):
+                    primary.add_note(f"audit metadata also failed: {type(error).__name__}: {error}")
+                    return
+                raise error from primary
             if not preserve_exception:
                 raise
 
-    def __exit__(self, exception_type, exception, traceback):
+    def seal(self, *, exception=None):
+        """Close bounded capture actors without merging or claiming completeness."""
+        if self._closed:
+            return
         self._closed = True
         if exception is not None:
             self._record_error("application capture", exception)
@@ -444,7 +458,12 @@ class AuditTrace:
                 self._record_error(
                     "writer drain", RuntimeError("writer did not stop within drain budget")
                 )
-                self._publish_metadata(preserve_exception=True)
+                self._publish_metadata(preserve_exception=True, primary=exception)
+                if exception is not None and not isinstance(exception, Exception):
+                    exception.add_note(
+                        "audit writer also could not be joined within its drain budget"
+                    )
+                    return  # The original fatal/interrupt still aborts the source/study.
                 raise FatalAuditCleanupError(
                     "audit writer cannot be joined; source process must exit"
                 )
@@ -460,7 +479,24 @@ class AuditTrace:
                 )
         else:
             self._close_streams()
-        if exception_type is None and not self._errors:
+        self._sealed = True
+        self._publish_metadata(
+            preserve_exception=exception is not None,
+            name="audit_io.json" if self._errors else "audit_seal.json",
+            primary=exception,
+        )
+        if exception is None and self._errors:
+            raise RuntimeError(f"audit capture incomplete: {self._errors[0]}")
+
+    def finalize(self):
+        """Merge only closed healthy streams; retain exclusive output creation."""
+        if self._capture_complete:
+            return
+        if not self._sealed or self._errors or self._finalize_attempted:
+            raise RuntimeError("audit finalization requires healthy sealed capture")
+        self._finalize_attempted = True
+        primary = None
+        if not self._errors:
             try:
                 expected_bytes = sum(values["bytes"] for values in self._roles.values())
                 if self.mode != "shared":
@@ -484,7 +520,15 @@ class AuditTrace:
                 self._capture_complete = True
             except BaseException as error:
                 self._record_error("finalize capture", error)
-        self._publish_metadata(preserve_exception=exception_type is not None)
-        if exception_type is None and self._errors:
-            raise RuntimeError(f"audit capture incomplete: {self._errors[0]}")
+                primary = error
+        self._publish_metadata(preserve_exception=primary is not None, primary=primary)
+        if primary is not None and not isinstance(primary, Exception):
+            raise primary
+        if self._errors:
+            raise RuntimeError(f"audit capture incomplete: {self._errors[0]}") from primary
+
+    def __exit__(self, exception_type, exception, traceback):
+        self.seal(exception=exception)
+        if exception_type is None and not self._defer_finalize:
+            self.finalize()
         return False

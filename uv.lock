@@ -149,7 +149,7 @@ research = [
 
 [package.metadata]
 requires-dist = [
-    { name = "confluent-kafka", specifier = ">=2.6,<3" },
+    { name = "confluent-kafka", specifier = ">=2.16.2,<3" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "numpy", specifier = ">=1.26,<3" },
     { name = "psutil", specifier = ">=6,<8" },

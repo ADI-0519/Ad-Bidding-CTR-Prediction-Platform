@@ -21,7 +21,7 @@ class ReferenceComposeTests(unittest.TestCase):
         cls.isolated = cls.resolve(port="9094", project="ctr-clean-reference-config-test")
 
     @staticmethod
-    def resolve(*, port=None, project=None):
+    def resolve(*, port=None, project=None, benchmark=False):
         environment = os.environ.copy()
         environment.pop("CTR_KAFKA_PORT", None)
         environment.pop("COMPOSE_PROJECT_NAME", None)
@@ -40,6 +40,8 @@ class ReferenceComposeTests(unittest.TestCase):
                 "--file",
                 str(ROOT / "infra" / "compose.yaml"),
             ]
+            if benchmark:
+                command.extend(["--file", str(ROOT / "infra" / "benchmark-compose.yaml")])
             if project is not None:
                 command.extend(["--project-name", project])
             command.extend(["config", "--format", "json"])
@@ -127,6 +129,17 @@ class ReferenceComposeTests(unittest.TestCase):
                     self.assertEqual(environment[key], "1")
                 self.assertEqual(environment["KAFKA_CONTROLLER_QUORUM_VOTERS"], "1@localhost:9093")
                 self.assertEqual(environment["KAFKA_AUTO_CREATE_TOPICS_ENABLE"], "false")
+
+    def test_benchmark_overlay_changes_only_probe_scheduling(self):
+        actual = self.resolve(
+            port="9094", project="ctr-clean-reference-config-test", benchmark=True
+        )
+        expected = json.loads(json.dumps(self.isolated))
+        expected["services"]["kafka"]["healthcheck"].update(
+            interval="24h0m0s", start_period="1m30s", start_interval="5s"
+        )
+        self.assertEqual(actual, expected)
+        self.assert_client_port(actual, 9094)
 
 
 class ReferenceStudyConfigTests(unittest.TestCase):

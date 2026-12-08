@@ -36,8 +36,11 @@ from ctr_platform.environment_ledger import (
 )
 from ctr_platform.kafka import TopicSet, connection_settings, consumer_settings, create_topics
 from ctr_platform.resource_observer import (
+    FatalResourceObserverCleanupError,
     ProcessIdentity,
     ProcessResourceMonitor,
+    _copy_cpu_mask,
+    _copy_worker_masks,
     validate_resource_monitor_mode,
 )
 from ctr_platform.sampling import _json
@@ -363,10 +366,20 @@ class _ResourceMonitor:
         parent,
         *,
         observer_process=None,
+        expected_source_mask=None,
+        expected_worker_masks=None,
+        expected_observer_mask=None,
     ):
         self.path, self.bootstrap, self.group, self.topic = path, bootstrap, group, topic
         self.worker_processes, self.parent = worker_processes, parent
         self.observer_process = observer_process
+        self.expected_source_mask = _copy_cpu_mask(expected_source_mask, "expected_source_mask")
+        self.expected_worker_masks = _copy_worker_masks(
+            expected_worker_masks, len(worker_processes)
+        )
+        self.expected_observer_mask = _copy_cpu_mask(
+            expected_observer_mask, "expected_observer_mask"
+        )
         self.errors: list[str] = []
         self.sample_count = 0
         self.complete_lag_samples = 0
@@ -382,7 +395,33 @@ class _ResourceMonitor:
         self._stop.set()
         self._thread.join(timeout=6)
         if self._thread.is_alive():
-            raise RuntimeError("resource monitor did not stop within its bound")
+            raise FatalResourceObserverCleanupError(
+                "resource monitor did not stop within its bound"
+            )
+
+    def _sample_process(self, process, expected_mask, placement_errors):
+        sample = _process_sample(process)
+        if expected_mask is None:
+            return sample
+        sample["expected_cpu_affinity"] = list(expected_mask)
+        sample["cpu_affinity"] = None
+        sample["affinity_matches_expected"] = False
+        try:
+            sample["cpu_affinity"] = process.cpu_affinity()
+            sample["affinity_matches_expected"] = set(sample["cpu_affinity"]) == set(expected_mask)
+            message = (
+                f"process {process.pid} CPU affinity mismatch: "
+                f"expected {expected_mask}, observed {sample['cpu_affinity']}"
+            )
+        except Exception as error:
+            message = (
+                f"process {process.pid} CPU affinity unreadable: {type(error).__name__}: {error}"
+            )
+        if not sample["affinity_matches_expected"]:
+            placement_errors.append(message)
+            if len(self.errors) < 100:
+                self.errors.append(message)
+        return sample
 
     def _run(self) -> None:
         observer = None
@@ -399,11 +438,25 @@ class _ResourceMonitor:
                 while not self._stop.is_set():
                     started = time.monotonic()
                     sample = {"epoch_ns": time.time_ns(), "monotonic_ns": time.perf_counter_ns()}
+                    placement_errors = []
                     try:
-                        sample["source"] = _process_sample(self.parent)
-                        sample["workers"] = [_process_sample(handle) for handle in handles]
+                        sample["source"] = self._sample_process(
+                            self.parent, self.expected_source_mask, placement_errors
+                        )
+                        sample["workers"] = [
+                            self._sample_process(
+                                handle,
+                                self.expected_worker_masks[index]
+                                if self.expected_worker_masks is not None
+                                else None,
+                                placement_errors,
+                            )
+                            for index, handle in enumerate(handles)
+                        ]
                         if self.observer_process is not None:
-                            sample["observer"] = _process_sample(self.observer_process)
+                            sample["observer"] = self._sample_process(
+                                self.observer_process, self.expected_observer_mask, placement_errors
+                            )
                         sample.update(_fresh_lag_snapshot(observer, admin, self.topic))
                     except Exception as error:
                         message = f"{type(error).__name__}: {error}"
@@ -411,6 +464,8 @@ class _ResourceMonitor:
                         sample["lag_sample_complete"] = False
                         if len(self.errors) < 100:
                             self.errors.append(message)
+                    if placement_errors:
+                        sample["placement_mismatches"] = placement_errors
                     trace.write(canonical_json(sample) + b"\n")
                     trace.flush()
                     self.sample_count += 1
@@ -827,6 +882,7 @@ def run_experiment(
     failure = None
     summary = None
     cleanup_errors = []
+    runtime_closed = False
 
     def record_cleanup_error(stage: str, error: BaseException) -> None:
         nonlocal failure
@@ -839,6 +895,33 @@ def run_experiment(
             if failure is not None:
                 error.__cause__ = failure
             failure = error
+
+    def close_runtime(*, abort_fatal=False):
+        """One cleanup path, before untimed analysis or from any failing finally."""
+        nonlocal runtime_closed
+        if runtime_closed:
+            return
+        runtime_closed = True
+        metadata["runtime_closure_started_monotonic_ns"] = time.perf_counter_ns()
+        if monitor is not None:
+            try:
+                monitor.finish()
+            except BaseException as error:
+                record_cleanup_error("monitor shutdown", error)
+        try:
+            cleanup_errors.extend(
+                _stop_children(children, stop_file, worker_processes=list(actual_workers.values()))
+            )
+        except BaseException as error:
+            record_cleanup_error("worker shutdown", error)
+        for log in logs:
+            try:
+                log.close()
+            except BaseException as error:
+                record_cleanup_error("worker log close", error)
+        metadata["runtime_closure_finished_monotonic_ns"] = time.perf_counter_ns()
+        if abort_fatal and failure is not None and not isinstance(failure, Exception):
+            raise failure
 
     try:
         create_topics(bootstrap_servers, topics, partitions=PARTITIONS)
@@ -955,6 +1038,14 @@ def run_experiment(
                 parent, source_mask or original_affinity
             )
         write_json(output_dir / "configuration.json", metadata)
+        monitor_expectations = {
+            "expected_source_mask": metadata["source_affinity_during"]
+            if source_mask is not None
+            else None,
+            "expected_worker_masks": [record["affinity"] for record in metadata["workers"]]
+            if worker_mask is not None
+            else None,
+        }
         if resource_monitor_mode == "process":
             monitor = ProcessResourceMonitor(
                 output_dir / "resources.jsonl",
@@ -967,6 +1058,7 @@ def run_experiment(
                 ],
                 ProcessIdentity(parent.pid, parent.create_time()),
                 source_mask=source_mask or original_affinity,
+                **monitor_expectations,
             )
             metadata["resource_monitor"] = monitor.metadata
         else:
@@ -977,6 +1069,7 @@ def run_experiment(
                 topics.input,
                 list(actual_workers.values()),
                 parent,
+                **monitor_expectations,
             )
         monitor.start()
         validate_native_actual(
@@ -1004,26 +1097,12 @@ def run_experiment(
             audit_buffer_bytes=audit_buffer_bytes,
             source_encoding_mode=source_encoding_mode,
             source_poll_tail_ns=source_poll_tail_ns,
+            on_capture_closed=lambda: close_runtime(abort_fatal=True),
         )
     except BaseException as error:
         failure = error
     finally:
-        if monitor is not None:
-            try:
-                monitor.finish()
-            except BaseException as error:
-                record_cleanup_error("monitor shutdown", error)
-        try:
-            cleanup_errors.extend(
-                _stop_children(children, stop_file, worker_processes=list(actual_workers.values()))
-            )
-        except BaseException as error:
-            record_cleanup_error("worker shutdown", error)
-        for log in logs:
-            try:
-                log.close()
-            except BaseException as error:
-                record_cleanup_error("worker log close", error)
+        close_runtime()
         if original_affinity is not None:
             try:
                 parent.cpu_affinity(original_affinity)

@@ -24,6 +24,28 @@ def validate_resource_monitor_mode(value: str) -> str:
     return value
 
 
+def _copy_cpu_mask(mask, label):
+    if mask is not None and (
+        not isinstance(mask, (list, tuple))
+        or not mask
+        or len(mask) > 4096
+        or any(type(n) is not int or not 0 <= n <= 65535 for n in mask)
+        or len(set(mask)) != len(mask)
+    ):
+        raise ValueError(f"{label} requires distinct bounded CPU IDs")
+    return list(mask) if mask is not None else None
+
+
+def _copy_worker_masks(masks, worker_count):
+    if masks is None:
+        return None
+    if not isinstance(masks, (list, tuple)) or len(masks) != worker_count:
+        raise ValueError("expected_worker_masks must match the verified workers")
+    if any(mask is None for mask in masks):
+        raise ValueError("expected_worker_masks requires a mask for each worker")
+    return [_copy_cpu_mask(mask, "expected_worker_masks") for mask in masks]
+
+
 @dataclass(frozen=True, slots=True)
 class ProcessIdentity:
     pid: int
@@ -147,6 +169,9 @@ def _child_entry(config, stop, connection, sampler_factory=None):
             workers,
             source,
             observer_process=own,
+            expected_source_mask=config.get("expected_source_mask"),
+            expected_worker_masks=config.get("expected_worker_masks"),
+            expected_observer_mask=base["affinity"],
         )
         sampler.start()
         deadline = time.perf_counter() + config["ready_timeout_s"]
@@ -223,6 +248,8 @@ class ProcessResourceMonitor:
         source_identity,
         *,
         source_mask,
+        expected_source_mask=None,
+        expected_worker_masks=None,
         ready_timeout_s=30,
         finish_timeout_s=8,
         _context=None,
@@ -237,14 +264,9 @@ class ProcessResourceMonitor:
         ids = [source_identity.pid, *(row.pid for row in worker_identities)]
         if len(set(ids)) != len(ids):
             raise ValueError("resource process identities must be distinct")
-        if source_mask is not None and (
-            not isinstance(source_mask, (list, tuple))
-            or not source_mask
-            or len(source_mask) > 4096
-            or any(type(n) is not int or not 0 <= n <= 65535 for n in source_mask)
-            or len(set(source_mask)) != len(source_mask)
-        ):
-            raise ValueError("source_mask requires distinct bounded CPU IDs")
+        source_mask = _copy_cpu_mask(source_mask, "source_mask")
+        expected_source_mask = _copy_cpu_mask(expected_source_mask, "expected_source_mask")
+        expected_worker_masks = _copy_worker_masks(expected_worker_masks, len(worker_identities))
         for value in (ready_timeout_s, finish_timeout_s):
             if type(value) not in (int, float) or not math.isfinite(value) or not 0 < value <= 60:
                 raise ValueError("observer timeouts must be finite within (0,60]")
@@ -260,6 +282,8 @@ class ProcessResourceMonitor:
             "workers": [asdict(row) for row in worker_identities],
             "source": asdict(source_identity),
             "source_mask": list(source_mask) if source_mask is not None else None,
+            "expected_source_mask": expected_source_mask,
+            "expected_worker_masks": expected_worker_masks,
             "ready_timeout_s": ready_timeout_s,
             "source_hashes": _source_hashes(),
         }

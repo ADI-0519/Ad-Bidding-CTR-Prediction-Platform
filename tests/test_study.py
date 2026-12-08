@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import ctr_platform.kafka as kafka
-from ctr_platform.artifacts import file_sha256
+from ctr_platform.artifacts import file_sha256, write_json
 from ctr_platform.kafka import TopicSet
 from ctr_platform.study import build_schedule, run_study
 
@@ -219,6 +219,284 @@ class StudyTests(unittest.TestCase):
                 )
             )
             self.assertTrue((root / "study" / "plan.json").exists())
+            plan = json.loads((root / "study/plan.json").read_text())
+            self.assertIs(plan["config"]["stop_on_invalid_evidence"], False)
+
+    def test_explicit_false_continues_after_invalid_evidence(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            config["stop_on_invalid_evidence"] = False
+            path = root / "config.json"
+            path.write_text(json.dumps(config))
+            with patch(
+                "ctr_platform.study.run_experiment",
+                side_effect=[
+                    RuntimeError("injected failure"),
+                    {"claim_valid": False},
+                    {"claim_valid": True},
+                    {"claim_valid": True},
+                ],
+            ) as experiment:
+                status = run_study(path, root / "study")
+            self.assertEqual(experiment.call_count, 4)
+            self.assertEqual(status["incomplete"], 0)
+            self.assertEqual(status["failed"], 1)
+            self.assertFalse(status["all_evidence_valid"])
+            plan = json.loads((root / "study/plan.json").read_text())
+            self.assertIs(plan["config"]["stop_on_invalid_evidence"], False)
+
+    def test_stop_policy_rejects_non_boolean_before_output_or_side_effects(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            path = root / "config.json"
+            for value in (None, 0, 1, "true", [], {}):
+                with self.subTest(value=value):
+                    config["stop_on_invalid_evidence"] = value
+                    path.write_text(json.dumps(config))
+                    with (
+                        patch("ctr_platform.study.run_experiment") as experiment,
+                        patch("ctr_platform.study.delete_topics") as cleanup,
+                        self.assertRaisesRegex(ValueError, "stop_on_invalid_evidence.*boolean"),
+                    ):
+                        run_study(path, root / "study")
+                    experiment.assert_not_called()
+                    cleanup.assert_not_called()
+                    self.assertFalse((root / "study").exists())
+
+    def test_strict_exception_is_journaled_before_campaign_stops(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            config["stop_on_invalid_evidence"] = True
+            path = root / "config.json"
+            path.write_text(json.dumps(config))
+            output = root / "study"
+            writes = []
+
+            def observed_write(destination, payload):
+                if destination.name == "study_status.json":
+                    journal = json.loads((output / "progress-000.json").read_text())
+                    self.assertEqual(journal, payload["runs"][0])
+                write_json(destination, payload)
+                writes.append(destination.name)
+
+            with (
+                patch(
+                    "ctr_platform.study.run_experiment",
+                    side_effect=RuntimeError("controlled invalid capture"),
+                ) as experiment,
+                patch("ctr_platform.study.delete_topics") as cleanup,
+                patch("ctr_platform.study.write_json", side_effect=observed_write),
+            ):
+                status = run_study(path, output)
+            experiment.assert_called_once()
+            cleanup.assert_not_called()
+            self.assertEqual(writes, ["plan.json", "progress-000.json", "study_status.json"])
+            plan = json.loads((output / "plan.json").read_text())
+            self.assertIs(plan["config"]["stop_on_invalid_evidence"], True)
+            self.assertEqual(len(plan["schedule"]), 4)
+            self.assertEqual(status["status"], "stopped_on_invalid_evidence")
+            self.assertEqual(
+                status["stop"],
+                {**plan["schedule"][0], "schedule_index": 0, "reason": "experiment_exception"},
+            )
+            self.assertEqual(status["incomplete"], 3)
+            self.assertEqual(status["failed"], 1)
+            self.assertFalse(status["interrupted"])
+            self.assertFalse(status["all_evidence_valid"])
+            self.assertEqual(status["runs"][0]["failure_stage"], "experiment")
+            self.assertIn("controlled invalid capture", status["runs"][0]["error"])
+
+    def test_strict_normal_invalid_claim_preserves_namespace_and_stops(self):
+        for claim in (False, None, 1, "true", "missing"):
+            with self.subTest(claim=claim), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                config = self.config(root)
+                config["stop_on_invalid_evidence"] = True
+                path = root / "config.json"
+                path.write_text(json.dumps(config))
+                prefix = "experiment-0123456789abcdef"
+                summary = {"experiment": {"topic_prefix": prefix}}
+                if claim != "missing":
+                    summary["claim_valid"] = claim
+                with (
+                    patch("ctr_platform.study.run_experiment", return_value=summary) as run,
+                    patch("ctr_platform.study.delete_topics") as cleanup,
+                ):
+                    status = run_study(path, root / "study")
+                run.assert_called_once()
+                cleanup.assert_not_called()
+                record = status["runs"][0]
+                self.assertEqual(record["status"], "completed")
+                self.assertEqual(
+                    record["topic_cleanup"],
+                    {
+                        "status": "preserved",
+                        "reason": "invalid_evidence_forensics",
+                        "topic_prefix": prefix,
+                    },
+                )
+                self.assertEqual(status["status"], "stopped_on_invalid_evidence")
+                self.assertEqual(status["stop"]["reason"], "invalid_claim")
+                self.assertEqual(status["failed"], 0)
+                self.assertEqual(status["incomplete"], 3)
+                self.assertFalse(status["all_evidence_valid"])
+                self.assertFalse((root / "study/progress-001.json").exists())
+
+    def test_strict_policy_continues_slo_misses_with_valid_evidence_and_cleanup(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            config["stop_on_invalid_evidence"] = True
+            path = root / "config.json"
+            path.write_text(json.dumps(config))
+            prefixes = [f"experiment-{index:016x}" for index in range(4)]
+            summaries = [
+                {
+                    "claim_valid": True,
+                    "service_deadline_success": 0,
+                    "scored_result_latency_ms": {"p99": None},
+                    "experiment": {"topic_prefix": prefix},
+                }
+                for prefix in prefixes
+            ]
+            with (
+                patch("ctr_platform.study.run_experiment", side_effect=summaries) as run,
+                patch("ctr_platform.study.delete_topics") as cleanup,
+            ):
+                status = run_study(path, root / "study")
+            self.assertEqual(run.call_count, 4)
+            self.assertEqual(cleanup.call_count, 4)
+            self.assertEqual(status["incomplete"], 0)
+            self.assertTrue(status["all_evidence_valid"])
+            self.assertNotEqual(status.get("status"), "stopped_on_invalid_evidence")
+            self.assertEqual(
+                [call.args[1] for call in cleanup.call_args_list],
+                [TopicSet.named(prefix) for prefix in prefixes],
+            )
+
+    def test_strict_stop_retains_prior_valid_cases_and_even_last_truthy_invalid_is_not_valid(self):
+        for invalid_index in (1, 3):
+            with (
+                self.subTest(invalid_index=invalid_index),
+                tempfile.TemporaryDirectory() as temporary,
+            ):
+                root = Path(temporary)
+                config = self.config(root)
+                config["stop_on_invalid_evidence"] = True
+                path = root / "config.json"
+                path.write_text(json.dumps(config))
+                summaries = [
+                    {
+                        "claim_valid": True if index < invalid_index else 1,
+                        "experiment": {"topic_prefix": f"experiment-{index:016x}"},
+                    }
+                    for index in range(4)
+                ]
+                with (
+                    patch("ctr_platform.study.run_experiment", side_effect=summaries) as run,
+                    patch("ctr_platform.study.delete_topics") as cleanup,
+                ):
+                    status = run_study(path, root / "study")
+                self.assertEqual(run.call_count, invalid_index + 1)
+                self.assertEqual(cleanup.call_count, invalid_index)
+                self.assertEqual(status["stop"]["schedule_index"], invalid_index)
+                self.assertEqual(status["stop"]["reason"], "invalid_claim")
+                self.assertEqual(status["incomplete"], 3 - invalid_index)
+                self.assertFalse(status["all_evidence_valid"])
+                self.assertEqual(
+                    len(list((root / "study").glob("progress-*.json"))), invalid_index + 1
+                )
+                self.assertTrue(all(row["claim_valid"] is True for row in status["runs"][:-1]))
+
+    def test_failed_stop_journal_rethrows_as_interruption_not_a_clean_policy_stop(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            config["stop_on_invalid_evidence"] = True
+            path = root / "config.json"
+            path.write_text(json.dumps(config))
+
+            def failed_journal(destination, payload):
+                if destination.name == "progress-000.json":
+                    raise OSError("controlled journal failure")
+                write_json(destination, payload)
+
+            with (
+                patch(
+                    "ctr_platform.study.run_experiment", return_value={"claim_valid": False}
+                ) as run,
+                patch("ctr_platform.study.write_json", side_effect=failed_journal),
+                self.assertRaisesRegex(OSError, "controlled journal failure"),
+            ):
+                run_study(path, root / "study")
+            run.assert_called_once()
+            status = json.loads((root / "study/study_status.json").read_text())
+            self.assertTrue(status["interrupted"])
+            self.assertEqual(status["interruption"]["error_type"], "OSError")
+            self.assertNotEqual(status.get("status"), "stopped_on_invalid_evidence")
+            self.assertNotIn("stop", status)
+            self.assertFalse(status["all_evidence_valid"])
+
+    def test_strict_cleanup_failure_stops_nonfatally_before_next_case(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            config["stop_on_invalid_evidence"] = True
+            path = root / "config.json"
+            path.write_text(json.dumps(config))
+            prefix = "experiment-0123456789abcdef"
+            with (
+                patch(
+                    "ctr_platform.study.run_experiment",
+                    return_value={"claim_valid": True, "experiment": {"topic_prefix": prefix}},
+                ) as run,
+                patch(
+                    "ctr_platform.study.delete_topics",
+                    side_effect=RuntimeError("controlled deletion failure"),
+                ) as cleanup,
+            ):
+                status = run_study(path, root / "study")
+            run.assert_called_once()
+            cleanup.assert_called_once_with("127.0.0.1:9092", TopicSet.named(prefix))
+            self.assertEqual(status["status"], "stopped_on_invalid_evidence")
+            self.assertEqual(status["stop"]["reason"], "topic_cleanup_failure")
+            self.assertEqual(status["incomplete"], 3)
+            self.assertEqual(status["failed"], 1)
+            self.assertFalse(status["interrupted"])
+            self.assertFalse(status["all_evidence_valid"])
+            self.assertEqual(status["runs"][0]["failure_stage"], "topic_cleanup")
+            self.assertEqual(status["runs"][0]["topic_cleanup"]["status"], "failed")
+            self.assertTrue((root / "study/progress-000.json").exists())
+
+    def test_strict_policy_does_not_downgrade_fatal_audit_cleanup(self):
+        from ctr_platform.trace_io import FatalAuditCleanupError
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.config(root)
+            config["stop_on_invalid_evidence"] = True
+            path = root / "config.json"
+            path.write_text(json.dumps(config))
+            with (
+                patch(
+                    "ctr_platform.study.run_experiment",
+                    side_effect=FatalAuditCleanupError("controlled live actor"),
+                ) as run,
+                patch("ctr_platform.study.delete_topics") as cleanup,
+                self.assertRaises(FatalAuditCleanupError),
+            ):
+                run_study(path, root / "study")
+            run.assert_called_once()
+            cleanup.assert_not_called()
+            status = json.loads((root / "study/study_status.json").read_text())
+            self.assertTrue(status["interrupted"])
+            self.assertEqual(status["incomplete"], 4)
+            self.assertFalse(status["all_evidence_valid"])
+            self.assertEqual(status["interruption"]["error_type"], "FatalAuditCleanupError")
+            self.assertNotEqual(status.get("status"), "stopped_on_invalid_evidence")
 
     def test_invalid_case_or_budget_fails_before_any_experiment(self):
         with tempfile.TemporaryDirectory() as temporary:
