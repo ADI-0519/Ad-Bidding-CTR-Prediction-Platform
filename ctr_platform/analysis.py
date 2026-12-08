@@ -163,6 +163,7 @@ def _optional_process_cost(samples: list[dict], role: str, pid: int | None) -> d
 
 def _process_costs(samples: list[dict], summary: dict) -> dict:
     metadata = summary.get("experiment", {})
+    metadata = metadata if isinstance(metadata, dict) else {}
     monitor = metadata.get("resource_monitor")
     monitor = monitor if isinstance(monitor, dict) else {}
     requested = metadata.get("requested", {})
@@ -244,6 +245,7 @@ def _resources(path: Path, summary: dict) -> dict:
         return result
     result["sha256"] = file_sha256(path)
     clock = summary.get("measurement_clock", {})
+    clock = clock if isinstance(clock, dict) else {}
     start, end = clock.get("measure_start_monotonic_ns"), clock.get("measure_end_monotonic_ns")
     if type(start) is not int or type(end) is not int or end <= start:
         result["errors"].append("missing or invalid measurement window")
@@ -546,7 +548,194 @@ def _matches_planned(name: str, actual: object, expected: object) -> bool:
     return actual == expected
 
 
-def _read_run(root: Path, entry: dict, case: dict, study: dict) -> dict:
+def _artifact_seal(root: Path, path: Path) -> dict:
+    if not path.resolve().is_relative_to(root):
+        raise ValueError("artifact must remain inside its evidence root")
+    return {
+        "relative_path": path.relative_to(root).as_posix(),
+        "byte_length": path.stat().st_size,
+        "sha256": file_sha256(path),
+    }
+
+
+def _artifact_object(path: Path) -> dict:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError("artifact must be an object")
+    return value
+
+
+def _recorded_conflicts(left: dict, right: dict, prefix: str) -> list[str]:
+    """Compare only independently recorded fields; never backfill missing fields."""
+    errors = []
+    for name in sorted(left.keys() & right.keys()):
+        a, b = left[name], right[name]
+        field = f"{prefix}.{name}"
+        if isinstance(a, dict) and isinstance(b, dict):
+            errors.extend(_recorded_conflicts(a, b, field))
+        elif isinstance(a, bool) != isinstance(b, bool) or a != b:
+            errors.append(f"conflicting recorded {field}")
+    return errors
+
+
+def _controller_artifacts(root: Path) -> list[dict]:
+    artifacts = []
+    for path in [*sorted(root.glob("progress-*.json")), root / "study_status.json"]:
+        if not path.is_file():
+            continue
+        artifact = {"relative_path": path.name, "seal": None, "value": None, "errors": []}
+        try:
+            artifact["seal"] = _artifact_seal(root, path)
+            artifact["value"] = _artifact_object(path)
+            canonical_json(artifact["value"])
+            if path.name == "study_status.json":
+                records = artifact["value"].get("runs", [])
+                if not isinstance(records, list) or any(
+                    not isinstance(row, dict) for row in records
+                ):
+                    raise ValueError("controller runs must be a list of objects")
+        except (ValueError, TypeError, OSError) as error:
+            artifact["errors"].append(f"{path.name} invalid: {str(error)[:512]}")
+        artifacts.append(artifact)
+    return artifacts
+
+
+def _run_controller_evidence(entry: dict, artifacts: list[dict], result: dict) -> None:
+    keys = ("case_id", "repeat", "relative_output")
+    previous = None
+    for artifact in artifacts:
+        value = artifact["value"]
+        if not isinstance(value, dict):
+            continue
+        records = (
+            value.get("runs", []) if artifact["relative_path"] == "study_status.json" else [value]
+        )
+        if not isinstance(records, list):
+            continue
+        for record in records:
+            # A bad sibling/root field prevents controller completeness, but
+            # cannot erase an independently parseable matching failure record.
+            if not isinstance(record, dict):
+                continue
+            matching = all(
+                key in record
+                and type(record[key]) is type(entry[key])
+                and record[key] == entry[key]
+                for key in keys
+            )
+            related = record.get("relative_output") == entry["relative_output"] or (
+                record.get("case_id") == entry["case_id"]
+                and type(record.get("repeat")) is int
+                and record["repeat"] == entry["repeat"]
+            )
+            if not matching:
+                if related:
+                    result["errors"].append(
+                        f"conflicting controller run identity in {artifact['relative_path']}"
+                    )
+                    if artifact["seal"] not in result["artifact_seals"]["controller"]:
+                        result["artifact_seals"]["controller"].append(artifact["seal"])
+                continue
+            if artifact["seal"] not in result["artifact_seals"]["controller"]:
+                result["artifact_seals"]["controller"].append(artifact["seal"])
+            recorded = {name: record[name] for name in ("status", "claim_valid") if name in record}
+            if previous is not None:
+                result["errors"].extend(
+                    f"conflicting controller records: {error}"
+                    for error in _recorded_conflicts(previous, recorded, "controller")
+                )
+            previous = recorded
+            if record.get("status") == "failed":
+                result["controller_failed"] = True
+                if artifact["relative_path"] not in result["controller_failure_origin"]:
+                    result["controller_failure_origin"].append(artifact["relative_path"])
+                reason = record.get("error")
+                result["failure_reasons"].append(
+                    reason[:1024]
+                    if isinstance(reason, str)
+                    else "controller record reports failure"
+                )
+            elif record.get("status") != "completed" or record.get("claim_valid") is not True:
+                result["errors"].append(
+                    f"controller completion/audit flag is invalid in {artifact['relative_path']}"
+                )
+
+
+def _select_run_artifacts(root: Path, directory: Path, result: dict) -> dict | None:
+    """Select real inputs for one shared extractor; never persist an experiment substitute."""
+    failure_path = directory / "failure.json"
+    failure = None
+    if failure_path.is_file():
+        result["controller_failed"] = True
+        result["controller_failure_origin"].append("failure.json")
+        try:
+            seal = result["artifact_seals"]["failure"] = _artifact_seal(root, failure_path)
+            result["failure_sha256"] = seal["sha256"]
+            failure = _artifact_object(failure_path)
+            if isinstance(failure.get("experiment"), dict):
+                result["metadata_origin"] = "failure.experiment"
+            reason = failure.get("error")
+            if not isinstance(reason, str) or not reason.strip():
+                raise ValueError("failure error is missing or invalid")
+            result["failure_reasons"].append(reason[:1024])
+        except (ValueError, TypeError, OSError) as error:
+            message = f"failure artifact invalid: {str(error)[:512]}"
+            result["errors"].append(message)
+            result["failure_reasons"].append(message)
+    path = directory / "experiment.json"
+    normal = path.is_file()
+    if not normal:
+        result["errors"].append("experiment summary missing")
+        path = directory / "measurement/summary.json"
+        if not failure_path.is_file() or not path.is_file():
+            return None
+        # Missing normal output is expected for this fallback, not a missing metric.
+        result["errors"].remove("experiment summary missing")
+    result["measurement_origin"] = "experiment_summary" if normal else "failed_measurement_summary"
+    result["audit_valid_origin"] = f"{result['measurement_origin']}.claim_valid"
+    result["metadata_origin"] = "experiment_summary.experiment" if normal else None
+    try:
+        seal = result["artifact_seals"]["measurement"] = _artifact_seal(root, path)
+        if normal:
+            result["experiment_sha256"] = seal["sha256"]
+        summary = _artifact_object(path)
+    except (ValueError, TypeError, OSError) as error:
+        result["errors"].append(
+            f"{result['measurement_origin']} summary invalid: {str(error)[:512]}"
+        )
+        result["status"] = "invalid_artifact"
+        return None
+    failure_metadata = failure.get("experiment") if isinstance(failure, dict) else None
+    if failure_path.is_file() and not isinstance(failure_metadata, dict):
+        result["errors"].append("failure experiment metadata is missing or invalid")
+    if normal:
+        metadata = summary.get("experiment")
+        if isinstance(metadata, dict) and isinstance(failure_metadata, dict):
+            result["errors"].extend(_recorded_conflicts(metadata, failure_metadata, "experiment"))
+    else:
+        metadata = failure_metadata
+        if isinstance(metadata, dict):
+            result["metadata_origin"] = "failure.experiment"
+            measured_metadata = summary.get("experiment")
+            if isinstance(measured_metadata, dict):
+                result["errors"].extend(
+                    _recorded_conflicts(metadata, measured_metadata, "experiment")
+                )
+        # This transient view contains only recorded fields and is never serialized.
+        summary = {**summary, "experiment": metadata}
+    if not isinstance(metadata, dict):
+        result["errors"].append("experiment metadata must be an object")
+        summary = {**summary, "experiment": {}}
+    else:
+        config, requested = summary.get("config"), metadata.get("requested")
+        if isinstance(config, dict) and isinstance(requested, dict):
+            result["errors"].extend(
+                _recorded_conflicts(config, requested, "measurement config/requested")
+            )
+    return summary
+
+
+def _read_run(root: Path, entry: dict, case: dict, study: dict, controller: list[dict]) -> dict:
     directory = (root / entry["relative_output"]).resolve()
     if (
         directory == root
@@ -567,17 +756,24 @@ def _read_run(root: Path, entry: dict, case: dict, study: dict) -> dict:
         "deadline_success": None,
         "resources": None,
         "score_support": None,
+        "measurement_origin": None,
+        "metadata_origin": None,
+        "audit_valid_origin": None,
+        "controller_failed": False,
+        "controller_failure_origin": [],
+        "failure_reasons": [],
+        "artifact_seals": {"controller": []},
     }
-    path = directory / "experiment.json"
-    if not path.is_file():
-        result["errors"].append("experiment summary missing")
-        failure = directory / "failure.json"
-        if failure.is_file():
-            result["failure_sha256"] = file_sha256(failure)
+    _run_controller_evidence(entry, controller, result)
+    summary = _select_run_artifacts(root, directory, result)
+    if summary is None:
+        if result["controller_failed"]:
+            result["status"] = "failed"
+            result["errors"].extend(
+                f"controller failure: {reason}" for reason in result["failure_reasons"]
+            )
         return result
-    result["experiment_sha256"] = file_sha256(path)
     try:
-        summary = json.loads(path.read_text(encoding="utf-8"))
         rates = summary.get("rates_per_second")
         latencies = summary.get("latency_ms")
         result["goodput"] = (
@@ -639,9 +835,14 @@ def _read_run(root: Path, entry: dict, case: dict, study: dict) -> dict:
         # The raw summary remains hash-addressed; finite metrics above survive.
         canonical_json(requested)
         result["requested"] = requested
-        result["bundle_id"] = summary.get("bundle_id")
-        result["source_sha256"] = summary.get("source_sha256")
-        result["source_tree_sha256"] = metadata.get("source_tree", {}).get("sha256")
+        for name in ("bundle_id", "source_sha256"):
+            value = summary.get(name)
+            result[name] = value if _present_control(name, value) else None
+        source_tree = metadata.get("source_tree")
+        code_identity = source_tree.get("sha256") if isinstance(source_tree, dict) else None
+        result["source_tree_sha256"] = (
+            code_identity if _present_control("source_tree_sha256", code_identity) else None
+        )
         if any(not _present_control(name, result[name]) for name in _IDENTITY_FIELDS):
             result["errors"].append("model, source or code identity is missing or invalid")
         result.update(_environment_controls(metadata, result["errors"]))
@@ -679,15 +880,29 @@ def _read_run(root: Path, entry: dict, case: dict, study: dict) -> dict:
         result["comparison_controls_valid"] = not result["errors"]
         result["valid"] = result["valid"] and result["comparison_controls_valid"]
         result["status"] = "valid" if result["valid"] else "invalid"
-        result["resources"] = _resources(directory / "resources.jsonl", summary)
+    except (ValueError, TypeError, KeyError, AttributeError) as error:
+        result["status"] = "invalid_artifact"
+        result["errors"].append(f"experiment summary invalid: {str(error)[:512]}")
+        result["valid"] = False
+    try:
+        resource_path = directory / "resources.jsonl"
+        if resource_path.is_file() and not resource_path.resolve().is_relative_to(root):
+            raise ValueError("resource artifact must remain inside the study root")
+        result["resources"] = _resources(resource_path, summary)
         if result["resources"]["complete_sample_count"] < 1 or result["resources"]["errors"]:
             result["valid"] = False
             result["status"] = "invalid_resource_evidence"
             result["errors"].append("resource evidence is incomplete or incoherent")
-    except (ValueError, TypeError, KeyError, AttributeError) as error:
-        result["status"] = "invalid_artifact"
-        result["errors"].append(f"experiment summary invalid: {error}")
+    except (ValueError, TypeError, KeyError, AttributeError, OSError) as error:
+        result["status"] = "invalid_resource_evidence"
+        result["errors"].append(f"resource artifact invalid: {str(error)[:512]}")
         result["valid"] = False
+    if result["controller_failed"]:
+        result["status"] = "failed"
+        result["valid"] = False
+        result["errors"].extend(
+            f"controller failure: {reason}" for reason in result["failure_reasons"]
+        )
     return result
 
 
@@ -843,6 +1058,7 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
     expected_repeats = (
         range(declared_repeats) if type(declared_repeats) is int and declared_repeats > 0 else ()
     )
+    controller_artifacts = _controller_artifacts(root)
     seen = set()
     for entry in plan["schedule"]:
         name, repeat = entry["case_id"], entry["repeat"]
@@ -853,7 +1069,9 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
         if (name, repeat) in seen:
             raise ValueError("duplicate case/repeat schedule entry")
         seen.add((name, repeat))
-        cases[name]["runs"].append(_read_run(root, entry, cases[name]["config"], plan["config"]))
+        cases[name]["runs"].append(
+            _read_run(root, entry, cases[name]["config"], plan["config"], controller_artifacts)
+        )
     for case in cases.values():
         runs = sorted(case["runs"], key=lambda row: row["repeat"])
         case["runs"] = runs
@@ -929,21 +1147,28 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
     all_runs = [row for case in cases.values() for row in case["runs"]]
     controls, controls_unknown, controls_consistent = _control_inventory(all_runs)
     controller_status = None
-    controller_complete = True
-    controller_path = root / "study_status.json"
-    if controller_path.is_file():
-        try:
-            controller_status = json.loads(controller_path.read_text(encoding="utf-8"))
-            controller_complete = (
+    controller_errors = [error for artifact in controller_artifacts for error in artifact["errors"]]
+    controller_complete = not controller_errors and all(
+        not row["controller_failed"]
+        and row["measurement_origin"] is not None
+        and not any("controller" in error for error in row["errors"])
+        for row in all_runs
+    )
+    for artifact in controller_artifacts:
+        if artifact["relative_path"] == "study_status.json":
+            controller_status = artifact["value"]
+            if artifact["errors"]:
+                controller_status = {"error": "invalid controller status artifact"}
+            controller_complete = controller_complete and (
                 isinstance(controller_status, dict)
                 and controller_status.get("all_evidence_valid") is True
-                and controller_status.get("failed") == 0
-                and controller_status.get("incomplete") == 0
-                and controller_status.get("scheduled") == len(plan["schedule"])
+                and type(controller_status.get("failed")) is int
+                and controller_status["failed"] == 0
+                and type(controller_status.get("incomplete")) is int
+                and controller_status["incomplete"] == 0
+                and type(controller_status.get("scheduled")) is int
+                and controller_status["scheduled"] == len(plan["schedule"])
             )
-        except (ValueError, TypeError):
-            controller_complete = False
-            controller_status = {"error": "invalid controller status artifact"}
     for contrast in contrasts.values():
         for metric in contrast.get("metrics", {}).values():
             metric["evidence_complete"] = (
@@ -968,9 +1193,19 @@ def analyze_study(root_dir: Path, output_dir: Path) -> dict:
         "controls_consistent": controls_consistent,
         "controls_unknown": controls_unknown,
         "controller_status": controller_status,
+        "controller_artifact_seals": [
+            artifact["seal"] for artifact in controller_artifacts if artifact["seal"] is not None
+        ],
+        "controller_errors": controller_errors,
         "controller_evidence_complete": controller_complete
-        if controller_status is not None
+        if controller_artifacts or not controller_complete
         else None,
+        "analyzer_provenance": {
+            name: _artifact_seal(
+                Path(__file__).resolve().parent.parent, Path(__file__).with_name(name)
+            )
+            for name in ("analysis.py", "study_design.py")
+        },
         "evidence_complete": bool(cases)
         and controls_consistent
         and controller_complete
