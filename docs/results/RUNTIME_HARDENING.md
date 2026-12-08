@@ -80,7 +80,38 @@ drift must not launch a supposedly controlled eight-CPU campaign. The editor
 task API returned `No invocation context`; no successful workspace-task launch
 is claimed. Watchdogs cannot guarantee survival across editor/host/job death.
 
-## Ready-to-run qualification, not a claimed result
+## Manual pilot also failed before model launch
+
+The manual terminal invocation on 2026-12-08 retained a second preflight failure
+at local archive `artifacts/runtime-isolation-pilot-v2.operator/`. The handoff's
+eight-second own-process probe passed, but that did not establish descendant or
+future placement. The actual watchdog started on `[8,10,12,14]` at 20:36:37 UTC;
+the same PID and creation time reported `[0,1]` at 20:36:40.615 UTC. Its allowance
+later returned to the source mask without an operator repin. The violation stays
+latched: a restored final mask cannot erase the earlier observation.
+
+The native echo succeeded, but the pre-study guard refused model-study launch.
+`native_result` is null. The operator stopped its exact owned broker and retained
+the volume; the watchdog's exit code two remains a control-failure receipt, not
+clean qualification. Original inputs and failed-generation receipts are unchanged.
+
+Read-only host inspection found a game process running before the pilot and
+an active game-booster session. [Norton documents](https://support.norton.com/sp/en/us/home/current/solutions/v138190318)
+restricting background apps to one CPU core during gaming. This is a plausible
+interference mechanism, **not identification of the affinity writer**. Relevant
+game-booster logs did not identify the watchdog PID or its mask change. No game,
+security service, policy or global setting was stopped or changed.
+
+The prepared handoff now prints and retains bounded original operator/control
+failure details before its unchanged nonzero-exit guard. Missing or malformed
+receipts remain unknown, not success. Five new regressions first failed; all
+**19 fake-only handoff tests** now pass, with independent review and PowerShell
+AST validation. These are separate from the unchanged 627-test core checkpoint.
+The exact executed handoff is archived alongside the read-only diagnosis under
+`artifacts/runtime-isolation-manual-diagnosis-v1/`; it was not rewritten as though
+the improved diagnostic ran originally. The frozen operator bytes are unchanged.
+
+## Next qualification, not a claimed result
 
 [Spec 053](../specs/053-runtime-isolated-confirmation.md) declares a separately
 labelled pilot followed only on success by a fresh five-block confirmation.
@@ -89,13 +120,18 @@ original validity gates and balanced order remain fixed. All outputs are
 exclusive new generations; no failed cell is resumed or replaced.
 
 The local prepared handoff is `artifacts/run-runtime-isolated-confirmation.ps1`.
-From a normal, stable authorized PowerShell terminal at the repository root:
+**Do not repeat its consumed default generation.** First establish sampled
+own/child placement stability after ordinary game/boost activity has
+ended. Merely switching terminals is not an established remedy. A short probe
+cannot guarantee future stability; ongoing native/external guards remain mandatory.
+
+Preparation checks only, using explicit unused proposed labels:
 
 ```powershell
-powershell.exe -NoProfile -File .\artifacts\run-runtime-isolated-confirmation.ps1
+powershell.exe -NoProfile -File .\artifacts\run-runtime-isolated-confirmation.ps1 -Stage Check -PilotOutputDir artifacts/runtime-isolation-pilot-v3 -HandoffOutputDir artifacts/runtime-isolation-handoff-v2
 ```
 
-It verifies the completed source-validation manifest, performs an eight-second
+Run mode verifies the completed source-validation manifest, performs an eight-second
 own-mask continuity preflight and restores its original mask. It then uses the
 existing operator for a fresh pilot. Only full evidence, original 99%/250 ms SLO,
 independent recounts, placement and cleanup receipts permit the fresh complete
@@ -104,7 +140,7 @@ another cell. `-Stage Check` performs read-only preparation checks without a
 probe, broker or model. A short preflight does not guarantee future stability;
 the native and external sampled guards remain required throughout.
 
-**No new pilot or confirmation is qualified yet.** Running the prepared command
-in an actually stable execution context remains necessary. Historical sources,
+**No new pilot or confirmation is qualified yet.** A new explicit generation in
+an actually stable execution context remains necessary. Historical sources,
 models, failed inputs and raw traces are unchanged; no model training or
 held-out evaluation was added.
