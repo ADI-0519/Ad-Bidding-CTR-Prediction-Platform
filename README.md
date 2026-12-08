@@ -7,16 +7,17 @@ A reproducible CPU CTR modelling and serving project using **Kafka, XGBoost, log
 | Experiment | Observed result | Scope |
 |---|---|---|
 | Expanded ML evaluation | 800k records, 15 development trials, one 300k-record future test; LR/raw/calibrated XGBoost log loss **0.131414 / 0.131058 / 0.131073** | Conditional shard intervals include zero; calibration effects vary by day. [Full report](docs/results/EXPANDED_ML.md). |
-| Selected 400-tree model qualification | **300,000 measured requests**, all sent, acknowledged and scored within deadline; **61.49 ms p99**, **100% deadline success** | Two-minute qualification at 2,500 offered/s, not a ten-minute reference or paired speedup. [Qualification and retained feasibility failures](docs/results/SELECTED_MODEL_SYSTEMS.md). |
+| Selected 400-tree hardened-runtime qualification | **300,000 measured requests**, all sent, acknowledged and scored within deadline; **27.073 ms p99**, **100% deadline success** | Two-minute qualification at 2,500 offered/s, not a ten-minute reference or paired speedup. Following confirmation was interrupted; a later manual pilot failed capture. [Runtime report](docs/results/RUNTIME_HARDENING.md); [earlier qualification retained](docs/results/SELECTED_MODEL_SYSTEMS.md). |
 | Selected-model formal study | Three control-valid W4 runs each scored **1.5 million measured requests** at 2,500 offered/s, with **58.41–64.62 ms p99** | The campaign was interrupted after 16 closed cases and includes integrity failures. Fifteen available recounts match; **no qualified full-study optimisation gain** is claimed. [Interrupted study and postmortem](docs/results/SELECTED_MODEL_ABLATION.md). |
 | Native Kafka reference | **1.5 million measured requests**, all sent, acknowledged and scored within deadline; **59.81 ms p99**, **100% deadline success**, **2,499.795 timely completions/s** in the measurement window | One ten-minute run at 2,500 offered/s with the **original 25-tree bundle**; all source/accounting/monitoring gates and an independent 5.4-million-line recount passed. [Full report](docs/results/NATIVE_REFERENCE.md). |
 
-Hardened-runtime validation: **627 tests, 90.68% combined line/branch coverage**,
+Latest correctness validation: **635 tests, 90.83% combined line/branch coverage**,
 including all seven real-Kafka tests. The serving reports retain their separate
 historical executable checkpoints. Tests establish behaviour, not throughput.
 The [runtime-hardening report](docs/results/RUNTIME_HARDENING.md) records the
-closure/placement fixes, probe-overhead diagnostic and execution-context blocker;
-no new confirmation result is claimed before stable-budget qualification.
+closure/placement fixes, probe overhead, interrupted execution and a later audit
+writer timeout. Fault-time stack diagnostics do not fix or identify that stall;
+no complete new confirmation or qualified optimisation gain is claimed.
 
 Next research increment: [calibration quality versus serving cost](docs/specs/055-calibration-quality-efficiency-study.md),
 a prospective draft using frozen base models, matched calibration windows and

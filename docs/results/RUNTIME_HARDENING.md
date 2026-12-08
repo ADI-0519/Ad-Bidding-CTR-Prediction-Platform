@@ -23,8 +23,9 @@ upgrade the [interrupted study](SELECTED_MODEL_ABLATION.md).
   placement stay sticky evidence failures. There is no periodic automatic repin.
 
 Acceptance regressions ran red before implementation. Independent review
-reproduced additional fatal-boundary errors and verified their fixes. Final
-local validation passed **627 tests, including all seven real-Kafka tests**, at
+reproduced additional fatal-boundary errors and verified their fixes. The
+preceding lifecycle/placement validation passed **627 tests, including all seven
+real-Kafka tests**, at
 **90.68% combined line/branch coverage**. Ruff check/format passed, validated
 source bytes remained unchanged during the suite, and its fresh owned broker
 stopped with volume retained. This is correctness/integration evidence, not a
@@ -111,7 +112,81 @@ The exact executed handoff is archived alongside the read-only diagnosis under
 `artifacts/runtime-isolation-manual-diagnosis-v1/`; it was not rewritten as though
 the improved diagnostic ran originally. The frozen operator bytes are unchanged.
 
-## Next qualification, not a claimed result
+## Subsequent qualification and two distinct failures
+
+After the user ended gaming activity, a separate 30-second parent/owned-child
+probe retained all 31 expected samples for each actor. This is short sampled
+stability, not causal identification of the earlier mask writer. A first new
+startup then failed because Docker's default network address pools were full.
+Only receipt-backed, endpoint-empty correctness-test networks were retired after
+live ownership/stopped-state checks. Containers, volumes, experiment networks,
+old files and network configuration snapshots were retained; old network IDs
+cannot be recreated exactly. No pruning, forced disconnect or daemon setting
+change occurred. That startup failure remains a separate failed generation.
+
+The separately labelled **pilot-v4 qualified**: 300,000 measured requests all
+sent, acknowledged and scored before their original deadlines; **27.073 ms p99**
+and 100% timely success at 2,500 offered/s. All original control gates, clean
+teardown and independent recount passed. This is a two-minute operating point,
+not a ten-minute replication, measured capacity maximum or paired speedup.
+Its local qualification receipt is retained under
+`artifacts/runtime-isolation-handoff-v3/`.
+
+The subsequent confirmation-v1 stopped during its first planned case, with no
+completed result or original completion/clean-stop receipts. Inspection found
+its native identities absent after last progress around 22:27:27 UTC. The exact
+termination mechanism is unestablished; the chat-launched execution did not
+survive the interruption. A later separate owned cleanup stopped its broker and
+retained volume/logs. It does not manufacture original campaign closure.
+
+The user's foreground-terminal **pilot-v5 failed differently**: its native study
+exited one after exhausting the **8,192-record audit queue** (only 2,342,505 queued
+bytes), then exceeding the unchanged ten-second writer-join bound. Capture
+remained incomplete/unsealed. Later spool byte growth is consistent with writer
+progress after the failure snapshot, not a valid run or proof of deadlock.
+Recorded CPU masks remained valid. No completed measurement or confirmation
+result is available for that generation.
+
+The external observer also retained a 12.632-second command span, largely before
+the recorded child creation, and a skipped observation slot. The subprocess
+communication timeout is not a bound on preceding creation/scheduling time.
+Broker stop CLI timeout remained a cleanup error; later saved inspection showed
+the broker already exited 137 with `OOMKilled=false`. Neither this nor successful
+surrounding Docker commands identifies the writer-stall mechanism.
+
+The old operator obscured the native exit by parsing empty stdout first, yielding
+a secondary `JSONDecodeError`. A separately versioned local operator-v3 now
+checks exit status first and preserves bounded native-failure details. Seven
+fake failure regressions and the 15 owned-affinity tests pass; independent review
+included and fixed a deeply nested JSON counterexample. Executed operator-v2 and
+all original receipts remain unchanged. No acceptance gate is relaxed.
+
+## Fault-time diagnostics, not a serving repair
+
+[Spec 056](../specs/056-audit-writer-stall-diagnostics.md) adds a best-effort Python
+stack for the exact audit writer only after an already-fatal timeout: at most
+16 frames, no locals, source lines or payloads. Snapshot/reporting failures
+preserve the established fatal exception. There is no per-record instrumentation,
+queue resizing, longer drain, new yield policy, profiler or I/O retry. Event-driven
+tests distinguish blocked write and post-persistence accounting waits; they are
+not a reproduced host stall or evidence that it has been fixed.
+
+The new diagnostic source passed **635 tests**, all seven real-Kafka cases, with
+**90.83% combined line/branch coverage**, Ruff and exact before/after source
+manifest equality. Its fresh owned correctness broker stopped cleanly and the
+volume was retained. Local archive: `artifacts/audit-stall-validation-v1/`.
+This validates behaviour, not capacity, stall elimination or model quality.
+
+The separately sealed [capture-only diagnostic](../specs/057-capture-only-diagnostic.md)
+then wrote 450,000 frames / 207,328,500 bytes over 60 seconds, with exact role-file
+sizes, no rejection/pending work and a 125-record queue peak. Startup/end masks
+matched and no timeout/forced cleanup occurred. Maximum batch lateness was about
+16 ms. This used cooperative pacing, no Kafka/models/native busy polling, cyclic
+historical frames and deferred merge (`capture_complete=false`). It demonstrates
+isolated buffered-writer feasibility only, not native arrivals, scoring throughput,
+durability or a diagnosis/fix of the coupled stall. No long study followed it.
+
+## Future qualification remains prospective
 
 [Spec 053](../specs/053-runtime-isolated-confirmation.md) declares a separately
 labelled pilot followed only on success by a fresh five-block confirmation.
@@ -119,28 +194,12 @@ The model, data, offered rate, TTL, drain, native threads, queue capacities,
 original validity gates and balanced order remain fixed. All outputs are
 exclusive new generations; no failed cell is resumed or replaced.
 
-The local prepared handoff is `artifacts/run-runtime-isolated-confirmation.ps1`.
-**Do not repeat its consumed default generation.** First establish sampled
-own/child placement stability after ordinary game/boost activity has
-ended. Merely switching terminals is not an established remedy. A short probe
-cannot guarantee future stability; ongoing native/external guards remain mandatory.
+**Do not rerun the consumed local handoff/terminal wrappers.** Their source
+manifests predate Spec 056; a future run must freeze the reviewed new source and
+operator and retain new source validation. A focused diagnostic protocol must
+first isolate any next capture stall; a normal terminal alone did not establish
+stable serving. Future context checks do not replace ongoing placement gates.
 
-Preparation checks only, using explicit unused proposed labels:
-
-```powershell
-powershell.exe -NoProfile -File .\artifacts\run-runtime-isolated-confirmation.ps1 -Stage Check -PilotOutputDir artifacts/runtime-isolation-pilot-v3 -HandoffOutputDir artifacts/runtime-isolation-handoff-v2
-```
-
-Run mode verifies the completed source-validation manifest, performs an eight-second
-own-mask continuity preflight and restores its original mask. It then uses the
-existing operator for a fresh pilot. Only full evidence, original 99%/250 ms SLO,
-independent recounts, placement and cleanup receipts permit the fresh complete
-confirmation. Comparator SLO misses remain outcomes, not a reason to choose
-another cell. `-Stage Check` performs read-only preparation checks without a
-probe, broker or model. A short preflight does not guarantee future stability;
-the native and external sampled guards remain required throughout.
-
-**No new pilot or confirmation is qualified yet.** A new explicit generation in
-an actually stable execution context remains necessary. Historical sources,
-models, failed inputs and raw traces are unchanged; no model training or
-held-out evaluation was added.
+No complete new confirmation or qualified optimisation gain is available. The
+successful pilot is not pooled with the failed or interrupted generations. No
+new Criteo fitting or held-out quality evaluation was added by this work.
