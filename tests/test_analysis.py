@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import unittest
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -129,6 +130,489 @@ class AnalysisTests(unittest.TestCase):
             row["source"] = {"pid": 100, "cpu_seconds": row["monotonic_ns"] / 1e6}
             row["observer"] = {"pid": 101, "cpu_seconds": row["monotonic_ns"] / 1e6}
         path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+    def fail_saved_run(self, case="treatment", repeat=0):
+        directory = self.root / f"runs/{case}/repeat-{repeat:02d}"
+        normal = directory / "experiment.json"
+        summary = json.loads(normal.read_text())
+        metadata = summary.pop("experiment")
+        summary["config"] = {
+            name: metadata["requested"][name]
+            for name in (
+                "rate",
+                "warmup_seconds",
+                "measure_seconds",
+                "drain_seconds",
+                "ttl_ms",
+                "max_records",
+                "source_encoding_mode",
+                "source_poll_tail_ns",
+                "audit_writer_mode",
+                "audit_buffer_bytes",
+            )
+        }
+        summary["counts"] = {"completed": 30, "timely": 25, "expired": 4}
+        summary["missing_acknowledged_ids"] = ["unresolved-1", "unresolved-2"]
+        summary["unknown_ack_ids"] = []
+        measurement = directory / "measurement/summary.json"
+        measurement.parent.mkdir()
+        measurement.write_text(json.dumps(summary), encoding="utf-8")
+        failure = directory / "failure.json"
+        failure.write_text(
+            json.dumps(
+                {"error": "cleanup failed: synthetic original reason", "experiment": metadata}
+            ),
+            encoding="utf-8",
+        )
+        normal.unlink()
+        return measurement, failure
+
+    def assert_artifact_seal(self, seal, path):
+        self.assertEqual(seal["relative_path"], path.relative_to(self.root).as_posix())
+        self.assertEqual(seal["byte_length"], path.stat().st_size)
+        self.assertEqual(seal["sha256"], sha256(path.read_bytes()).hexdigest())
+
+    def test_failed_saved_measurement_retains_descriptive_pairs_and_real_provenance(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110, p99=8)
+        measurement, failure = self.fail_saved_run()
+        before = {
+            path: (path.read_bytes(), path.stat().st_mtime_ns)
+            for path in self.root.glob("runs/**/*")
+            if path.is_file()
+        }
+        report = self.analyze()
+        normal = report["cases"]["baseline"]["runs"][0]
+        run = report["cases"]["treatment"]["runs"][0]
+        self.assertEqual(normal["measurement_origin"], "experiment_summary")
+        self.assertEqual(normal["metadata_origin"], "experiment_summary.experiment")
+        self.assertFalse(normal["controller_failed"])
+        self.assertTrue(normal["valid"])
+        self.assert_artifact_seal(
+            normal["artifact_seals"]["measurement"],
+            self.root / "runs/baseline/repeat-00/experiment.json",
+        )
+        self.assertEqual(
+            normal["experiment_sha256"], normal["artifact_seals"]["measurement"]["sha256"]
+        )
+        self.assertEqual(run["measurement_origin"], "failed_measurement_summary")
+        self.assertEqual(run["metadata_origin"], "failure.experiment")
+        self.assertEqual(run["audit_valid_origin"], "failed_measurement_summary.claim_valid")
+        self.assertTrue(run["audit_valid"])
+        self.assertTrue(run["controller_failed"])
+        self.assertEqual(run["status"], "failed")
+        self.assertFalse(run["valid"])
+        self.assertEqual(run["goodput"], 110)
+        self.assertEqual(run["p99_ms"], 8)
+        self.assertEqual(run["deadline_success"], 0.99)
+        self.assertEqual(run["source_tree_sha256"], "same-tree")
+        self.assertEqual(run["score_support"]["late_scored"], 5)
+        self.assertEqual(run["score_support"]["unresolved_acknowledged_count"], 2)
+        self.assertNotIn("missing_acknowledged_ids", run["score_support"])
+        self.assertEqual(run["resources"]["worker_cpu_core_seconds_per_elapsed_second"], 1)
+        self.assertTrue(run["resources"]["cpu_eligible"])
+        self.assertNotIn("experiment_sha256", run)
+        self.assert_artifact_seal(run["artifact_seals"]["measurement"], measurement)
+        self.assert_artifact_seal(run["artifact_seals"]["failure"], failure)
+        self.assertEqual(run["failure_sha256"], run["artifact_seals"]["failure"]["sha256"])
+        self.assertIn("failure.json", run["controller_failure_origin"])
+        self.assertTrue(
+            any("synthetic original reason" in reason for reason in run["failure_reasons"])
+        )
+        contrast = report["contrasts"]["treatment"]
+        self.assertEqual(contrast["n"], 1)
+        self.assertEqual(contrast["valid_pair_count"], 0)
+        self.assertEqual(contrast["goodput_difference"]["mean"], 10)
+        self.assertEqual(contrast["pairs"], contrast["metrics"]["goodput"]["pairs"])
+        for metric in contrast["metrics"].values():
+            self.assertEqual(metric["available_pair_count"], 1)
+            self.assertEqual(metric["valid_pair_count"], 0)
+        self.assertFalse(report["controller_evidence_complete"])
+        self.assertFalse(report["evidence_complete"])
+        self.assertIn("analysis.py", report["analyzer_provenance"])
+        self.assertIn("study_design.py", report["analyzer_provenance"])
+        for path, original in before.items():
+            self.assertEqual((path.read_bytes(), path.stat().st_mtime_ns), original)
+
+    def test_failed_partial_p99_is_metric_local_and_cpu_process_scopes_are_reused(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110, p99=None)
+        self.add_process_cost_records("treatment", mode="thread")
+        self.plan["config"]["cases"][0]["resource_monitor_mode"] = "thread"
+        self.fail_saved_run()
+        report = self.analyze()
+        run = report["cases"]["treatment"]["runs"][0]
+        costs = run["resources"]["process_costs"]
+        self.assertEqual(costs["source"]["average_cores"], 1)
+        self.assertTrue(costs["observer"]["included_in_source"])
+        self.assertIsNone(costs["observer"]["average_cores"])
+        metrics = report["contrasts"]["treatment"]["metrics"]
+        for name in ("goodput", "worker_cpu_core_seconds_per_elapsed_second"):
+            self.assertEqual(metrics[name]["available_pair_count"], 1)
+            self.assertEqual(metrics[name]["valid_pair_count"], 0)
+        self.assertEqual(metrics["p99_ms"]["missing_pair_repeats"], [0])
+        self.assertIsNone(run["p99_ms"])
+        self.assertFalse(run["valid"])
+
+    def test_failed_without_saved_measurement_is_unknown_despite_resources(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        measurement, failure = self.fail_saved_run()
+        measurement.unlink()
+        report = self.analyze()
+        run = report["cases"]["treatment"]["runs"][0]
+        self.assertEqual(run["status"], "failed")
+        self.assertTrue(run["controller_failed"])
+        self.assertIsNone(run["measurement_origin"])
+        for name in ("goodput", "p99_ms", "deadline_success", "score_support", "audit_valid"):
+            self.assertIsNone(run[name])
+        self.assertIsNone(run["resources"])
+        self.assertNotIn("experiment_sha256", run)
+        self.assert_artifact_seal(run["artifact_seals"]["failure"], failure)
+        for metric in report["contrasts"]["treatment"]["metrics"].values():
+            self.assertEqual(metric["available_pair_count"], 0)
+            self.assertEqual(metric["missing_pair_repeats"], [0])
+        self.assertEqual(report["cases"]["treatment"]["invalid_count"], 1)
+        self.assertEqual(report["cases"]["treatment"]["incomplete_count"], 0)
+
+    def test_orphan_measurement_remains_incomplete_and_planned(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        _, failure = self.fail_saved_run()
+        failure.unlink()
+        report = self.analyze()
+        run = report["cases"]["treatment"]["runs"][0]
+        self.assertEqual(run["status"], "incomplete")
+        self.assertIsNone(run["measurement_origin"])
+        self.assertFalse(run["controller_failed"])
+        self.assertIsNone(run["goodput"])
+        self.assertEqual(report["cases"]["treatment"]["planned_count"], 1)
+        self.assertEqual(report["cases"]["treatment"]["incomplete_count"], 1)
+        self.assertFalse(report["controller_evidence_complete"])
+
+    def test_failed_untrusted_metadata_does_not_discard_independent_measurements(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        measurement, failure = self.fail_saved_run()
+        original_summary = json.loads(measurement.read_text())
+        original_failure = json.loads(failure.read_text())
+        for corruption in (
+            "metadata_not_object",
+            "workers_missing",
+            "clock_missing",
+            "clock_not_object",
+            "requested_conflict",
+            "broker_changed",
+            "malformed_failure",
+        ):
+            with self.subTest(corruption=corruption):
+                summary = json.loads(json.dumps(original_summary))
+                record = json.loads(json.dumps(original_failure))
+                if corruption == "metadata_not_object":
+                    record["experiment"] = []
+                elif corruption == "workers_missing":
+                    del record["experiment"]["workers"]
+                elif corruption == "clock_missing":
+                    del summary["measurement_clock"]
+                elif corruption == "clock_not_object":
+                    summary["measurement_clock"] = []
+                elif corruption == "requested_conflict":
+                    record["experiment"]["requested"]["rate"] = 101
+                elif corruption == "broker_changed":
+                    record["experiment"]["broker_environment_sha256"] = "b" * 64
+                measurement.write_text(json.dumps(summary))
+                failure.write_text(
+                    "{not-json" if corruption == "malformed_failure" else json.dumps(record)
+                )
+                self.output = Path(self.temporary.name) / corruption
+                report = self.analyze()
+                run = report["cases"]["treatment"]["runs"][0]
+                self.assertEqual(run["goodput"], 110)
+                self.assertEqual(run["p99_ms"], 10)
+                self.assertFalse(run["valid"])
+                self.assertTrue(run["controller_failed"])
+                self.assertEqual(run["status"], "failed")
+                self.assertTrue(run["errors"])
+                if corruption != "malformed_failure":
+                    self.assertTrue(
+                        any(
+                            "synthetic original reason" in reason
+                            for reason in run["failure_reasons"]
+                        )
+                    )
+                if corruption in (
+                    "metadata_not_object",
+                    "workers_missing",
+                    "clock_missing",
+                    "clock_not_object",
+                    "malformed_failure",
+                ):
+                    self.assertIsNone(
+                        run["resources"]["worker_cpu_core_seconds_per_elapsed_second"]
+                    )
+                if corruption == "requested_conflict":
+                    self.assertTrue(any("conflict" in error for error in run["errors"]))
+                self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 0)
+
+    def test_present_malformed_normal_summary_is_not_masked_by_failed_fallback(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        measurement, _ = self.fail_saved_run()
+        normal = measurement.parents[1] / "experiment.json"
+        normal.write_text("{malformed normal")
+        report = self.analyze()
+        run = report["cases"]["treatment"]["runs"][0]
+        self.assertEqual(run["measurement_origin"], "experiment_summary")
+        self.assertIsNone(run["goodput"])
+        self.assertTrue(run["controller_failed"])
+        self.assertFalse(run["valid"])
+        self.assert_artifact_seal(run["artifact_seals"]["measurement"], normal)
+        self.assertTrue(any("summary invalid" in error for error in run["errors"]))
+
+    def test_normal_summary_cannot_override_failure_or_conflicting_failure_metadata(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        path = self.root / "runs/treatment/repeat-00/experiment.json"
+        summary = json.loads(path.read_text())
+        metadata = json.loads(json.dumps(summary["experiment"]))
+        metadata["source_tree"]["sha256"] = "different-recorded-tree"
+        (path.parent / "failure.json").write_text(
+            json.dumps({"error": "cleanup original failure", "experiment": metadata})
+        )
+        report = self.analyze()
+        run = report["cases"]["treatment"]["runs"][0]
+        self.assertTrue(run["audit_valid"])
+        self.assertTrue(run["controller_failed"])
+        self.assertFalse(run["valid"])
+        self.assertEqual(run["goodput"], 110)
+        self.assertEqual(run["source_tree_sha256"], "same-tree")
+        self.assertEqual(run["metadata_origin"], "experiment_summary.experiment")
+        self.assertTrue(any("conflict" in error for error in run["errors"]))
+        self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 0)
+
+    def test_matching_progress_or_status_failure_invalidates_normal_measurement(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        entry = self.plan["schedule"][1]
+        failed = {
+            **entry,
+            "status": "failed",
+            "claim_valid": False,
+            "error": "topic cleanup failed",
+        }
+        for name, record in (
+            ("progress-001.json", failed),
+            (
+                "study_status.json",
+                {
+                    "scheduled": 2,
+                    "failed": 1,
+                    "incomplete": 0,
+                    "all_evidence_valid": False,
+                    "runs": [failed],
+                },
+            ),
+        ):
+            with self.subTest(name=name):
+                path = self.root / name
+                path.write_text(json.dumps(record))
+                self.output = Path(self.temporary.name) / name
+                report = self.analyze()
+                run = report["cases"]["treatment"]["runs"][0]
+                self.assertTrue(run["controller_failed"])
+                self.assertEqual(run["status"], "failed")
+                self.assertTrue(run["audit_valid"])
+                self.assertEqual(run["goodput"], 110)
+                self.assertFalse(run["valid"])
+                self.assertIn(name, run["controller_failure_origin"])
+                self.assert_artifact_seal(run["artifact_seals"]["controller"][0], path)
+                self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 0)
+                self.assertFalse(report["controller_evidence_complete"])
+                path.unlink()
+
+    def test_conflicting_controller_identities_are_unknown_not_attributed_failures(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        record = {**self.plan["schedule"][1], "status": "failed", "claim_valid": False}
+        record["relative_output"] = "runs/not-the-recorded-directory"
+        (self.root / "progress-001.json").write_text(json.dumps(record))
+        report = self.analyze()
+        run = report["cases"]["treatment"]["runs"][0]
+        self.assertFalse(run["controller_failed"])
+        self.assertFalse(run["valid"])
+        self.assertTrue(
+            any("conflicting controller run identity" in error for error in run["errors"])
+        )
+        self.assertFalse(report["controller_evidence_complete"])
+
+    def test_conflicting_controller_status_records_are_explicit_and_failure_wins(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        entry = self.plan["schedule"][1]
+        (self.root / "progress-001.json").write_text(
+            json.dumps({**entry, "status": "completed", "claim_valid": True})
+        )
+        (self.root / "study_status.json").write_text(
+            json.dumps(
+                {
+                    "scheduled": 2,
+                    "failed": 1,
+                    "incomplete": 0,
+                    "all_evidence_valid": False,
+                    "runs": [
+                        {
+                            **entry,
+                            "status": "failed",
+                            "claim_valid": False,
+                            "error": "original cleanup",
+                        }
+                    ],
+                }
+            )
+        )
+        report = self.analyze()
+        run = report["cases"]["treatment"]["runs"][0]
+        self.assertTrue(run["controller_failed"])
+        self.assertEqual(run["status"], "failed")
+        self.assertFalse(run["valid"])
+        self.assertTrue(any("conflicting controller" in error for error in run["errors"]))
+        self.assertEqual(len(run["artifact_seals"]["controller"]), 2)
+
+    def test_malformed_controller_artifacts_are_bounded_and_cannot_certify_root(self):
+        self.add("baseline", 0, 100)
+        path = self.root / "study_status.json"
+        for index, value in enumerate(
+            (
+                "{bad-json",
+                "[]",
+                json.dumps({"runs": [None]}),
+                json.dumps({"runs": {}, "failed": 0}),
+                json.dumps({"runs": [], "nonfinite": float("inf")}),
+            )
+        ):
+            with self.subTest(index=index):
+                path.write_text(value)
+                self.output = Path(self.temporary.name) / f"bad-controller-{index}"
+                report = self.analyze()
+                self.assertEqual(report["cases"]["baseline"]["goodput"]["mean"], 100)
+                self.assertTrue(report["controller_errors"])
+                self.assertFalse(report["controller_evidence_complete"])
+                self.assertFalse(report["evidence_complete"])
+                self.assert_artifact_seal(report["controller_artifact_seals"][0], path)
+
+    def test_controller_matching_failure_survives_unrelated_invalid_sibling_records(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        failed = {
+            **self.plan["schedule"][1],
+            "status": "failed",
+            "claim_valid": False,
+            "error": "authoritative matching cleanup failure",
+        }
+        path = self.root / "study_status.json"
+        for index, sibling in enumerate((None, {"unrelated": float("inf")})):
+            with self.subTest(index=index):
+                path.write_text(
+                    json.dumps(
+                        {
+                            "scheduled": 2,
+                            "failed": 1,
+                            "incomplete": 0,
+                            "all_evidence_valid": False,
+                            "runs": [failed, sibling],
+                        }
+                    )
+                )
+                self.output = Path(self.temporary.name) / f"controller-invalid-sibling-{index}"
+                report = self.analyze()
+                baseline = report["cases"]["baseline"]["runs"][0]
+                run = report["cases"]["treatment"]["runs"][0]
+                self.assertFalse(baseline["controller_failed"])
+                self.assertTrue(run["controller_failed"])
+                self.assertFalse(run["valid"])
+                self.assertEqual(run["status"], "failed")
+                self.assertEqual(run["goodput"], 110)
+                self.assertIn("authoritative matching cleanup failure", run["failure_reasons"])
+                self.assertIn("study_status.json", run["controller_failure_origin"])
+                self.assert_artifact_seal(run["artifact_seals"]["controller"][0], path)
+                self.assertEqual(report["contrasts"]["treatment"]["n"], 1)
+                self.assertEqual(report["contrasts"]["treatment"]["valid_pair_count"], 0)
+                self.assertTrue(report["controller_errors"])
+                self.assertFalse(report["controller_evidence_complete"])
+                self.assertFalse(report["evidence_complete"])
+                self.assertNotIn("runs", report["controller_status"])
+
+    def test_controller_failure_alone_cannot_recover_orphan_measurement(self):
+        self.add("treatment", 0, 110)
+        _, failure = self.fail_saved_run()
+        failure.unlink()
+        (self.root / "progress-000.json").write_text(
+            json.dumps(
+                {
+                    **self.plan["schedule"][0],
+                    "status": "failed",
+                    "claim_valid": False,
+                    "error": "controller failed before recording experiment metadata",
+                }
+            )
+        )
+        run = self.analyze()["cases"]["treatment"]["runs"][0]
+        self.assertTrue(run["controller_failed"])
+        self.assertEqual(run["status"], "failed")
+        self.assertIsNone(run["measurement_origin"])
+        self.assertIsNone(run["goodput"])
+        self.assertIsNone(run["resources"])
+
+    def test_failed_artifact_and_resource_errors_do_not_overwrite_original_failure(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        measurement, failure = self.fail_saved_run()
+        original = measurement.read_text()
+        resources = measurement.parents[1] / "resources.jsonl"
+        for index, corruption in enumerate(
+            ("measurement_json", "measurement_type", "resource_json")
+        ):
+            with self.subTest(corruption=corruption):
+                measurement.write_text(
+                    "{bad-json"
+                    if corruption == "measurement_json"
+                    else "[]"
+                    if corruption == "measurement_type"
+                    else original
+                )
+                resources.write_text("not-json\n")
+                self.output = Path(self.temporary.name) / f"secondary-error-{index}"
+                run = self.analyze()["cases"]["treatment"]["runs"][0]
+                self.assertEqual(run["status"], "failed")
+                self.assertFalse(run["valid"])
+                self.assert_artifact_seal(run["artifact_seals"]["failure"], failure)
+                self.assertTrue(
+                    any("synthetic original reason" in reason for reason in run["failure_reasons"])
+                )
+                if corruption == "resource_json":
+                    self.assertEqual(run["goodput"], 110)
+                    self.assertIsNone(
+                        run["resources"]["worker_cpu_core_seconds_per_elapsed_second"]
+                    )
+                else:
+                    self.assertIsNone(run["goodput"])
+
+    def test_failed_missing_goodput_and_malformed_controls_keep_independent_cpu(self):
+        self.add("baseline", 0, 100)
+        self.add("treatment", 0, 110)
+        measurement, failure = self.fail_saved_run()
+        summary = json.loads(measurement.read_text())
+        del summary["rates_per_second"]
+        measurement.write_text(json.dumps(summary))
+        record = json.loads(failure.read_text())
+        record["experiment"]["source_tree"] = []
+        failure.write_text(json.dumps(record))
+        run = self.analyze()["cases"]["treatment"]["runs"][0]
+        self.assertIsNone(run["goodput"])
+        self.assertEqual(run["p99_ms"], 10)
+        self.assertEqual(run["resources"]["worker_cpu_core_seconds_per_elapsed_second"], 1)
+        self.assertIsNone(run["source_tree_sha256"])
+        self.assertFalse(run["valid"])
 
     def test_invalid_and_missing_runs_are_retained_without_imputation(self):
         self.add("baseline", 0, 100)

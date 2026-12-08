@@ -1,5 +1,45 @@
 # Development progress
 
+## 2026-12-08: interrupted formal campaign and failed-run reporting repair
+
+The [formal study report](results/SELECTED_MODEL_ABLATION.md) preserves the actual
+20-slot schedule: 16 closed cases (11 normal returns, one of them claim-invalid,
+and five exceptions), one interrupted partial case and three unstarted cases.
+The original completion/cleanup receipts are absent; the stopping cause is not
+known. Later inspection found the recorded native actors absent and the Docker
+Linux engine unavailable. No original status file or clean-shutdown receipt was
+fabricated, and no failed or missing cell was rerun or relabelled.
+
+All 115 original frozen code/config/operator/guide files and the prospective
+protocol matched exactly before reporting repairs. Fifteen closed cases had
+real summaries and merged traces; independent recounts matched every counter,
+latency and rate. The queue-exhaustion case lacks both and remains unauditable;
+the partial case was not audited. A matching recount does not make failed
+measurement controls valid.
+
+[Spec 049](specs/049-failed-run-analysis-provenance.md) repairs the offline reader:
+saved failed-run measurements and actual failure metadata feed the same metric
+and resource extraction path as normal summaries. Real-file origins/checksums
+and the later analyzer identity remain separate from the measured runtime's
+identity. Failed controllers always remain ineligible; absent summaries, clocks
+or identities remain unknown. Acceptance tests ran red first. Independent
+review reproduced and then verified a further regression: malformed controller
+siblings must not hide an exact matching failure record.
+
+Final local verification passed **576 broker-free tests and 951 subtests**, Ruff
+and editor diagnostics. The analysis acceptance group passed 61 tests and 144
+subtests, and independent re-review confirmed the malformed-sibling fix. The
+Docker engine was unavailable locally; the seven real-Kafka tests are checked
+separately by remote CI rather than claimed as a local integration pass.
+
+The resulting analysis is explicitly incomplete. Three valid W4 observations
+each scored 1.5 million measured jobs at 2,500 offered/s, with 58.41–64.62 ms p99;
+these are finite operating points, not a complete five-block comparative gain.
+The bounded retention check found no recorded valid commit below the retained
+log start, so retention clipping is not assigned as the observed failure cause.
+Capture/monitoring diagnosis and a separately declared controlled confirmation
+remain work for any stronger comparative claim—not more model fitting.
+
 ## 2026-12-07: selected 400-tree qualification and closed feasibility ladder
 
 The [selected-model qualification/feasibility report](results/SELECTED_MODEL_SYSTEMS.md)
