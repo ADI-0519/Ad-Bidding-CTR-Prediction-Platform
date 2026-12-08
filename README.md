@@ -18,6 +18,10 @@ The [runtime-hardening report](docs/results/RUNTIME_HARDENING.md) records the
 closure/placement fixes, probe-overhead diagnostic and execution-context blocker;
 no new confirmation result is claimed before stable-budget qualification.
 
+Next research increment: [calibration quality versus serving cost](docs/specs/055-calibration-quality-efficiency-study.md),
+a prospective draft using frozen base models, matched calibration windows and
+unused source partitions. No new fitting or confirmation results are implied.
+
 The native reference uses prepared replay, queued audit capture, an
 [owned observer process](docs/RESOURCE_OBSERVER.md) and an explicit
 [500 microsecond polling tail](docs/results/NATIVE_POLL_TAIL.md). That tail can

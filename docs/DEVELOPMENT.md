@@ -1,5 +1,25 @@
 # Development progress
 
+## 2026-12-08: manual preflight diagnosis and calibration-study draft
+
+The [runtime report](results/RUNTIME_HARDENING.md) records the user's manual-terminal
+pilot failure: transient watchdog affinity drift, latched before native model-study
+launch. A passed eight-second parent probe did not establish future child stability.
+A running game/active boosting is a supported interference candidate, not an
+identified mask writer. No host policy or user process was changed or stopped;
+no failed generation was retried. The frozen operator and 627-test core remain
+unchanged. A local handoff diagnostic now exposes retained underlying errors;
+five new regressions ran red first and all 19 fake-only handoff tests pass.
+
+Independent primary-source and scientific review produced
+[draft Spec 055](specs/055-calibration-quality-efficiency-study.md): frozen-base
+calibration across unused source partitions and matched serving costs. It separates
+calibration fitting, selection and once-only confirmation, includes raw/sigmoid/
+isotonic/beta maps with matched window budgets, and retains uncertainty and sample
+limitations. Only release metadata was inspected. No new records, labels, fits or
+quality results were consumed; exact numerical/manifest/runtime settings still
+need an executable freeze.
+
 ## 2026-12-08: observation closure, integrity stop and placement continuity
 
 [Specs 050](specs/050-observation-runtime-closure.md),
