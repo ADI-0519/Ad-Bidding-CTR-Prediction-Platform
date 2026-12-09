@@ -1,5 +1,22 @@
 # Development progress
 
+## 2026-12-09: one frozen coupled diagnostic completed
+
+[Spec 058](specs/058-instrumented-coupled-pipeline-diagnostic.md) was committed
+prospectively, then executed once with the unchanged W4/B64/2,500/s pilot profile,
+the 635-test-validated core and separately reviewed operator-v3. No retry or full
+confirmation was chained to it. All 300,000 measured requests were timely, with
+p99 **22.944 ms**; original source/control/SLO, independent recount, capture and
+cleanup gates passed. Input seals remained unchanged, native actors closed, and
+the fresh broker stopped with its volume retained.
+
+Whole-capture queue conservation covered 1.8 million frames including warm-up,
+not that many measured predictions. Pending/rejection ended at zero with a
+563-record peak. The prior writer timeout did not recur, so no fault stack was
+captured. Its cause remains unresolved; this is not a stall fix, sustained
+confirmation, causal gain or maximum-capacity claim. Earlier failures and their
+raw evidence remain intact. No Criteo fitting or held-out evaluation occurred.
+
 ## 2026-12-08: retain actual capture failure and fault-time writer evidence
 
 The [runtime report](results/RUNTIME_HARDENING.md) separates a newly qualified

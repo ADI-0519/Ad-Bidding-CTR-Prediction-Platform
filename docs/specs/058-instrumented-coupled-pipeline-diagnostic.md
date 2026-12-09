@@ -1,6 +1,7 @@
 # Spec 058: one instrumented coupled-pipeline diagnostic
 
-Status: prospective; no execution result is implied.
+Status: executed once after prospective freeze at commit `9a13824` and independent
+plan review. The protocol below was fixed before execution; results follow it.
 
 ## Question
 
@@ -66,3 +67,34 @@ separately from evidence integrity. A valid short operating point does not prove
 four-hour stability, maximum capacity, source-context equivalence or a fix of
 the user's manual-terminal stall. No large raw scans or competing tests/profile
 jobs while the diagnostic is active.
+
+## Recorded outcome
+
+The single diagnostic qualified: **300,000 measured requests** were all sent,
+acknowledged and scored before their original deadlines; collector p99 was
+**22.944 ms**. There were no expiries, unsent/enqueue failures or invalid outcomes.
+The measurement window contained 299,974 timely completions (2,499.783/s);
+the remaining timely results were observed within their original budgets after
+the window boundary. This is not a maximum-capacity estimate.
+
+All original arrival/delivery/lag/worker/placement/capture gates passed, as did
+the independent recount with zero mismatches/errors. Queued capture accepted
+and wrote **1,800,000 audit frames**, including warm-up, measurement and drain;
+these are not 1.8 million measured predictions. Pending/rejected records closed
+at zero, with a 563-record / 223,636-byte peak. Capture was sealed and complete.
+
+The native study and operator closed successfully, cleanup errors were empty,
+and the fresh broker stopped (exit 143, `OOMKilled=false`) with its volume retained.
+Preparation/input seals remained unchanged. These later post-close checks used
+the same existing receipt-qualification rules, not adjusted thresholds.
+
+The v5 writer timeout did **not** recur. Its fault-only stack was consequently
+not captured; no healthy stack is invented as a substitute. This result neither
+identifies nor fixes the user's earlier coupled stall and is not a sustained
+confirmation, paired gain or proof of equivalence between launch contexts.
+No retry or four-hour campaign followed. The [bounded result JSON](../results/writer-stack-pipeline-diagnostic.json)
+contains machine-readable counts and identities, without raw traces or ID arrays.
+The full plan, outcomes, qualification, analysis and raw evidence remain in the
+separately named local generations. The exact prospective Git bytes were later
+archived locally as `frozen-protocol.md`, matching the original execution seal;
+this public document's status/result additions were made only after closure.
