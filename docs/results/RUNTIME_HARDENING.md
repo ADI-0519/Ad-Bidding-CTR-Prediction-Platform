@@ -186,7 +186,29 @@ historical frames and deferred merge (`capture_complete=false`). It demonstrates
 isolated buffered-writer feasibility only, not native arrivals, scoring throughput,
 durability or a diagnosis/fix of the coupled stall. No long study followed it.
 
-## Future qualification remains prospective
+## One instrumented coupled diagnostic qualified, without reproducing the fault
+
+[Spec 058](../specs/058-instrumented-coupled-pipeline-diagnostic.md) prospectively
+froze one unchanged 120/120/15-second W4/B64 diagnostic, now using the validated
+fault-time stack and operator-v3 reader. It qualified: all **300,000 measured
+requests** were acknowledged and scored before deadline, **22.944 ms p99**, no
+expiry/unsent/invalid outcomes. The independent recount passed with zero errors
+or mismatches. The original gates and input seals remained unchanged.
+
+All **1.8 million whole-capture audit frames** were written, with zero pending or
+rejected records and a 563-record / 223,636-byte peak. This includes warm-up;
+it is not the measured prediction count. Capture sealed/completed, actors closed,
+operator cleanup errors were empty, and the broker stopped with volume retained.
+Local preparation/result: `artifacts/writer-stack-diagnostic-preparation-v1/`;
+native generation: `artifacts/writer-stack-pipeline-diagnostic-v1/`.
+
+The writer timeout did not recur and therefore produced no fault snapshot. It
+remains an **unresolved intermittent failure**, not a demonstrated fix. This is
+one short operating point, not temporal stability, causal improvement, maximum
+capacity or equivalence to the user's manual-terminal context. No retry or long
+confirmation followed it; all previous negative generations remain unchanged.
+
+## Sustained confirmation remains prospective
 
 [Spec 053](../specs/053-runtime-isolated-confirmation.md) declares a separately
 labelled pilot followed only on success by a fresh five-block confirmation.
@@ -197,8 +219,8 @@ exclusive new generations; no failed cell is resumed or replaced.
 **Do not rerun the consumed local handoff/terminal wrappers.** Their source
 manifests predate Spec 056; a future run must freeze the reviewed new source and
 operator and retain new source validation. A focused diagnostic protocol must
-first isolate any next capture stall; a normal terminal alone did not establish
-stable serving. Future context checks do not replace ongoing placement gates.
+first distinguish any next capture stall; a normal terminal alone did not establish
+sustained stability. Future context checks do not replace ongoing placement gates.
 
 No complete new confirmation or qualified optimisation gain is available. The
 successful pilot is not pooled with the failed or interrupted generations. No
