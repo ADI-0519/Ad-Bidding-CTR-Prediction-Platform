@@ -158,6 +158,51 @@ class KafkaIntegrationTests(unittest.TestCase):
         )
         self.assert_committed(self.input, messages)
 
+    def test_version_two_calibration_maps_match_offline_over_real_kafka(self) -> None:
+        from ctr_platform.calibration import CalibrationMap
+        from ctr_platform.model import export_calibrated_bundle
+
+        maps = [
+            CalibrationMap("raw"),
+            CalibrationMap("sigmoid", (0.8, -0.2)),
+            CalibrationMap("beta", (0.8, 1.2, 0.1)),
+            CalibrationMap("isotonic", (), (0.0, 0.5, 1.0), (0.0, 0.3, 1.0)),
+        ]
+        for index, calibration in enumerate(maps):
+            with (
+                self.subTest(method=calibration.method),
+                tempfile.TemporaryDirectory() as temporary,
+            ):
+                path = Path(temporary) / "bundle"
+                export_calibrated_bundle(self.bundle_path, calibration, path, {})
+                bundle = load_bundle(path)
+                jobs = [
+                    self.job(f"map-{index}-0", bundle=bundle.bundle_id),
+                    self.job(
+                        f"map-{index}-1",
+                        bundle=bundle.bundle_id,
+                        features={"site": "shop", "count": None},
+                    ),
+                ]
+                self.publish([job.to_bytes() for job in jobs])
+                messages = consume_count(self.input, len(jobs))
+                stats = process_batch(messages, bundle, self.input, self.output, self.config)
+                self.assertEqual(stats.scored, len(jobs))
+                results = {
+                    result.identity.event_id: result
+                    for result in (
+                        decode_result(m.value()) for m in consume_count(self.results, len(jobs))
+                    )
+                }
+                expected = bundle.predict([job.features for job in jobs])
+                np.testing.assert_allclose(
+                    [results[job.identity.event_id].probability for job in jobs],
+                    expected,
+                    atol=1e-7,
+                    rtol=0,
+                )
+                self.assert_committed(self.input, messages)
+
     def test_crash_after_output_before_commit_replays_and_materializes_once(self) -> None:
         job = self.job("replayed")
         self.publish([job.to_bytes()])

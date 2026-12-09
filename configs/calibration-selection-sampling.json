@@ -1,0 +1,34 @@
+{
+  "intended_rows": 100000,
+  "protocol_version": 1,
+  "revision": "e11d69ae913b16cdd7387706a2133def0fdc6ced",
+  "seed": 20261209,
+  "selected_source_bytes": 97326707,
+  "selection": [
+    {
+      "candidate_shards": 252,
+      "day": "2015-02-24",
+      "listing_sha256": "d04744d380b83367a577605791112498a4436afa3abe19db04e3f1debd895442",
+      "listing_url": "https://huggingface.co/api/datasets/criteo/CriteoClickLogs/tree/e11d69ae913b16cdd7387706a2133def0fdc6ced/data/day=2015-02-24?limit=1000",
+      "shards": [
+        {
+          "bytes": 48706379,
+          "path": "data/day=2015-02-24/part-02591-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+          "row_seed_sha256": "9e87b8bce5af32c4f20edb7fac58035eb3d52b39d26c349a4a603534556004c5",
+          "rows_to_select": 50000,
+          "sha256": "197a260978f7eb79c71f4d1205db0d1b0ec2e845efde6be454c649f462c02f94"
+        },
+        {
+          "bytes": 48620328,
+          "path": "data/day=2015-02-24/part-06123-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+          "row_seed_sha256": "0338d8f0065458f8865ddaab0fcd5db084b7cb7ce569b7cd5abc5036823e0f4a",
+          "rows_to_select": 50000,
+          "sha256": "fbd9eefae5fed7ebb98838c5a2df9d107043b9627b81ee49c19583305bbd6192"
+        }
+      ]
+    }
+  ],
+  "selection_rule": "Per label select two paths by ascending SHA256 UTF-8 seed:source-path, then path as deterministic tie-break. Row seed is SHA256 UTF-8 rows:seed:source-path; existing Python-random-sample-sorted-v1 sampler selects 50000 distinct indices per named shard. No label-driven replacement.",
+  "source": "https://huggingface.co/datasets/criteo/CriteoClickLogs",
+  "status": "predeclared_not_acquired_or_evaluated"
+}
