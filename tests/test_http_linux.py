@@ -1,7 +1,9 @@
 """Linux reference controls with fakes; these are not serving measurements."""
 
 import importlib.util
+import io
 import json
+import threading
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,6 +13,19 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("http_linux", ROOT / "scripts/run-http-linux.py")
 runner = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(runner)
+
+# Exact first line captured from the six-second sleep-only Docker observation.
+OBSERVED_ID = "9a53186cf4949e54be151bf18d9d04216506085a35333dffc85ea16b607d83c5"
+OBSERVED_STATS = (
+    b'\x1b[H{"BlockIO":"8.19kB / 0B","CPUPerc":"0.00%","Container":"'
+    + OBSERVED_ID.encode()
+    + b'","ID":"9a53186cf494","MemPerc":"2.40%","MemUsage":"6.133MiB / 256MiB",'
+    b'"Name":"ctr-stats-diagnosis-123d09bd202b","NetIO":"0B / 0B","PIDs":"1"}\x1b[K\n'
+)
+NORMAL_STOP_LOGS = (
+    "INFO:     Shutting down\nINFO:     Waiting for application shutdown.\n"
+    "INFO:     Application shutdown complete.\nINFO:     Finished server process [7]\n"
+)
 
 
 def inspection(root):
@@ -61,6 +76,31 @@ def summary():
 
 
 class LinuxHttpContractTests(unittest.TestCase):
+    def test_actual_sigterm_shutdown_requires_post_stop_lifecycle_logs(self):
+        current = inspection(ROOT)
+        stopped = json.loads(json.dumps(current))
+        stopped["State"].update(Running=False, ExitCode=143)
+        stopped["NetworkSettings"]["Ports"] = {}
+        state = {"stopped": False}
+
+        def command(*args, **_kwargs):
+            if args[0] == "inspect":
+                return json.dumps([stopped if state["stopped"] else current])
+            if args[0] == "stop":
+                state["stopped"] = True
+            if args[0] == "logs":
+                return NORMAL_STOP_LOGS if state["stopped"] else "server still running"
+            return ""
+
+        docker = Mock()
+        docker.call.side_effect = command
+        outcome = runner.stop_container(
+            docker, "b" * 64, ROOT, "sha256:" + "a" * 64, "owned", "token"
+        )
+        self.assertEqual(outcome[1], [])
+        self.assertTrue(outcome[2]["normal_shutdown"])
+        self.assertEqual(outcome[2]["exit_code"], 143)
+
     def test_structured_command_pins_local_image_and_has_no_global_operations(self):
         command = runner.create_command(
             ROOT,
@@ -119,6 +159,7 @@ class LinuxHttpContractTests(unittest.TestCase):
             server_allowed="2",
             python="3.12.7",
             server_ppid=1,
+            server_pid=7,
             server_has_epoll_fd=True,
             probe_default_selector="EpollSelector",
             native_environment=dict.fromkeys((*runner.THREADS, "WEB_CONCURRENCY"), "1"),
@@ -196,15 +237,16 @@ class LinuxHttpContractTests(unittest.TestCase):
         docker = Mock()
         docker.call.side_effect = [
             json.dumps([current]),
-            RuntimeError("capture failed"),
             "owned",
             json.dumps([stopped]),
+            RuntimeError("capture failed"),
         ]
-        receipt, errors = runner.stop_container(
+        receipt, errors, proof = runner.stop_container(
             docker, "b" * 64, ROOT, "sha256:" + "a" * 64, "owned", "token"
         )
         self.assertFalse(receipt["State"]["Running"])
-        self.assertEqual(errors, ["log capture: capture failed"])
+        self.assertIn("post-stop log capture: capture failed", errors)
+        self.assertFalse(proof["normal_shutdown"])
         self.assertIn(
             unittest.mock.call("stop", "--time", "10", "b" * 64, timeout=20),
             docker.call.call_args_list,
@@ -224,7 +266,7 @@ class LinuxHttpContractTests(unittest.TestCase):
                     }[mismatch]
                 docker = Mock()
                 docker.call.return_value = json.dumps([foreign])
-                receipt, errors = runner.stop_container(
+                receipt, errors, _proof = runner.stop_container(
                     docker, "b" * 64, ROOT, "sha256:" + "a" * 64, "owned", "token"
                 )
                 self.assertIsNone(receipt)
@@ -238,8 +280,13 @@ class LinuxHttpContractTests(unittest.TestCase):
         stopped["State"]["Running"] = False
         stopped["NetworkSettings"]["Ports"] = {}
         docker = Mock()
-        docker.call.side_effect = [json.dumps([current]), "logs", "owned", json.dumps([stopped])]
-        receipt, errors = runner.stop_container(
+        docker.call.side_effect = [
+            json.dumps([current]),
+            "owned",
+            json.dumps([stopped]),
+            NORMAL_STOP_LOGS,
+        ]
+        receipt, errors, _proof = runner.stop_container(
             docker, "b" * 64, ROOT, "sha256:" + "a" * 64, "owned", "token"
         )
         self.assertIn(
@@ -331,6 +378,7 @@ class LinuxHttpLifecycleTests(unittest.TestCase):
                         server_allowed="2",
                         python="3.12.7",
                         server_ppid=1,
+                        server_pid=7,
                         server_has_epoll_fd=True,
                         probe_default_selector="EpollSelector",
                         native_environment=dict.fromkeys((*runner.THREADS, "WEB_CONCURRENCY"), "1"),
@@ -344,6 +392,8 @@ class LinuxHttpLifecycleTests(unittest.TestCase):
                 self.stopped = True
                 state["State"]["Running"] = False
                 state["NetworkSettings"]["Ports"] = {}
+            if args[0] == "logs":
+                return NORMAL_STOP_LOGS if self.stopped else "server still running"
             return ""
 
         docker = Mock()
@@ -453,6 +503,66 @@ class LinuxHttpLifecycleTests(unittest.TestCase):
         self.assertIn("resources/isolation differ", result["error"]["error"])
         self.assertTrue(any("pre-stop profile" in e for e in result["cleanup_errors"]))
         self.assertTrue(any("post-stop profile" in e for e in result["cleanup_errors"]))
+
+
+class DockerStatsFramingTests(unittest.TestCase):
+    def test_observed_docker_terminal_framing_and_control_only_lines(self):
+        frame = runner.parse_stats_frame(OBSERVED_STATS, OBSERVED_ID)
+        self.assertEqual(frame["ID"], OBSERVED_ID[:12])
+        self.assertIsNone(runner.parse_stats_frame(b"\x1b[K\n", OBSERVED_ID))
+        self.assertIsNone(runner.parse_stats_frame(b"\x1b[J\x1b[H \n", OBSERVED_ID))
+
+    def test_unknown_control_nonjson_or_wrong_actor_is_never_stripped_into_validity(self):
+        for raw in (
+            b"\x1b[31m" + OBSERVED_STATS,
+            b"not JSON\n",
+            OBSERVED_STATS.replace(OBSERVED_ID.encode(), b"c" * 64),
+        ):
+            with self.subTest(raw=raw[:20]), self.assertRaises(ValueError):
+                runner.parse_stats_frame(raw, OBSERVED_ID)
+
+    def test_reader_retains_exact_bytes_and_error_diagnostics(self):
+        for raw, valid in ((OBSERVED_STATS + b"\x1b[K\n", True), (b"not JSON\n", False)):
+            with self.subTest(valid=valid), TemporaryDirectory() as temporary:
+                observer = object.__new__(runner.Stats)
+                observer.output, observer.container = Path(temporary), OBSERVED_ID
+                observer.latest, observer.error, observer.lock = None, None, threading.Lock()
+                observer.process = Mock(stdout=io.BytesIO(raw))
+                observer._read()
+                self.assertEqual((observer.output / "stats.stdout.bin").read_bytes(), raw)
+                if valid:
+                    self.assertIsNone(observer.error)
+                    self.assertIsNotNone(observer.latest)
+                else:
+                    diagnostic = json.loads((observer.output / "stats-error.json").read_bytes())
+                    self.assertEqual(diagnostic["bad_line_hex"], raw.hex())
+                    self.assertEqual(diagnostic["exception_type"], "JSONDecodeError")
+                    self.assertIsNotNone(observer.error)
+
+
+class ShutdownProofTests(unittest.TestCase):
+    def test_only_zero_or_sigterm_with_complete_matching_lifecycle_is_normal(self):
+        for code in (0, 143):
+            stopped = inspection(ROOT)
+            stopped["State"].update(Running=False, ExitCode=code)
+            self.assertTrue(
+                runner.assess_shutdown(stopped, NORMAL_STOP_LOGS, server_pid=7)["normal_shutdown"]
+            )
+        variants = (
+            (137, False, NORMAL_STOP_LOGS, 7),
+            (143, True, NORMAL_STOP_LOGS, 7),
+            (143, False, None, 7),
+            (143, False, "Application shutdown complete.", 7),
+            (143, False, NORMAL_STOP_LOGS + "timeout graceful shutdown exceeded", 7),
+            (143, False, NORMAL_STOP_LOGS, 8),
+        )
+        for code, oom, logs, pid in variants:
+            with self.subTest(code=code, oom=oom, logs=logs, pid=pid):
+                stopped = inspection(ROOT)
+                stopped["State"].update(Running=False, ExitCode=code, OOMKilled=oom)
+                self.assertFalse(
+                    runner.assess_shutdown(stopped, logs, server_pid=pid)["normal_shutdown"]
+                )
 
 
 if __name__ == "__main__":

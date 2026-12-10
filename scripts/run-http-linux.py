@@ -213,6 +213,8 @@ def verify_runtime(value):
     )
     require(
         value.get("server_ppid") == 1
+        and type(value.get("server_pid")) is int
+        and value["server_pid"] > 1
         and value.get("server_has_epoll_fd") is True
         and value.get("probe_default_selector") == "EpollSelector",
         "actual main process/Epoll evidence is missing",
@@ -302,7 +304,7 @@ class Docker:
     def __init__(self, output):
         self.output, self.index = output, 0
 
-    def call(self, *args, timeout=15):
+    def call(self, *args, timeout=15, combined=False):
         self.index += 1
         result = subprocess.run(
             ["docker", *args], capture_output=True, timeout=timeout, check=False
@@ -318,10 +320,46 @@ class Docker:
             },
         )
         require(result.returncode == 0, "owned Docker command failed")
-        return result.stdout.decode("utf-8").strip()
+        payload = result.stdout + (b"\n" + result.stderr if combined else b"")
+        return payload.decode("utf-8").strip()
 
 
-def stop_container(docker, container, root, image_id, name, owner):
+def assess_shutdown(stopped, logs, *, server_pid=None):
+    """SIGTERM exit 143 is normal only with positive lifecycle completion proof."""
+    state = stopped.get("State", {}) if stopped else {}
+    text = logs if isinstance(logs, str) else ""
+    finished = re.findall(r"Finished server process \[(\d+)\]", text)
+    pid = int(finished[0]) if len(finished) == 1 else None
+    proof = {
+        "exit_code": state.get("ExitCode"),
+        "stopped": state.get("Running") is False,
+        "oom_killed": state.get("OOMKilled"),
+        "logs_after_stop": logs is not None,
+        "application_shutdown_complete": "Application shutdown complete." in text,
+        "server_finished": pid is not None
+        and pid > 1
+        and (server_pid is None or pid == server_pid),
+        "finished_server_pid": pid,
+        "expected_server_pid": server_pid,
+        "grace_timeout_exceeded": "timeout graceful shutdown exceeded" in text.casefold(),
+        "post_stop_logs_sha256": hashlib.sha256(text.encode()).hexdigest()
+        if logs is not None
+        else None,
+    }
+    proof["normal_shutdown"] = (
+        proof["stopped"]
+        and proof["oom_killed"] is False
+        and type(proof["exit_code"]) is int
+        and proof["exit_code"] in (0, 143)
+        and proof["logs_after_stop"]
+        and proof["application_shutdown_complete"]
+        and proof["server_finished"]
+        and not proof["grace_timeout_exceeded"]
+    )
+    return proof
+
+
+def stop_container(docker, container, root, image_id, name, owner, *, server_pid=None):
     """Profile or log errors must never skip shutdown of a proven owned actor."""
     errors, stopped = [], None
     try:
@@ -330,7 +368,7 @@ def stop_container(docker, container, root, image_id, name, owner):
         require(container in (name, current["Id"]), "inspected container ID differs")
         owned_id = current["Id"]
     except Exception as problem:
-        return None, ["ownership inspection: " + str(problem)]
+        return None, ["ownership inspection: " + str(problem)], assess_shutdown(None, None)
     try:
         verify_container(current, root, image_id, name, owner, running=current["State"]["Running"])
     except Exception as problem:
@@ -338,10 +376,6 @@ def stop_container(docker, container, root, image_id, name, owner):
     was_running = current.get("State", {}).get("Running")
     if was_running is False:
         errors.append("owned server exited before requested shutdown")
-    try:
-        docker.call("logs", "--tail", "1000", owned_id)
-    except Exception as problem:
-        errors.append("log capture: " + str(problem))
     try:
         if was_running is not False:
             docker.call("stop", "--time", "10", owned_id, timeout=20)
@@ -352,13 +386,47 @@ def stop_container(docker, container, root, image_id, name, owner):
             verify_container(stopped, root, image_id, name, owner, running=False)
         except Exception as problem:
             errors.append("post-stop profile: " + str(problem))
-        require(
-            stopped["State"]["ExitCode"] == 0 and not stopped["State"]["OOMKilled"],
-            "owned server did not close cleanly",
-        )
     except Exception as problem:
         errors.append("shutdown: " + str(problem))
-    return stopped, errors
+    logs = None
+    try:
+        logs = docker.call("logs", "--tail", "1000", owned_id, combined=True)
+    except Exception as problem:
+        errors.append("post-stop log capture: " + str(problem))
+    proof = assess_shutdown(stopped, logs, server_pid=server_pid)
+    if not proof["normal_shutdown"]:
+        errors.append("shutdown lifecycle proof incomplete or abnormal")
+    return stopped, errors, proof
+
+
+def parse_stats_frame(raw, container):
+    """Remove only observed Docker clear/home controls surrounding a JSON frame."""
+    require(isinstance(raw, bytes) and len(raw) <= 8192, "stats frame exceeds bound")
+    payload = raw.strip()
+    controls = (b"\x1b[H", b"\x1b[J", b"\x1b[K")
+    while any(payload.startswith(token) for token in controls):
+        payload = payload[3:].lstrip()
+    while any(payload.endswith(token) for token in controls):
+        payload = payload[:-3].rstrip()
+    if not payload:
+        return None
+    require(b"\x1b" not in payload, "unknown or embedded terminal control in stats frame")
+    frame = json.loads(payload)
+    require(isinstance(frame, dict), "stats frame is not an object")
+    actors = [frame[key] for key in ("ID", "Container") if key in frame]
+    require(
+        actors
+        and all(
+            isinstance(actor, str) and len(actor) >= 12 and container.startswith(actor)
+            for actor in actors
+        )
+        and all(
+            isinstance(frame.get(key), str) and frame[key]
+            for key in ("CPUPerc", "MemUsage", "PIDs")
+        ),
+        "Docker stats actor/fields differ",
+    )
+    return frame
 
 
 class Stats:
@@ -372,9 +440,6 @@ class Stats:
             ["docker", "stats", "--format", "{{json .}}", container],
             stdout=subprocess.PIPE,
             stderr=self.stderr,
-            text=True,
-            encoding="utf-8",
-            bufsize=1,
         )
         try:
             self.identity = {
@@ -390,31 +455,46 @@ class Stats:
         self.thread.start()
 
     def _read(self):
+        line = b""
         try:
-            for line in self.process.stdout:
-                require(len(line) <= 8192, "stats frame exceeds bound")
-                frame = json.loads(line)
-                actor = frame.get("ID", frame.get("Container", ""))
-                require(
-                    len(actor) >= 12
-                    and self.container.startswith(actor)
-                    and all(
-                        isinstance(frame.get(key), str) and frame[key]
-                        for key in ("CPUPerc", "MemUsage", "PIDs")
-                    ),
-                    "Docker stats actor/fields differ",
-                )
-                row = {"qpc_ns": time.perf_counter_ns(), "utc_ns": time.time_ns(), "stats": frame}
-                append(self.output / "container-resources.jsonl", row)
-                with self.lock:
-                    self.latest = row
+            with (self.output / "stats.stdout.bin").open("xb") as raw_stream:
+                while line := self.process.stdout.readline(8193):
+                    require(
+                        raw_stream.tell() + len(line) <= MAX_RESOURCE, "raw stats bound exceeded"
+                    )
+                    raw_stream.write(line)
+                    raw_stream.flush()
+                    frame = parse_stats_frame(line, self.container)
+                    if frame is not None:
+                        row = {
+                            "qpc_ns": time.perf_counter_ns(),
+                            "utc_ns": time.time_ns(),
+                            "stats": frame,
+                        }
+                        append(self.output / "container-resources.jsonl", row)
+                        with self.lock:
+                            self.latest = row
         except Exception as error:
-            self.error = str(error)
+            self.error = f"{type(error).__name__}: {error}"
+            try:
+                save(
+                    self.output / "stats-error.json",
+                    {
+                        "exception_type": type(error).__name__,
+                        "error": str(error)[:2048],
+                        "bad_line_hex": line[:8193].hex(),
+                    },
+                )
+            except Exception as report_error:
+                self.error += f"; error receipt failed: {type(report_error).__name__}"
 
     def sample(self):
         with self.lock:
             row = self.latest
-        require(self.error is None and self.process.poll() is None, "stats observer failed")
+        require(
+            self.error is None and self.process.poll() is None,
+            "stats observer failed: " + (self.error or f"actor exit={self.process.poll()}"),
+        )
         require(
             row is not None and 0 <= (time.perf_counter_ns() - row["qpc_ns"]) / 1e9 <= 3,
             "container stats missing/stale",
@@ -653,7 +733,7 @@ def run_cell(
     original = psutil.Process().cpu_affinity()
     created = False
     container_id, image_id, stats, error, gate, stopped = None, None, None, None, None, None
-    summary_sha, seals_sha, restored = None, None, False
+    summary_sha, seals_sha, restored, server_pid, shutdown_proof = None, None, False, None, None
     cleanup_errors = []
     try:
         require({0, 2} <= set(original), "parent CPU pair outside inherited allowance")
@@ -753,6 +833,7 @@ def run_cell(
         )
         require(proof["files"] == linux_files, "actual bound source/model bytes differ")
         save(output / "runtime.json", proof)
+        server_pid = proof["server_pid"]
         require(time.monotonic() < startup_deadline, "Linux server startup deadline exceeded")
         stats = Stats(output, container_id)
         until = time.monotonic() + 10
@@ -778,8 +859,8 @@ def run_cell(
             except Exception as problem:
                 cleanup_errors.append("stats: " + str(problem))
         if created:
-            stopped, failures = stop_container(
-                docker, container_id or name, ROOT, image_id, name, owner
+            stopped, failures, shutdown_proof = stop_container(
+                docker, container_id or name, ROOT, image_id, name, owner, server_pid=server_pid
             )
             cleanup_errors.extend(failures)
             if stopped is not None:
@@ -814,6 +895,7 @@ def run_cell(
         "parent_affinity_restored": restored,
         "input_seals_sha256": seals_sha,
         "summary_sha256": summary_sha,
+        "shutdown_proof": shutdown_proof,
         "source_sha256": SOURCE_SHA,
         "scope": "separate Linux deployment cell; not Windows repair, maximum capacity or causal isolation",
     }

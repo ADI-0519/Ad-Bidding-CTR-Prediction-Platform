@@ -1,0 +1,452 @@
+{
+  "ancestor_plan_sha256": "56035bc9d92505386e947a072996f86b95f2e5c0c8527dec20a665c9603ad502",
+  "audit_errors": [],
+  "barrier_receipt": {
+    "acknowledgements": {
+      "budget_study": {
+        "background_jobs": false,
+        "no_further_tools_until_release": true,
+        "tool_commands_finished": true
+      },
+      "http_failure": {
+        "background_jobs": false,
+        "no_further_tools_until_release": true,
+        "tool_commands_finished": true
+      },
+      "serving_review": {
+        "background_jobs": false,
+        "no_further_tools_until_release": true,
+        "tool_commands_finished": true
+      }
+    },
+    "all_agents_paused": true,
+    "controller_metadata_monitoring_permitted": true,
+    "host_exclusive": false,
+    "plan_sha256": "56035bc9d92505386e947a072996f86b95f2e5c0c8527dec20a665c9603ad502",
+    "recorded_utc_ns": 1796945362635579300
+  },
+  "cells": [
+    {
+      "case_id": "budget400_sigmoid",
+      "container_closed": true,
+      "container_stats": {
+        "available": false,
+        "samples": 0
+      },
+      "counts": null,
+      "errors": [
+        "HTTP summary is missing",
+        "source/container normal closure is not established",
+        "one-cell cleanup/restoration failed"
+      ],
+      "index": 0,
+      "integrity_valid": false,
+      "kind": "pilot",
+      "latency": null,
+      "measure": 5,
+      "output": "cells/00-pilot-budget400_sigmoid",
+      "rate": 20,
+      "resources": {
+        "available": false,
+        "samples": 0
+      },
+      "result": {
+        "cleanup_errors": [
+          "stats: stats observer ended or failed before requested close",
+          "shutdown: owned server did not close cleanly"
+        ],
+        "container_id": "46d5fead675a3d5bbcdc3ccb57ea4aa23d018d32cdf1d81904155b830b44f7de",
+        "container_retained": true,
+        "error": {
+          "error": "stats observer failed",
+          "type": "ValueError"
+        },
+        "gates": null,
+        "image_id": "sha256:cf74ac6620c19d105be5db3fef4ff1db05750693f6f0527edebf04222091c725",
+        "input_seals_sha256": "257496e1fc37d44c419c159489351fcd348f090908d9f64fc38fa929571b82d3",
+        "integrity_valid": false,
+        "parent_affinity_restored": true,
+        "scope": "separate Linux deployment cell; not Windows repair, maximum capacity or causal isolation",
+        "source_sha256": "d2a8e2cb92d16852909ece3e329a242dafac922bde4fc16af35ac80f65a52c80",
+        "summary_sha256": null
+      },
+      "slo_pass": null,
+      "source_stop": null,
+      "state": "failed",
+      "warmup": 2
+    },
+    {
+      "case_id": "budget100_sigmoid",
+      "counts": null,
+      "index": 1,
+      "integrity_valid": null,
+      "kind": "paired",
+      "latency": null,
+      "measure": 60,
+      "output": "cells/01-paired-budget100_sigmoid",
+      "rate": 500,
+      "repeat": 0,
+      "slo_pass": null,
+      "state": "unstarted_or_unknown",
+      "warmup": 20
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "counts": null,
+      "index": 2,
+      "integrity_valid": null,
+      "kind": "paired",
+      "latency": null,
+      "measure": 60,
+      "output": "cells/02-paired-budget400_sigmoid",
+      "rate": 500,
+      "repeat": 0,
+      "slo_pass": null,
+      "state": "unstarted_or_unknown",
+      "warmup": 20
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "counts": null,
+      "index": 3,
+      "integrity_valid": null,
+      "kind": "paired",
+      "latency": null,
+      "measure": 60,
+      "output": "cells/03-paired-budget400_sigmoid",
+      "rate": 500,
+      "repeat": 1,
+      "slo_pass": null,
+      "state": "unstarted_or_unknown",
+      "warmup": 20
+    },
+    {
+      "case_id": "budget100_sigmoid",
+      "counts": null,
+      "index": 4,
+      "integrity_valid": null,
+      "kind": "paired",
+      "latency": null,
+      "measure": 60,
+      "output": "cells/04-paired-budget100_sigmoid",
+      "rate": 500,
+      "repeat": 1,
+      "slo_pass": null,
+      "state": "unstarted_or_unknown",
+      "warmup": 20
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "counts": null,
+      "index": 5,
+      "integrity_valid": null,
+      "kind": "paired",
+      "latency": null,
+      "measure": 60,
+      "output": "cells/05-paired-budget400_sigmoid",
+      "rate": 500,
+      "repeat": 2,
+      "slo_pass": null,
+      "state": "unstarted_or_unknown",
+      "warmup": 20
+    },
+    {
+      "case_id": "budget100_sigmoid",
+      "counts": null,
+      "index": 6,
+      "integrity_valid": null,
+      "kind": "paired",
+      "latency": null,
+      "measure": 60,
+      "output": "cells/06-paired-budget100_sigmoid",
+      "rate": 500,
+      "repeat": 2,
+      "slo_pass": null,
+      "state": "unstarted_or_unknown",
+      "warmup": 20
+    },
+    {
+      "case_id": "budget100_sigmoid",
+      "counts": null,
+      "index": 7,
+      "integrity_valid": null,
+      "kind": "paired",
+      "latency": null,
+      "measure": 60,
+      "output": "cells/07-paired-budget100_sigmoid",
+      "rate": 500,
+      "repeat": 3,
+      "slo_pass": null,
+      "state": "unstarted_or_unknown",
+      "warmup": 20
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "counts": null,
+      "index": 8,
+      "integrity_valid": null,
+      "kind": "paired",
+      "latency": null,
+      "measure": 60,
+      "output": "cells/08-paired-budget400_sigmoid",
+      "rate": 500,
+      "repeat": 3,
+      "slo_pass": null,
+      "state": "unstarted_or_unknown",
+      "warmup": 20
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "counts": null,
+      "index": 9,
+      "integrity_valid": null,
+      "kind": "soak",
+      "latency": null,
+      "measure": 600,
+      "only_if": "pilot and all8pairedcells pass integrity and SLO",
+      "output": "cells/09-soak-budget400_sigmoid",
+      "rate": 500,
+      "slo_pass": null,
+      "state": "unstarted_or_unknown",
+      "warmup": 20
+    }
+  ],
+  "format_version": 1,
+  "generation": "failed_preflight_v1",
+  "k6_prediction_load_started": false,
+  "model_binding_before_confirmation": true,
+  "model_ids": {
+    "budget100_sigmoid": "0add89644654c9c8fd018ac9be9df17b5723bafef609b421ec3ea6c8681894fa",
+    "budget400_sigmoid": "2e3a933e82998508551dd7ff282fb7dec90eb11e776c25f46a665d6186751ced"
+  },
+  "paired_descriptive_effects": [
+    {
+      "both_integrity_valid": false,
+      "p99_difference_ms_100_minus_400": null,
+      "p99_ratio_100_over_400": null,
+      "repeat": 0,
+      "useful_fraction_difference": null
+    },
+    {
+      "both_integrity_valid": false,
+      "p99_difference_ms_100_minus_400": null,
+      "p99_ratio_100_over_400": null,
+      "repeat": 1,
+      "useful_fraction_difference": null
+    },
+    {
+      "both_integrity_valid": false,
+      "p99_difference_ms_100_minus_400": null,
+      "p99_ratio_100_over_400": null,
+      "repeat": 2,
+      "useful_fraction_difference": null
+    },
+    {
+      "both_integrity_valid": false,
+      "p99_difference_ms_100_minus_400": null,
+      "p99_ratio_100_over_400": null,
+      "repeat": 3,
+      "useful_fraction_difference": null
+    }
+  ],
+  "physical_isolation_proven": false,
+  "plan_sha256": "56035bc9d92505386e947a072996f86b95f2e5c0c8527dec20a665c9603ad502",
+  "project_work_barrier_asserted": true,
+  "receipt_seals": {
+    "artifacts/http-linux-budget-execution-v1/plan.json": {
+      "bytes": 22231,
+      "sha256": "56035bc9d92505386e947a072996f86b95f2e5c0c8527dec20a665c9603ad502"
+    },
+    "artifacts/http-linux-budget-execution-v1/prepare-complete.json": {
+      "bytes": 119,
+      "sha256": "ddaab0d3bd6b9e65a09d8384307f6696cc868623e041be7244653f52123d7b13"
+    },
+    "artifacts/http-linux-budget-study-v1/barrier.json": {
+      "bytes": 598,
+      "sha256": "b244921b2d88d901bc9ab28e2f475f9420d0ef576fd2082c303d3bac0f90a6e8"
+    },
+    "artifacts/http-linux-budget-study-v1/cells/00-pilot-budget400_sigmoid/container-stop.json": {
+      "bytes": 5613,
+      "sha256": "b430a0828d986ccc66647f6698e08aa06100ec5418dccbacb1f3f7ecc4f1153a"
+    },
+    "artifacts/http-linux-budget-study-v1/cells/00-pilot-budget400_sigmoid/result.json": {
+      "bytes": 774,
+      "sha256": "7e70f189cf1622efcde191c0e744d5ac06be85b841b13f6849bbec81fe3340e1"
+    },
+    "artifacts/http-linux-budget-study-v1/slot-00.json": {
+      "bytes": 1016,
+      "sha256": "bbaa6bbcb32c35d287f1e5bdcd2b8e7881aad13ab0ac63fe9bcdbbe45d20485d"
+    },
+    "artifacts/http-linux-budget-study-v1/study-status.json": {
+      "bytes": 4141,
+      "sha256": "82b01641828b11c9415ec5e27d10b360cb2a888d4731b1406d1401ff77bbcb6c"
+    }
+  },
+  "resource_scope": "Docker Linux cpuset and Windows CPU indices are not proven physically disjoint. Quotas are ceilings, not exclusive physical reservations; Docker Desktop/host ancestors may impose other limits. CLI stats receive times are not kernel sample times.",
+  "scope": "Prospective Linux serving of independently tune-selected budget100/budget400 sigmoid models; artifact identities bound after development and before timing; never selected by confirmation outcomes.",
+  "status": {
+    "barrier": {
+      "acknowledgements": {
+        "budget_study": {
+          "background_jobs": false,
+          "no_further_tools_until_release": true,
+          "tool_commands_finished": true
+        },
+        "http_failure": {
+          "background_jobs": false,
+          "no_further_tools_until_release": true,
+          "tool_commands_finished": true
+        },
+        "serving_review": {
+          "background_jobs": false,
+          "no_further_tools_until_release": true,
+          "tool_commands_finished": true
+        }
+      },
+      "all_agents_paused": true,
+      "controller_metadata_monitoring_permitted": true,
+      "host_exclusive": false,
+      "plan_sha256": "56035bc9d92505386e947a072996f86b95f2e5c0c8527dec20a665c9603ad502",
+      "recorded_utc_ns": 1796945362635579300
+    },
+    "execution_closed": true,
+    "full_profile_pass": false,
+    "paired_complete": false,
+    "plan_sha256": "56035bc9d92505386e947a072996f86b95f2e5c0c8527dec20a665c9603ad502",
+    "results": [
+      {
+        "case_id": "budget400_sigmoid",
+        "cell_result": {
+          "cleanup_errors": [
+            "stats: stats observer ended or failed before requested close",
+            "shutdown: owned server did not close cleanly"
+          ],
+          "container_id": "46d5fead675a3d5bbcdc3ccb57ea4aa23d018d32cdf1d81904155b830b44f7de",
+          "container_retained": true,
+          "error": {
+            "error": "stats observer failed",
+            "type": "ValueError"
+          },
+          "gates": null,
+          "image_id": "sha256:cf74ac6620c19d105be5db3fef4ff1db05750693f6f0527edebf04222091c725",
+          "input_seals_sha256": "257496e1fc37d44c419c159489351fcd348f090908d9f64fc38fa929571b82d3",
+          "integrity_valid": false,
+          "parent_affinity_restored": true,
+          "scope": "separate Linux deployment cell; not Windows repair, maximum capacity or causal isolation",
+          "source_sha256": "d2a8e2cb92d16852909ece3e329a242dafac922bde4fc16af35ac80f65a52c80",
+          "summary_sha256": null
+        },
+        "error": null,
+        "index": 0,
+        "integrity_valid": false,
+        "kind": "pilot",
+        "measure": 5,
+        "output": "cells/00-pilot-budget400_sigmoid",
+        "rate": 20,
+        "slo_pass": false,
+        "state": "failed",
+        "warmup": 2
+      }
+    ],
+    "scope": "Prospective Linux serving of independently tune-selected budget100/budget400 sigmoid models; artifact identities bound after development and before timing; never selected by confirmation outcomes.",
+    "stage_seals": {
+      "artifacts/budget-study-v1/confirmation/complete.json": "cbcb60eec1ee37ab229e573a62209b947e664b3570f2f107394b909ef25235b7",
+      "artifacts/budget-study-v1/confirmation/report.json": "254af561ed817cf751df7e3e7b77d271fddd754b2e8f5f843c2a1619469cb489",
+      "artifacts/budget-study-v1/efficiency/plan.json": "85c3af6a0e6e44a731e2bb0b7c2a6a1c38edcf57beb2220f654f739c60cc02ed",
+      "artifacts/budget-study-v1/efficiency/report.json": "64cbff42d01ea1d3c6d6cce9752f6b9ee94c7c9b333f9d8115a323af8e016109"
+    },
+    "stop_reason": "first cell integrity/resource/source/closure failure",
+    "unstarted": [
+      {
+        "case_id": "budget100_sigmoid",
+        "index": 1,
+        "kind": "paired",
+        "measure": 60,
+        "output": "cells/01-paired-budget100_sigmoid",
+        "rate": 500,
+        "repeat": 0,
+        "warmup": 20
+      },
+      {
+        "case_id": "budget400_sigmoid",
+        "index": 2,
+        "kind": "paired",
+        "measure": 60,
+        "output": "cells/02-paired-budget400_sigmoid",
+        "rate": 500,
+        "repeat": 0,
+        "warmup": 20
+      },
+      {
+        "case_id": "budget400_sigmoid",
+        "index": 3,
+        "kind": "paired",
+        "measure": 60,
+        "output": "cells/03-paired-budget400_sigmoid",
+        "rate": 500,
+        "repeat": 1,
+        "warmup": 20
+      },
+      {
+        "case_id": "budget100_sigmoid",
+        "index": 4,
+        "kind": "paired",
+        "measure": 60,
+        "output": "cells/04-paired-budget100_sigmoid",
+        "rate": 500,
+        "repeat": 1,
+        "warmup": 20
+      },
+      {
+        "case_id": "budget400_sigmoid",
+        "index": 5,
+        "kind": "paired",
+        "measure": 60,
+        "output": "cells/05-paired-budget400_sigmoid",
+        "rate": 500,
+        "repeat": 2,
+        "warmup": 20
+      },
+      {
+        "case_id": "budget100_sigmoid",
+        "index": 6,
+        "kind": "paired",
+        "measure": 60,
+        "output": "cells/06-paired-budget100_sigmoid",
+        "rate": 500,
+        "repeat": 2,
+        "warmup": 20
+      },
+      {
+        "case_id": "budget100_sigmoid",
+        "index": 7,
+        "kind": "paired",
+        "measure": 60,
+        "output": "cells/07-paired-budget100_sigmoid",
+        "rate": 500,
+        "repeat": 3,
+        "warmup": 20
+      },
+      {
+        "case_id": "budget400_sigmoid",
+        "index": 8,
+        "kind": "paired",
+        "measure": 60,
+        "output": "cells/08-paired-budget400_sigmoid",
+        "rate": 500,
+        "repeat": 3,
+        "warmup": 20
+      },
+      {
+        "case_id": "budget400_sigmoid",
+        "index": 9,
+        "kind": "soak",
+        "measure": 600,
+        "only_if": "pilot and all8pairedcells pass integrity and SLO",
+        "output": "cells/09-soak-budget400_sigmoid",
+        "rate": 500,
+        "warmup": 20
+      }
+    ]
+  }
+}
