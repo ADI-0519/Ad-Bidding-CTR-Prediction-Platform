@@ -1,27 +1,33 @@
 ﻿# Ad Bidding & CTR Prediction Platform
 
-A reproducible CPU CTR modelling and serving project using **Kafka, XGBoost, logistic regression and FastAPI**, with bounded inference and simulated value-based bidding.
+A reproducible study of **CTR calibration and CPU inference cost**, backed by a
+**Kafka, XGBoost, logistic regression and FastAPI** serving platform with bounded
+inference and simulated value-based bidding.
 
 ## Results at a glance
 
 | Experiment | Observed result | Scope |
 |---|---|---|
+| Frozen-base recalibration study | **500,000 fresh records**, six matched-budget fits, seven candidates; preselected pooled beta confirmation log loss **0.137078**, versus raw **0.137124** on 300,000 untouched records | Small primary improvement with a conditional six-shard interval; selected Brier worsened slightly, and historical/recent alternatives had lower test loss. [All results and limitations](docs/results/CALIBRATION_STUDY.md). |
+| Matched inference-cost component | Nine fixed case/predictor identities, five blocks at batches one/64; **180,000 measured calls** | Separate exploratory CPU-0 encoded-inference component after CPU-8 setup rejection. Excludes transforms, HTTP/Kafka and deadlines; not cost-equivalence or a complete model-size/serving frontier. [Quality–compute study](docs/results/CALIBRATION_STUDY.md). |
 | Expanded ML evaluation | 800k records, 15 development trials, one 300k-record future test; LR/raw/calibrated XGBoost log loss **0.131414 / 0.131058 / 0.131073** | Conditional shard intervals include zero; calibration effects vary by day. [Full report](docs/results/EXPANDED_ML.md). |
 | Selected 400-tree instrumented diagnostic | **300,000 measured requests**, all sent, acknowledged and scored within deadline; **22.944 ms p99**, **100% deadline success** | One two-minute diagnostic at 2,500 offered/s, not sustained confirmation or a paired speedup. Earlier failures remain; their cause is unresolved. [Frozen protocol and result](docs/specs/058-instrumented-coupled-pipeline-diagnostic.md); [runtime history](docs/results/RUNTIME_HARDENING.md). |
 | Selected-model formal study | Three control-valid W4 runs each scored **1.5 million measured requests** at 2,500 offered/s, with **58.41–64.62 ms p99** | The campaign was interrupted after 16 closed cases and includes integrity failures. Fifteen available recounts match; **no qualified full-study optimisation gain** is claimed. [Interrupted study and postmortem](docs/results/SELECTED_MODEL_ABLATION.md). |
 | Native Kafka reference | **1.5 million measured requests**, all sent, acknowledged and scored within deadline; **59.81 ms p99**, **100% deadline success**, **2,499.795 timely completions/s** in the measurement window | One ten-minute run at 2,500 offered/s with the **original 25-tree bundle**; all source/accounting/monitoring gates and an independent 5.4-million-line recount passed. [Full report](docs/results/NATIVE_REFERENCE.md). |
 
-Latest correctness validation: **635 tests, 90.83% combined line/branch coverage**,
-including all seven real-Kafka tests. The serving reports retain their separate
+Latest correctness validation: **758 tests, 90.93% combined line/branch coverage**,
+including all eight real-Kafka tests. The serving reports retain their separate
 historical executable checkpoints. Tests establish behaviour, not throughput.
 The [runtime-hardening report](docs/results/RUNTIME_HARDENING.md) records the
 closure/placement fixes, probe overhead, interrupted execution and a later audit
 writer timeout. Fault-time stack diagnostics do not fix or identify that stall;
 no complete new confirmation or qualified optimisation gain is claimed.
 
-Next research increment: [calibration quality versus serving cost](docs/specs/055-calibration-quality-efficiency-study.md),
-a prospective draft using frozen base models, matched calibration windows and
-unused source partitions. No new fitting or confirmation results are implied.
+The [calibration research extension](docs/results/CALIBRATION_STUDY.md) is now
+implemented and evaluated, with separate fit/selection/one-shot confirmation
+stages and shared numeric map deployment. The original model-search expansion,
+smaller-model frontier and a completed sustained serving comparison remain
+separate work; the component result does not certify the new bundles' throughput.
 
 The native reference uses prepared replay, queued audit capture, an
 [owned observer process](docs/RESOURCE_OBSERVER.md) and an explicit

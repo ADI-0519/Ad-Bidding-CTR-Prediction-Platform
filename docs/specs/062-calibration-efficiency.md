@@ -1,6 +1,9 @@
 # Spec 062: matched encoded-inference calibration cost component
 
-Status: implemented and focused-tested; real-data measurement not executed.
+Status: implemented and validated; the original study's CPU-eight setup was
+rejected before measurement. A [separately declared CPU-zero component](063-available-cpu-calibration-component.md)
+completed on the fitted study bundles; [results and limitations](../results/CALIBRATION_STUDY.md)
+remain distinct from the original failed combined execution.
 A component measurement is not
 HTTP/Kafka throughput, maximum serving capacity or a complete quality frontier.
 
