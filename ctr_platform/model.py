@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import shutil
+import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -14,6 +16,7 @@ from scipy.sparse import csr_matrix
 from scipy.special import expit
 
 from ctr_platform.artifacts import canonical_json, file_sha256
+from ctr_platform.calibration import CalibrationMap
 from ctr_platform.features import FeatureEncoder, FeatureRow
 from ctr_platform.telemetry import PredictionTiming
 
@@ -29,6 +32,7 @@ class ModelBundle:
     calibration_slope: float
     calibration_intercept: float
     bundle_id: str
+    calibrator: CalibrationMap | None = None
 
     @property
     def feature_schema(self) -> dict[str, str]:
@@ -66,6 +70,10 @@ class ModelBundle:
         The caller owns encoded feature-contract identity. This is not a network
         endpoint accepting arbitrary encoded requests.
         """
+        self._validate_encoded(matrix)
+        return self._score_matrix(matrix, predictor=predictor)
+
+    def _validate_encoded(self, matrix: csr_matrix) -> None:
         if (
             not isinstance(matrix, csr_matrix)
             or matrix.shape[0] < 1
@@ -74,7 +82,21 @@ class ModelBundle:
             raise ValueError("encoded rows must be nonempty CSR with the bundle feature dimension")
         if not np.isfinite(matrix.data).all():
             raise ValueError("encoded feature values must be finite")
-        return self._score_matrix(matrix, predictor=predictor)
+
+    def _margins(self, matrix: csr_matrix, predictor: str) -> np.ndarray:
+        if predictor == "logistic_regression":
+            return matrix @ self.coefficients + self.intercept
+        if predictor in ("xgboost", "xgboost_raw"):
+            return self.booster.inplace_predict(matrix, predict_type="margin")
+        raise ValueError(f"unknown predictor: {predictor!r}")
+
+    def predict_margins_encoded(self, matrix: csr_matrix) -> np.ndarray:
+        """One frozen-booster pass for offline map fitting; caller owns encoder identity."""
+        self._validate_encoded(matrix)
+        margins = np.asarray(self._margins(matrix, "xgboost_raw"), dtype=np.float64)
+        if margins.shape != (matrix.shape[0],) or not np.isfinite(margins).all():
+            raise ValueError("model produced invalid margins")
+        return margins
 
     def _score_matrix(
         self,
@@ -86,18 +108,18 @@ class ModelBundle:
         transform_finished: int = 0,
     ) -> np.ndarray:
         """The only LR/tree/calibration inference implementation."""
-        if predictor == "logistic_regression":
-            margins = matrix @ self.coefficients + self.intercept
-        elif predictor in ("xgboost", "xgboost_raw"):
-            margins = self.booster.inplace_predict(matrix, predict_type="margin")
-        else:
-            raise ValueError(f"unknown predictor: {predictor!r}")
+        margins = self._margins(matrix, predictor)
         model_finished = time.perf_counter_ns() if timing_callback is not None else 0
-        if predictor == "xgboost":
+        if predictor == "xgboost" and self.calibrator is not None:
+            probabilities = self.calibrator.predict(margins)
+        elif predictor == "xgboost":
             margins = (
                 self.calibration_slope * margins.astype(np.float64) + self.calibration_intercept
             )
-        probabilities = expit(margins)
+            probabilities = expit(margins)
+        else:
+            # Version-one artifacts keep their original raw float32 convention.
+            probabilities = expit(margins.astype(np.float64) if self.calibrator else margins)
         probabilities = np.asarray(probabilities, dtype=np.float64)
         if probabilities.shape != (matrix.shape[0],) or not np.isfinite(probabilities).all():
             raise ValueError("model produced invalid probabilities")
@@ -121,7 +143,7 @@ def load_bundle(path: Path | str) -> ModelBundle:
     if (
         not isinstance(manifest, dict)
         or type(manifest.get("format_version")) is not int
-        or manifest["format_version"] != 1
+        or manifest["format_version"] not in (1, 2)
         or not isinstance(manifest.get("files"), dict)
         or set(manifest["files"]) != set(ARTIFACT_FILES)
     ):
@@ -134,9 +156,14 @@ def load_bundle(path: Path | str) -> ModelBundle:
         json.loads((directory / "encoder.json").read_text(encoding="utf-8"))
     )
     calibrator = json.loads((directory / "calibrator.json").read_text(encoding="utf-8"))
-    calibration = np.asarray([calibrator["slope"], calibrator["intercept"]], dtype=np.float64)
-    if calibration.shape != (2,) or not np.isfinite(calibration).all():
-        raise ValueError("invalid calibration parameters")
+    calibration_map = None
+    calibration = np.array([1.0, 0.0])
+    if manifest["format_version"] == 1:
+        calibration = np.asarray([calibrator["slope"], calibrator["intercept"]], dtype=np.float64)
+        if calibration.shape != (2,) or not np.isfinite(calibration).all():
+            raise ValueError("invalid calibration parameters")
+    else:
+        calibration_map = CalibrationMap.from_dict(calibrator)
     with np.load(directory / "linear.npz", allow_pickle=False) as linear:
         coefficients = np.array(linear["coefficients"], dtype=np.float64)
         intercept_array = np.asarray(linear["intercept"], dtype=np.float64)
@@ -157,4 +184,53 @@ def load_bundle(path: Path | str) -> ModelBundle:
         calibration_slope=float(calibration[0]),
         calibration_intercept=float(calibration[1]),
         bundle_id=hashlib.sha256(canonical_json(manifest)).hexdigest(),
+        calibrator=calibration_map,
     )
+
+
+def export_calibrated_bundle(
+    base_path: Path | str,
+    calibration: CalibrationMap,
+    output: Path | str,
+    report: dict,
+) -> dict:
+    """Publish a numeric-map derivative without rewriting the frozen model weights."""
+    base_path, output = Path(base_path), Path(output)
+    if output.exists():
+        raise FileExistsError(f"experiment already exists: {output}")
+    if not isinstance(calibration, CalibrationMap):
+        raise TypeError("calibration must be a validated CalibrationMap")
+    manifest_bytes = (base_path / "manifest.json").read_bytes()
+    manifest_hash = hashlib.sha256(manifest_bytes).hexdigest()
+    original = json.loads(manifest_bytes)
+    parent = load_bundle(base_path)
+    if parent.bundle_id != hashlib.sha256(canonical_json(original)).hexdigest():
+        raise ValueError("base identity changed during calibrated export")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".calibrated-bundle-", dir=output.parent) as temporary:
+        staging = Path(temporary) / "content"
+        staging.mkdir()
+        for name in ("encoder.json", "xgboost.ubj", "linear.npz"):
+            shutil.copyfile(base_path / name, staging / name)
+            if file_sha256(staging / name) != original["files"][name]:
+                raise ValueError(f"base artifact changed during calibrated export: {name}")
+        (staging / "calibrator.json").write_bytes(canonical_json(calibration.to_dict()))
+        (staging / "report.json").write_bytes(
+            canonical_json(
+                {
+                    **report,
+                    "parent_bundle_id": parent.bundle_id,
+                    "parent_manifest_sha256": manifest_hash,
+                }
+            )
+        )
+        manifest = {
+            "format_version": 2,
+            "files": {name: file_sha256(staging / name) for name in ARTIFACT_FILES},
+        }
+        (staging / "manifest.json").write_bytes(canonical_json(manifest))
+        load_bundle(staging)  # Validate the exact published schema and native dimensions.
+        if file_sha256(base_path / "manifest.json") != manifest_hash:
+            raise ValueError("base manifest changed during calibrated export")
+        staging.rename(output)
+    return manifest

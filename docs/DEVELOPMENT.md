@@ -1,5 +1,40 @@
 # Development progress
 
+## 2026-12-09: sealed recalibration study and matched inference component
+
+[Specs 059–062](specs/059-calibration-maps.md) implement immutable numeric
+raw/sigmoid/isotonic/beta maps, version-two bundles with unchanged native/linear/
+encoder bytes, shared margin inference, gated later-data acquisition and exact
+raw-cost observation seals. Existing version-one prediction paths remain intact.
+Independent reviews reproduced overflow, artifact-inventory, hash/read binding,
+export and timing-publication defects before their fixes.
+
+Full validation passed **758 tests**, all eight real-Kafka cases, with **90.93%
+combined coverage**, Ruff and exact source-manifest equality. The earlier run
+failed an existing one-second fixture's all-starts assertion (19/20 sent). Its
+documented test-only correction requires positive exact sent/unsent/ACK/completion
+accounting and zero transport errors; no production source/SLO gate changed.
+Both validation generations remain, with fresh brokers stopped and volumes kept.
+
+The [frozen calibration protocol](../configs/calibration-study-protocol.json) and
+source were pushed before acquisition. Exactly 500,000 new records were acquired
+in stages: 23 fitting, 24 selection, 25–27 once-only confirmation. Six matched
+100,000-row fits plus raw yielded seven candidates; historical sigmoid and frozen
+LR remained descriptive comparators. Candidate/deployment seals preceded later
+access. Selected pooled beta improved confirmation log loss from **0.137124023 to
+0.137077912**, with conditional six-shard difference interval
+**[−0.000086071, −0.000014591]**. Brier worsened slightly; recent beta and historical
+sigmoid had lower confirmation loss but did not replace the preselected primary.
+The full [report](results/CALIBRATION_STUDY.md) retains all outcomes and caveats.
+
+The original combined execution remains failed because CPU eight was unavailable
+at cost setup, before any timing blocks. The independent quality stages completed.
+[Spec 063](specs/063-available-cpu-calibration-component.md) then declared a separate
+CPU-zero component: 90 verified blocks, 180,000 measured calls, 5.85 million
+encoded-row evaluations, unchanged source/models/input and restored affinity.
+This is exploratory component evidence—not end-to-end latency, per-model RSS,
+cost equivalence, sustained throughput or a completed model-size frontier.
+
 ## 2026-12-09: one frozen coupled diagnostic completed
 
 [Spec 058](specs/058-instrumented-coupled-pipeline-diagnostic.md) was committed

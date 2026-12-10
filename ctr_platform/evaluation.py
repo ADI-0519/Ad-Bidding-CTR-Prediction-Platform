@@ -255,7 +255,7 @@ def render_evaluation(report: dict, output_dir: Path) -> list[Path]:
         [f"{day}\nn={report['by_day'][day]['support']['count']}" for day in day_names],
     )
     axis.set_ylabel(f"Candidate − {report['baseline']} mean log loss")
-    axis.set_title("Future-day paired differences; positive is worse")
+    axis.set_title("Held-out source-partition differences; positive is worse")
     axis.grid(axis="y", alpha=0.2)
     if comparisons:
         axis.legend(fontsize=8)

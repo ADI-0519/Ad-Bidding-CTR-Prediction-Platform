@@ -1,9 +1,14 @@
 # Spec 055: calibration under source-partition change and serving cost
 
-**Status: prospective DRAFT; not frozen, implemented or executed.** This is a
-research design, not an executable protocol. Exact sampling, solver, deployment
-and runtime settings need an immutable protocol before execution. No new records
-or labels were opened while preparing this draft.
+**Status: calibration extension implemented and evaluated.** This document was
+the original research design. [Specs 059–062](059-calibration-maps.md), the
+[frozen executable protocol](../../configs/calibration-study-protocol.json) and
+[result report](../results/CALIBRATION_STUDY.md) record the realised bounded study.
+The quality confirmation completed once. The original CPU-eight cost stage was
+rejected before timing; a [separate exploratory CPU-zero component](063-available-cpu-calibration-component.md)
+subsequently completed. This is not a completed end-to-end or model-size frontier.
+No new records were opened when preparing the earlier draft below; original
+protocol/code/data seals remain separate from these post-result status notes.
 
 ## Question and contribution
 

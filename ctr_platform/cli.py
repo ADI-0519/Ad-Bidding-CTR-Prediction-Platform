@@ -62,6 +62,18 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--prepared", type=Path, required=True)
         if name == "ml-evaluate":
             command.add_argument("--development", type=Path, required=True)
+    for name in ("calibration-fit", "calibration-select", "calibration-confirm"):
+        command = commands.add_parser(name, help="sealed calibration-only research stage")
+        command.add_argument("--protocol", type=Path, required=True)
+        command.add_argument("--output", type=Path, required=True)
+        command.add_argument("--data", type=Path, required=name == "calibration-fit")
+        if name == "calibration-fit":
+            command.add_argument("--historical", type=Path, required=True)
+            command.add_argument("--bundle", type=Path, required=True)
+        else:
+            command.add_argument("--fitted", type=Path, required=True)
+        if name == "calibration-confirm":
+            command.add_argument("--selection", type=Path, required=True)
     diagnose = commands.add_parser(
         "diagnose", help="attribute coarse failure stages in an audited trace"
     )
@@ -220,6 +232,53 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             return 0 if report["capture_valid"] else 1
+        elif args.command.startswith("calibration-"):
+            from ctr_platform.calibration_study import (
+                confirm_calibration_study,
+                fit_calibration_study,
+                select_calibration_study,
+            )
+
+            if args.command == "calibration-fit":
+                fit_calibration_study(
+                    args.protocol, args.data, args.historical, args.bundle, args.output
+                )
+            else:
+                role = "selection" if args.command == "calibration-select" else "confirmation"
+                acquire_data = None
+                if args.data is None:
+                    # Metadata only here. The controller verifies prior seals and
+                    # creates its claim before it invokes this acquisition callback.
+                    protocol = json.loads(args.protocol.read_bytes())
+                    manifest = args.protocol.parent / protocol["role_manifests"][role]["path"]
+
+                    def acquire_data():
+                        from ctr_platform.sampling import sample_manifest
+
+                        return sample_manifest(
+                            manifest,
+                            args.output / "source",
+                            max_source_bytes=protocol["max_source_bytes"],
+                        )
+
+                if role == "selection":
+                    select_calibration_study(
+                        args.protocol,
+                        args.data,
+                        args.fitted,
+                        args.output,
+                        acquire_data=acquire_data,
+                    )
+                else:
+                    confirm_calibration_study(
+                        args.protocol,
+                        args.data,
+                        args.fitted,
+                        args.selection,
+                        args.output,
+                        acquire_data=acquire_data,
+                    )
+            print(json.dumps({"stage": args.command, "output": str(args.output)}))
         elif args.command.startswith("ml-"):
             from ctr_platform.ml_experiment import (
                 evaluate_experiment,
