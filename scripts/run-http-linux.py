@@ -140,14 +140,21 @@ def create_command(root, bundle, image_id, name, owner, *, max_in_flight=2, grac
     return [*command, "--no-access-log"]
 
 
-def verify_container(value, root, image_id, name, owner, *, running=True):
-    host = value["HostConfig"]
+def verify_ownership(value, image_id, name, owner, *, container_id=None):
+    """Prove identity independently of the experimental resource profile."""
     require(
         value["Name"] == "/" + name
         and value["Image"] == image_id
-        and value["Config"]["Labels"].get(OWNER_LABEL) == owner,
+        and value["Config"]["Labels"].get(OWNER_LABEL) == owner
+        and re.fullmatch(r"[0-9a-f]{64}", value["Id"])
+        and (container_id is None or value["Id"] == container_id),
         "container ownership differs",
     )
+
+
+def verify_container(value, root, image_id, name, owner, *, running=True, container_id=None):
+    verify_ownership(value, image_id, name, owner, container_id=container_id)
+    host = value["HostConfig"]
     require(
         host["NanoCpus"] == 1_000_000_000
         and host["CpusetCpus"] == "2"
@@ -315,24 +322,36 @@ class Docker:
 
 
 def stop_container(docker, container, root, image_id, name, owner):
-    """A log-capture error must never skip shutdown of a verified owned actor."""
+    """Profile or log errors must never skip shutdown of a proven owned actor."""
     errors, stopped = [], None
     try:
         current = json.loads(docker.call("inspect", container))[0]
-        verify_container(current, root, image_id, name, owner, running=current["State"]["Running"])
+        verify_ownership(current, image_id, name, owner)
+        require(container in (name, current["Id"]), "inspected container ID differs")
+        owned_id = current["Id"]
     except Exception as problem:
         return None, ["ownership inspection: " + str(problem)]
-    if not current["State"]["Running"]:
+    try:
+        verify_container(current, root, image_id, name, owner, running=current["State"]["Running"])
+    except Exception as problem:
+        errors.append("pre-stop profile: " + str(problem))
+    was_running = current.get("State", {}).get("Running")
+    if was_running is False:
         errors.append("owned server exited before requested shutdown")
     try:
-        docker.call("logs", "--tail", "1000", container)
+        docker.call("logs", "--tail", "1000", owned_id)
     except Exception as problem:
         errors.append("log capture: " + str(problem))
     try:
-        if current["State"]["Running"]:
-            docker.call("stop", "--time", "10", container, timeout=20)
-        stopped = json.loads(docker.call("inspect", container))[0]
-        verify_container(stopped, root, image_id, name, owner, running=False)
+        if was_running is not False:
+            docker.call("stop", "--time", "10", owned_id, timeout=20)
+        stopped = json.loads(docker.call("inspect", owned_id))[0]
+        verify_ownership(stopped, image_id, name, owner, container_id=owned_id)
+        require(stopped["State"]["Running"] is False, "owned container is still running")
+        try:
+            verify_container(stopped, root, image_id, name, owner, running=False)
+        except Exception as problem:
+            errors.append("post-stop profile: " + str(problem))
         require(
             stopped["State"]["ExitCode"] == 0 and not stopped["State"]["OOMKilled"],
             "owned server did not close cleanly",
@@ -700,7 +719,7 @@ def run_cell(
         startup_deadline = time.monotonic() + 30
         docker.call("start", container_id)
         inspected = json.loads(docker.call("inspect", container_id))[0]
-        verify_container(inspected, ROOT, image_id, name, owner)
+        verify_container(inspected, ROOT, image_id, name, owner, container_id=container_id)
         while True:
             try:
                 health = _health(expected_id, max_in_flight)

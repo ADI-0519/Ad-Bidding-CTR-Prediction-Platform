@@ -15,7 +15,7 @@ SPEC.loader.exec_module(runner)
 
 def inspection(root):
     return {
-        "Id": "container-id",
+        "Id": "b" * 64,
         "Name": "/owned",
         "Image": "sha256:" + "a" * 64,
         "Config": {"Labels": {runner.OWNER_LABEL: "token"}},
@@ -201,26 +201,54 @@ class LinuxHttpContractTests(unittest.TestCase):
             json.dumps([stopped]),
         ]
         receipt, errors = runner.stop_container(
-            docker, "container-id", ROOT, "sha256:" + "a" * 64, "owned", "token"
+            docker, "b" * 64, ROOT, "sha256:" + "a" * 64, "owned", "token"
         )
         self.assertFalse(receipt["State"]["Running"])
         self.assertEqual(errors, ["log capture: capture failed"])
         self.assertIn(
-            unittest.mock.call("stop", "--time", "10", "container-id", timeout=20),
+            unittest.mock.call("stop", "--time", "10", "b" * 64, timeout=20),
             docker.call.call_args_list,
         )
 
     def test_foreign_container_is_never_stopped(self):
-        foreign = inspection(ROOT)
-        foreign["Config"]["Labels"][runner.OWNER_LABEL] = "foreign"
+        for mismatch in ("label", "name", "image", "id"):
+            with self.subTest(mismatch=mismatch):
+                foreign = inspection(ROOT)
+                if mismatch == "label":
+                    foreign["Config"]["Labels"][runner.OWNER_LABEL] = "foreign"
+                else:
+                    foreign[{"name": "Name", "image": "Image", "id": "Id"}[mismatch]] = {
+                        "name": "/foreign",
+                        "image": "sha256:" + "f" * 64,
+                        "id": "c" * 64,
+                    }[mismatch]
+                docker = Mock()
+                docker.call.return_value = json.dumps([foreign])
+                receipt, errors = runner.stop_container(
+                    docker, "b" * 64, ROOT, "sha256:" + "a" * 64, "owned", "token"
+                )
+                self.assertIsNone(receipt)
+                self.assertTrue(errors)
+                self.assertEqual(docker.call.call_count, 1)
+
+    def test_owned_wrong_profile_still_stops_and_retains_failed_profile(self):
+        current = inspection(ROOT)
+        current["HostConfig"]["NanoCpus"] = 2_000_000_000
+        stopped = json.loads(json.dumps(current))
+        stopped["State"]["Running"] = False
+        stopped["NetworkSettings"]["Ports"] = {}
         docker = Mock()
-        docker.call.return_value = json.dumps([foreign])
+        docker.call.side_effect = [json.dumps([current]), "logs", "owned", json.dumps([stopped])]
         receipt, errors = runner.stop_container(
-            docker, "container-id", ROOT, "sha256:" + "a" * 64, "owned", "token"
+            docker, "b" * 64, ROOT, "sha256:" + "a" * 64, "owned", "token"
         )
-        self.assertIsNone(receipt)
-        self.assertTrue(errors)
-        self.assertEqual(docker.call.call_count, 1)
+        self.assertIn(
+            unittest.mock.call("stop", "--time", "10", "b" * 64, timeout=20),
+            docker.call.call_args_list,
+        )
+        self.assertIsNotNone(receipt)
+        self.assertFalse(receipt["State"]["Running"])
+        self.assertTrue(any("profile" in error for error in errors))
 
     def test_check_only_never_invokes_docker_fixture_or_workload(self):
         with patch.object(runner, "validate_arguments"), patch.object(runner, "run_cell") as run:
@@ -283,6 +311,8 @@ class LinuxHttpLifecycleTests(unittest.TestCase):
                     args.index("--label") + 1
                 ].split("=", 1)[1]
                 state["argv"] = ["/opt/venv/bin/python", *args[args.index(image_id) + 1 :]]
+                if fail_at == "profile":
+                    state["HostConfig"]["NanoCpus"] = 2_000_000_000
                 if fail_at == "create":
                     raise RuntimeError("injected create failure")
                 return "b" * 64
@@ -415,6 +445,14 @@ class LinuxHttpLifecycleTests(unittest.TestCase):
         result, _stats = self.run_fake_cell(fail_at="source_added")
         self.assertFalse(result["integrity_valid"])
         self.assertIn("core source inventory changed", str(result["cleanup_errors"]))
+
+    def test_bad_startup_profile_is_closed_without_becoming_a_success(self):
+        result, _stats = self.run_fake_cell(fail_at="profile")
+        self.assertFalse(result["integrity_valid"])
+        self.assertTrue(result["container_retained"])
+        self.assertIn("resources/isolation differ", result["error"]["error"])
+        self.assertTrue(any("pre-stop profile" in e for e in result["cleanup_errors"]))
+        self.assertTrue(any("post-stop profile" in e for e in result["cleanup_errors"]))
 
 
 if __name__ == "__main__":
