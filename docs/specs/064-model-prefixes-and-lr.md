@@ -1,7 +1,7 @@
 # Spec 064: frozen boosting prefixes and a development-only LR baseline
 
-Status: implemented after spec-first RED/GREEN synthetic checks; no real-data
-fitting or result.
+Status: implemented and validated; the development-only LR search and frozen
+prefix study are now executed. See the [results](../results/MODEL_SIZE_FRONTIER.md).
 
 ## One LR implementation, separate declared budgets
 

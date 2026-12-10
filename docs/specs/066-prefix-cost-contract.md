@@ -1,7 +1,7 @@
 # Spec 066: explicit frozen-parent prefix cost contract
 
-Status: prospective implementation contract; no fresh confirmation records or
-real component timings are authorized by this document alone.
+Status: implemented and validated; the separately authorized fixed-profile
+component completed all 90 blocks. See the [results](../results/MODEL_SIZE_FRONTIER.md).
 
 ## Preserve the existing component
 

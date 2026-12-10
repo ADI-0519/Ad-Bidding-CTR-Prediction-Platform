@@ -1,6 +1,7 @@
 # Spec 065: sealed fixed-parent model-size study
 
-Status: implemented and focused-tested; real-data execution remains separate.
+Status: implemented, validated and executed once on the declared fresh
+confirmation. See the [complete results](../results/MODEL_SIZE_FRONTIER.md).
 
 ## Fixed development data and family
 
