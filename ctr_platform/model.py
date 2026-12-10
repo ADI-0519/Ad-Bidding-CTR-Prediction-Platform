@@ -306,6 +306,12 @@ def _linear_parameters(coefficients, intercept, width):
     return values, offset
 
 
+def _write_linear(staging, values, offset):
+    # Numeric NPZ entries use a fixed epoch, independent of wall-clock time.
+    np.savez_compressed(staging / "linear.npz", coefficients=values, intercept=np.asarray(offset))
+    return file_sha256(staging / "linear.npz")
+
+
 def export_prefix_bundle(
     base_path: Path | str,
     rounds: int,
@@ -328,12 +334,7 @@ def export_prefix_bundle(
         expected = hashlib.sha256(bytes(prefix.save_raw(raw_format="ubj"))).hexdigest()
         if file_sha256(staging / "xgboost.ubj") != expected:
             raise ValueError("stored tree differs from its actual parent prefix")
-        # NumPy writes entries with ZipInfo's fixed epoch timestamp, preserving
-        # identical bytes for identical values/key order in the sealed runtime.
-        np.savez_compressed(
-            staging / "linear.npz", coefficients=values, intercept=np.asarray(offset)
-        )
-        linear_hash = file_sha256(staging / "linear.npz")
+        linear_hash = _write_linear(staging, values, offset)
         metadata = {
             "derivation": "frozen_booster_prefix",
             "parent_tree_sha256": original["files"]["xgboost.ubj"],
@@ -387,4 +388,122 @@ def verify_prefix_derivation(parent_path: Path | str, candidate_path: Path | str
         "encoder_sha256": encoder_hash,
         "linear_artifact_sha256": linear_hash,
         "lr_selection_sha256": _selection_digest(report),
+    }
+
+
+def export_budget_bundle(
+    reference_path,
+    trajectory: xgb.Booster,
+    rounds: int,
+    calibration: CalibrationMap,
+    coefficients,
+    intercept,
+    output,
+    report: dict,
+) -> dict:
+    """Publish a selected new trajectory; the old reference supplies only encoding."""
+    _selection_digest(report)
+    trial_hash = report.get("training_trial_sha256")
+    trial_id = report.get("training_trial_id")
+    if not isinstance(trial_hash, str) or re.fullmatch(r"[0-9a-f]{64}", trial_hash) is None:
+        raise ValueError("budget export requires the training-trial SHA256")
+    if not isinstance(trial_id, str) or re.fullmatch(r"xgboost-[0-9]{4}", trial_id) is None:
+        raise ValueError("budget export requires the declared training-trial identity")
+    if not isinstance(trajectory, xgb.Booster) or type(rounds) is not int:
+        raise ValueError("budget export requires a native trajectory and integer budget")
+    total = trajectory.num_boosted_rounds()
+    if (
+        not 1 <= rounds <= total <= 400
+        or not isinstance(calibration, CalibrationMap)
+        or calibration.method not in ("raw", "sigmoid")
+    ):
+        raise ValueError("invalid trajectory budget or calibration method")
+
+    def selected_weights(reference, _original, staging):
+        if trajectory.num_features() != reference.encoder.n_features:
+            raise ValueError("new trajectory feature dimension differs from its encoder reference")
+        values, offset = _linear_parameters(coefficients, intercept, reference.encoder.n_features)
+        selected = trajectory[:rounds]
+        selected.save_model(staging / "xgboost.ubj")
+        tree_hash = hashlib.sha256(bytes(selected.save_raw(raw_format="ubj"))).hexdigest()
+        if file_sha256(staging / "xgboost.ubj") != tree_hash:
+            raise ValueError("stored budget model differs from its selected training trajectory")
+        linear_hash = _write_linear(staging, values, offset)
+        return {
+            "derivation": "budget_selected_trajectory",
+            "reference_role": "encoder_only",
+            "round_budget": rounds,
+            "trajectory_rounds": total,
+            "trajectory_sha256": hashlib.sha256(
+                bytes(trajectory.save_raw(raw_format="ubj"))
+            ).hexdigest(),
+            "training_trial_sha256": trial_hash,
+            "training_trial_id": trial_id,
+            "lr_selection_sha256": _selection_digest(report),
+            "linear_artifact_sha256": linear_hash,
+        }, {"xgboost.ubj": tree_hash, "linear.npz": linear_hash}
+
+    return _publish_calibrated_derivative(
+        reference_path, calibration, output, report, selected_weights
+    )
+
+
+def verify_budget_derivation(
+    reference_path, candidate_path, trajectory_path, training_trial_sha256
+):
+    reference_path, candidate_path, trajectory_path = map(
+        Path, (reference_path, candidate_path, trajectory_path)
+    )
+    reference, original, manifest_hash = _parent_artifacts(reference_path)
+    manifest_bytes = (candidate_path / "manifest.json").read_bytes()
+    candidate_manifest_hash = hashlib.sha256(manifest_bytes).hexdigest()
+    manifest = json.loads(manifest_bytes)
+    report_bytes = (candidate_path / "report.json").read_bytes()
+    if hashlib.sha256(report_bytes).hexdigest() != manifest["files"]["report.json"]:
+        raise ValueError("budget candidate metadata checksum differs")
+    metadata = json.loads(report_bytes)
+    bundle = load_bundle(candidate_path)
+    if bundle.bundle_id != hashlib.sha256(canonical_json(manifest)).hexdigest():
+        raise ValueError("budget candidate identity changed during loading")
+    trajectory_hash = file_sha256(trajectory_path)
+    trajectory = xgb.Booster(params={"nthread": 1})
+    trajectory.load_model(trajectory_path)
+    rounds = metadata.get("round_budget")
+    total = trajectory.num_boosted_rounds()
+    if (
+        type(rounds) is not int
+        or not 1 <= rounds <= total <= 400
+        or metadata.get("derivation") != "budget_selected_trajectory"
+        or metadata.get("reference_role") != "encoder_only"
+        or metadata.get("parent_bundle_id") != reference.bundle_id
+        or metadata.get("parent_manifest_sha256") != manifest_hash
+        or metadata.get("trajectory_rounds") != total
+        or metadata.get("trajectory_sha256") != trajectory_hash
+        or metadata.get("training_trial_sha256") != training_trial_sha256
+        or not isinstance(metadata.get("training_trial_id"), str)
+        or re.fullmatch(r"xgboost-[0-9]{4}", metadata["training_trial_id"]) is None
+        or bundle.calibrator is None
+        or bundle.calibrator.method not in ("raw", "sigmoid")
+    ):
+        raise ValueError("budget derivation does not bind the selected trajectory/reference")
+    tree_hash = hashlib.sha256(bytes(trajectory[:rounds].save_raw(raw_format="ubj"))).hexdigest()
+    linear_hash = file_sha256(candidate_path / "linear.npz")
+    if (
+        file_sha256(candidate_path / "encoder.json") != original["files"]["encoder.json"]
+        or file_sha256(candidate_path / "xgboost.ubj") != tree_hash
+        or metadata.get("linear_artifact_sha256") != linear_hash
+        or file_sha256(trajectory_path) != trajectory_hash
+        or file_sha256(candidate_path / "manifest.json") != candidate_manifest_hash
+        or any(
+            file_sha256(candidate_path / name) != digest
+            for name, digest in manifest["files"].items()
+        )
+    ):
+        raise ValueError("budget artifact bytes differ from the selected native trajectory")
+    _verify_parent_artifacts(reference_path, original, manifest_hash)
+    return {
+        **metadata,
+        "bundle_id": bundle.bundle_id,
+        "method": bundle.calibrator.method,
+        "encoder_sha256": original["files"]["encoder.json"],
     }
