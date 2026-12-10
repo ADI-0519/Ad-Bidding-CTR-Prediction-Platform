@@ -107,12 +107,76 @@ def _record_failure(output, primary, stage, blocks, cleanup_errors):
         primary.add_note(f"component failure reporting also failed: {type(secondary).__name__}")
 
 
+def _load_case(path, predictor):
+    with (path / "manifest.json").open("rb") as stream:
+        manifest_bytes = stream.read(65537)
+    if len(manifest_bytes) > 65536:
+        raise ValueError("component bundle manifest exceeds 64 KiB")
+    manifest = json.loads(manifest_bytes)
+    manifest_hash = hashlib.sha256(manifest_bytes).hexdigest()
+    bundle = load_bundle(path)
+    if bundle.bundle_id != hashlib.sha256(canonical_json(manifest)).hexdigest():
+        raise ValueError("bundle identity changed during setup")
+    if file_sha256(path / "manifest.json") != manifest_hash:
+        raise ValueError("bundle manifest changed while loading")
+    return bundle, {
+        "path": str(path),
+        "bundle_id": bundle.bundle_id,
+        "predictor": predictor,
+        "files": {**manifest["files"], "manifest.json": manifest_hash},
+        "declared_artifact_bytes": sum(
+            (path / f).stat().st_size for f in (*ARTIFACT_FILES, "manifest.json")
+        ),
+        "calibrator_bytes": (path / "calibrator.json").stat().st_size,
+    }
+
+
+def _prefix_contract(parent_path, paths, metadata):
+    from ctr_platform.model import verify_prefix_derivation
+
+    _parent, parent = _load_case(parent_path, "xgboost")
+    proofs = {name: verify_prefix_derivation(parent_path, path) for name, path in paths.items()}
+    if len({proof["lr_selection_sha256"] for proof in proofs.values()}) != 1:
+        raise ValueError("prefix cases do not share the new LR-selection seal")
+    pairs, lr_aliases = set(), []
+    for name, proof in proofs.items():
+        method, rounds = proof["method"], proof["prefix_rounds"]
+        if method not in ("raw", "sigmoid"):
+            raise ValueError("prefix method must be actual raw or sigmoid calibration")
+        if proof["parent_bundle_id"] != parent["bundle_id"]:
+            raise ValueError("prefix parent identity mismatch")
+        if metadata[name]["predictor"] == "logistic_regression":
+            lr_aliases.append(name)
+            if name != "logistic_regression" or rounds != proof["parent_rounds"] or method != "raw":
+                raise ValueError("LR alias must be the full-parent raw prefix bundle")
+        elif metadata[name]["predictor"] != "xgboost":
+            raise ValueError("prefix predictor route cannot bypass its actual calibration map")
+        else:
+            if name != f"prefix{rounds:03d}_{method}" or (rounds, method) in pairs:
+                raise ValueError("prefix case name/method does not match its native derivation")
+            pairs.add((rounds, method))
+        metadata[name]["prefix_derivation"] = proof
+    if lr_aliases != ["logistic_regression"]:
+        raise ValueError("prefix study requires exactly one declared LR alias")
+    if any((rounds, method) not in pairs for rounds, _ in pairs for method in ("raw", "sigmoid")):
+        raise ValueError("each provided prefix requires raw and sigmoid cases")
+    total = proofs["logistic_regression"]["parent_rounds"]
+    raw_case = f"prefix{total:03d}_raw"
+    if (
+        raw_case not in metadata
+        or metadata[raw_case]["bundle_id"] != metadata["logistic_regression"]["bundle_id"]
+    ):
+        raise ValueError("LR alias identity differs from the full-parent raw case")
+    return parent
+
+
 def benchmark_calibration_bundles(
     bundle_paths: dict[str, Path],
     rows: list[dict],
     output: Path,
     *,
     predictors: dict[str, str] | None = None,
+    prefix_parent: Path | None = None,
     seed: int = 20261209,
     repeats: int = 5,
     calls_per_case: int = 200,
@@ -160,8 +224,10 @@ def benchmark_calibration_bundles(
     ):
         raise ValueError("predictors must name declared cases and supported probability predictors")
     paths = {name: Path(path).resolve() for name, path in bundle_paths.items()}
+    parent_path = Path(prefix_parent).resolve() if prefix_parent is not None else None
     output = Path(output).resolve()
-    if any(output.is_relative_to(path) or path.is_relative_to(output) for path in paths.values()):
+    protected = [*paths.values(), *([parent_path] if parent_path is not None else [])]
+    if any(output.is_relative_to(path) or path.is_relative_to(output) for path in protected):
         raise ValueError("component output must not be inside or contain a bundle")
     if output.exists():
         raise FileExistsError("component output already exists; no overwrite or retry")
@@ -175,32 +241,23 @@ def benchmark_calibration_bundles(
     try:
         bundles, metadata = {}, {}
         for name in sorted(paths):
-            path = paths[name]
-            manifest = json.loads((path / "manifest.json").read_bytes())
-            bundle = load_bundle(path)
-            if bundle.bundle_id != hashlib.sha256(canonical_json(manifest)).hexdigest():
-                raise ValueError("bundle identity changed during setup")
-            bundles[name] = bundle
-            metadata[name] = {
-                "path": str(path),
-                "bundle_id": bundle.bundle_id,
-                "predictor": predictors.get(name, "xgboost"),
-                "files": {
-                    **manifest["files"],
-                    "manifest.json": file_sha256(path / "manifest.json"),
-                },
-                "declared_artifact_bytes": sum(
-                    (path / f).stat().st_size for f in (*ARTIFACT_FILES, "manifest.json")
-                ),
-                "calibrator_bytes": (path / "calibrator.json").stat().st_size,
-            }
+            bundles[name], metadata[name] = _load_case(paths[name], predictors.get(name, "xgboost"))
         first = sorted(bundles)[0]
-        common = {name: metadata[first]["files"][name] for name in _SHARED_FILES}
+        shared = _SHARED_FILES if parent_path is None else ("encoder.json", "linear.npz")
+        common = {name: metadata[first]["files"][name] for name in shared}
         if any(
             any(item["files"][f] != digest for f, digest in common.items())
             for item in metadata.values()
         ):
-            raise ValueError("cases require shared encoder, native-tree and LR coefficient bytes")
+            raise ValueError(
+                "cases require shared encoder, native-tree and LR coefficient bytes"
+                if parent_path is None
+                else "prefix cases require shared encoder and selected LR coefficient bytes"
+            )
+        parent = _prefix_contract(parent_path, paths, metadata) if parent_path is not None else None
+        lineage_mode = (
+            "identical_native_weights" if parent is None else "verified_frozen_parent_prefixes"
+        )
         matrix = bundles[first].encoder.transform(rows)
         inputs = {size: matrix[:size] for size in batch_sizes}
         encoded_seals = {str(size): _encoded_sha256(value) for size, value in inputs.items()}
@@ -229,6 +286,8 @@ def benchmark_calibration_bundles(
             "encoded_sha256": encoded_seals,
             "provided_row_count": len(rows),
             "cases": metadata,
+            "lineage_mode": lineage_mode,
+            "prefix_parent": parent,
             "schedule": schedule,
             "source_tree": source,
             "runtime": _runtime(),
@@ -284,6 +343,10 @@ def benchmark_calibration_bundles(
         for name, item in metadata.items():
             if any(file_sha256(paths[name] / f) != h for f, h in item["files"].items()):
                 raise RuntimeError("component bundle changed during timing")
+        if parent is not None and any(
+            file_sha256(parent_path / f) != h for f, h in parent["files"].items()
+        ):
+            raise RuntimeError("component prefix parent changed during timing")
         if any(
             _encoded_sha256(value) != encoded_seals[str(size)] for size, value in inputs.items()
         ):
@@ -311,6 +374,8 @@ def benchmark_calibration_bundles(
         report = _summarize(
             output, metadata, blocks, schedule, batch_sizes, calls_per_case, plan_seal
         )
+        report["lineage_mode"] = lineage_mode
+        report["prefix_parent"] = parent
         _verify_plan(output, plan_seal)
         pending = output / "report.pending.json"
         write_json(pending, report)

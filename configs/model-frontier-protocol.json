@@ -1,0 +1,218 @@
+{
+  "access_order": [
+    "freeze complete source/protocol/metadata",
+    "load only oldfit15-17/tune18/cal19",
+    "fit five LR candidates, select byold18, derive four actual parent prefixes, fit four sigmoids onold19",
+    "seal allnine identities and development outputs",
+    "exclusive final claim before downloading/opening28Feb-2Mar records",
+    "confirm once, preserve all maps and comparisons; no retune"
+  ],
+  "base_bundle_manifest_sha256": "5e364e27365a19ffee10461df33066615a399369845fe62bfde42f169161681b",
+  "base_selection_complete_sha256": "d450639353cd0cb53a05392038db0f8ccd53d06dead2140d1050963595903688",
+  "base_selection_sha256": "f3204e539334693e4938f95b650cb2eb247318771a27a3670352decdb015b7a5",
+  "bootstrap": {
+    "resamples": 2000,
+    "scope": "conditional selected-shard intervals; six shards/three source labels are not six independent temporal replications",
+    "seed": 20261206,
+    "unit": "paired whole selected shard"
+  },
+  "candidate_order": [
+    "prefix025_raw",
+    "prefix025_sigmoid",
+    "prefix100_raw",
+    "prefix100_sigmoid",
+    "prefix200_raw",
+    "prefix200_sigmoid",
+    "prefix400_raw",
+    "prefix400_sigmoid",
+    "logistic_regression"
+  ],
+  "caveats": [
+    "This is a frozen-parent prefix curve, not independently tuned best-at-budget XGBoost models.",
+    "Author source partition labels and relative ordering, not independently verified original calendar timestamps/arrivals.",
+    "Two named shards per source label are not representative whole-label/release sampling.",
+    "Released labels were class-dependently subsampled; probability quality concerns the sampled release domain.",
+    "Other comparisons exploratory; no accuracy/cost equivalence, maximum capacity or causal business uplift claim."
+  ],
+  "cpu_budget_seconds": 1800,
+  "development_roles": {
+    "calibrate": [
+      "2015-02-19"
+    ],
+    "fit": [
+      "2015-02-15",
+      "2015-02-16",
+      "2015-02-17"
+    ],
+    "tune": [
+      "2015-02-18"
+    ]
+  },
+  "efficiency": {
+    "batch_sizes": [
+      1,
+      64
+    ],
+    "calls_per_case": 2000,
+    "cases": "all8 prefix/map bundles plus LR alias of full-parent raw bundle; no outcome-selected subset",
+    "cpu_id": 0,
+    "repeats": 5,
+    "row_rule": "first64 canonical old19 calibration records; feature dictionaries only",
+    "scope": "encoded inference component only, excluding feature transform/HTTP/Kafka/queue/deadlines; nonexclusive single logicalCPU allowance, no verified OS quota or end-to-end claim",
+    "seed": 20261210,
+    "source_role": "calibrate",
+    "warmup_calls": 20
+  },
+  "fit_attempts": {
+    "logistic_regression": 5,
+    "sigmoid": 4,
+    "xgboost": 0
+  },
+  "fit_settings": {
+    "beta_min_coefficient": 0.0,
+    "ftol": 1e-12,
+    "gtol": 1e-08,
+    "isotonic_increasing": true,
+    "isotonic_out_of_bounds": "clip",
+    "isotonic_y_max": 1.0,
+    "isotonic_y_min": 0.0,
+    "loss": "unpenalized_mean_binary_log_loss",
+    "maxcor": 10,
+    "maxfun": 15000,
+    "maxiter": 1000,
+    "maxls": 50,
+    "optimizer": "L-BFGS-B",
+    "sigmoid_min_slope": 1e-08
+  },
+  "lr_cs": [
+    0.001,
+    0.01,
+    0.1,
+    1.0,
+    10.0
+  ],
+  "lr_fit_settings": {
+    "class_weight": null,
+    "dual": false,
+    "fit_intercept": true,
+    "intercept_scaling": 1,
+    "l1_ratio": 0.0,
+    "max_iter": 1000,
+    "solver": "liblinear",
+    "tol": 1e-06,
+    "warm_start": false
+  },
+  "lr_selection_metric": "Old tune18 mean log loss; deterministic ascending-C order on exact ties. Expanded C grid and stricter optimization precision, not a C-grid-only causal effect.",
+  "max_source_bytes": 1000000000,
+  "methods": [
+    "raw",
+    "sigmoid"
+  ],
+  "prefix_rounds": [
+    25,
+    100,
+    200,
+    400
+  ],
+  "prepared_manifest_sha256": "ae24855df80c5d03f3bc3f946ae4dbc34060f5e75425d29aa860b4569546da36",
+  "primary_baseline": "prefix400_sigmoid",
+  "primary_candidate": "prefix100_sigmoid",
+  "primary_contrast": "prefix100_sigmoid minus prefix400_sigmoid paired confirmation log loss; positive means100 worse",
+  "primary_cost_contrast": "prefix100_sigmoid / prefix400_sigmoid paired complete-block encoded CPU-per-row ratio; below1 means100 lower component CPU cost",
+  "protocol_version": 1,
+  "revision": "e11d69ae913b16cdd7387706a2133def0fdc6ced",
+  "role_manifests": {
+    "confirmation": {
+      "path": "model-frontier-confirmation-sampling.json",
+      "sha256": "8e4fadf130a554aaf1da62a359bbebc8baad47879b061dfa68dbd27976d690f9"
+    }
+  },
+  "roles": {
+    "confirmation": [
+      "2015-02-28",
+      "2015-03-01",
+      "2015-03-02"
+    ]
+  },
+  "sampling_manifest": {
+    "intended_rows": 300000,
+    "protocol_version": 1,
+    "revision": "e11d69ae913b16cdd7387706a2133def0fdc6ced",
+    "seed": 20261210,
+    "selected_source_bytes": 283550477,
+    "selection": [
+      {
+        "candidate_shards": 252,
+        "day": "2015-02-28",
+        "listing_sha256": "186ea218fbb2d4dfe4521fa6c4780b27654fd8b72af9964f04b4f17ec9ca000c",
+        "listing_url": "https://huggingface.co/api/datasets/criteo/CriteoClickLogs/tree/e11d69ae913b16cdd7387706a2133def0fdc6ced/data/day=2015-02-28?limit=1000",
+        "shards": [
+          {
+            "bytes": 47929181,
+            "path": "data/day=2015-02-28/part-04589-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+            "row_seed_sha256": "a782e35d317b48a6dd405c83a9e142fd1fa1ba1876a2bb5878b8e73eb9c04bc4",
+            "rows_to_select": 50000,
+            "sha256": "58a4ca12dce8e72d3e86e39b392b1299d8533f899a3d72e03f0df53c4e858620"
+          },
+          {
+            "bytes": 47891833,
+            "path": "data/day=2015-02-28/part-05443-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+            "row_seed_sha256": "7ff41671ab20b7cccef78446a4e1a3615162b50c56da3d43c86da32facc8193e",
+            "rows_to_select": 50000,
+            "sha256": "ba217621252ab1a8e85ef5894b947f77291f8fb3bb818a9e7c4817b73e89ef61"
+          }
+        ]
+      },
+      {
+        "candidate_shards": 250,
+        "day": "2015-03-01",
+        "listing_sha256": "a7921e6583e86341ece41da00e96527a22c94ba6d1cb59d20aa6587bc27d0814",
+        "listing_url": "https://huggingface.co/api/datasets/criteo/CriteoClickLogs/tree/e11d69ae913b16cdd7387706a2133def0fdc6ced/data/day=2015-03-01?limit=1000",
+        "shards": [
+          {
+            "bytes": 47555438,
+            "path": "data/day=2015-03-01/part-02645-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+            "row_seed_sha256": "c47c2e98354ddd6931267d10f475daefb278f26f4a9203f1a9511eb39228bd11",
+            "rows_to_select": 50000,
+            "sha256": "ae45bb7bc6f871dd0a40a179b1b4e4823b4034af90f6ec9bd0207cec93a9c8d6"
+          },
+          {
+            "bytes": 47678048,
+            "path": "data/day=2015-03-01/part-00767-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+            "row_seed_sha256": "fb9a51104e73352cb98d71055c6a5979b67d869bc6df8d237331c76bbade9b6a",
+            "rows_to_select": 50000,
+            "sha256": "60c373a349d935aca1e60c256f8d8ee2882e54f700ad41228bc705ebadf62103"
+          }
+        ]
+      },
+      {
+        "candidate_shards": 250,
+        "day": "2015-03-02",
+        "listing_sha256": "b30a14c0e814ac6371b970fc3e713a22b6082bca40910f79de7c148418b0c483",
+        "listing_url": "https://huggingface.co/api/datasets/criteo/CriteoClickLogs/tree/e11d69ae913b16cdd7387706a2133def0fdc6ced/data/day=2015-03-02?limit=1000",
+        "shards": [
+          {
+            "bytes": 46236329,
+            "path": "data/day=2015-03-02/part-02333-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+            "row_seed_sha256": "4f148e04b10e61dfed87dfcae17ba9989a71dddf450e9d48ee57f51686df4410",
+            "rows_to_select": 50000,
+            "sha256": "f3cfa337ea4b272a3901446b35a13c4af1638c04aabb5997dc07fd9214f852ed"
+          },
+          {
+            "bytes": 46259648,
+            "path": "data/day=2015-03-02/part-02828-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+            "row_seed_sha256": "14dfe75e2049fc8e14786e10401e833adb763d76344436ed02e6be25dd7b0a93",
+            "rows_to_select": 50000,
+            "sha256": "2513808ec4e6da75124fd4cf31bc6b989f89433f33b1026588280283fe168d40"
+          }
+        ]
+      }
+    ],
+    "selection_rule": "Per label choose two paths by ascending SHA256 UTF-8 seed:path, then path tie-break; row seed SHA256 UTF-8 rows:seed:path; existing Python-random-sample-sorted-v1 sampler selects50000 distinct sorted row indices per shard. Never replace a shard based on labels.",
+    "source": "https://huggingface.co/datasets/criteo/CriteoClickLogs",
+    "status": "prospective_not_acquired_or_evaluated"
+  },
+  "seed": 20261210,
+  "source": "https://huggingface.co/datasets/criteo/CriteoClickLogs",
+  "status": "prospective_not_fitted_or_confirmed"
+}

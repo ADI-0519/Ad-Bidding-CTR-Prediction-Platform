@@ -1,5 +1,54 @@
 # Development progress
 
+## 2026-12-10: fixed-parent model-size and baseline comparison
+
+[Specs 064](specs/064-model-prefixes-and-lr.md),
+[065](specs/065-sealed-model-frontier.md) and
+[066](specs/066-prefix-cost-contract.md) share the existing trainer, bundle
+publication, inference, evaluation and cost harness. Actual 25/100/200/400-round
+native prefixes are verified against the fixed parent; all eight raw/sigmoid
+bundles share one new development-selected LR baseline. The default calibration
+cost contract still requires identical weights. No duplicate scorer was added.
+
+Full-source validation passed **809 tests**, including **nine real-Kafka cases**,
+with **90.66% combined line/branch coverage**, Ruff and unchanged source manifests.
+The fresh validation broker was stopped, retaining its owned volume. All four
+Windows/Linux GitHub push/PR checks passed on prospective commit `c7d74a0`.
+Independent tests/reviews include actual native-prefix proofs, legacy coefficient
+compatibility, exact artifact inventory, shared margin passes, confirmation access
+claims and a reproduced/fixed loader-time manifest-rebinding race.
+
+Source and the [fixed protocol](../configs/model-frontier-protocol.json) were
+pushed before any new confirmation acquisition. Five LR fits selected **C=0.1**
+using only old tuning data; four sigmoid fits used old calibration data. No
+XGBoost model was retrained. The sealed once-only **300,000-record** confirmation
+then covered six previously unused shards labelled 28 February and 1-2 March.
+The 100-sigmoid minus 400-sigmoid primary log-loss difference was **+0.000923453**,
+with conditional six-shard interval **[+0.000817845, +0.001030552]**.
+
+All **90 encoded-cost blocks / 180,000 calls / 5.85 million row occurrences**
+completed. Median paired 100/400 CPU ratios were **1.000** and **1.015** at batches
+one and 64: these noisy observations do not establish a smaller-model saving.
+All phase interpreters closed, original parent affinity restored and source/input
+seals matched. The [report and figures](results/MODEL_SIZE_FRONTIER.md) retain all
+nine estimators, cohort metrics, LR trials and primary contrasts. This studies one
+historically selected trajectory, not best-at-budget models, equivalence, broad
+population confidence or end-to-end capacity. A separate bounded HTTP comparison
+was governed by the unchanged prospective
+[spec 067](specs/067-paired-prefix-http-study.md).
+
+The HTTP attempt closed six of eight planned cells, stopping on the sixth with
+**64 dropped starts**, **93.69% useful-timely outcomes** and **121.261 ms p99**.
+Its complete counter conservation is not faithful zero-drop offered load or SLO
+attainment. Five earlier cells met their instrumented gates; the final server
+required forced owned cleanup. All actors were closed and parent affinity
+restored. Two cells remain unstarted. Concurrent metadata-only validation and
+possible presentation/preparation overlaps additionally violate the isolation
+plan; their exact affected cells are unknown. The
+[full HTTP report](results/PREFIX_HTTP_STUDY.md) retains these deviations and all
+attempted/unstarted outcomes. No completed isolated model-serving comparison,
+causal model-size speedup or automatic replacement run is claimed.
+
 ## 2026-12-09: sealed recalibration study and matched inference component
 
 [Specs 059–062](specs/059-calibration-maps.md) implement immutable numeric

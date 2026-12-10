@@ -4,7 +4,9 @@ import json
 import shutil
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
+import xgboost as xgb
 
 import ctr_platform.calibration_efficiency as component
 from ctr_platform.artifacts import canonical_json, file_sha256
@@ -445,3 +447,248 @@ def test_original_plan_seal_survives_restore_and_publication_hooks(
     assert context.mask == [8, 9]
     assert (output / "failure.json").exists()
     assert not (output / "report.json").exists()
+
+
+def _seal_test_bundle(path):
+    manifest = json.loads((path / "manifest.json").read_bytes())
+    manifest["files"] = {name: file_sha256(path / name) for name in manifest["files"]}
+    (path / "manifest.json").write_bytes(canonical_json(manifest))
+
+
+@pytest.fixture(scope="module")
+def prefixes(real_bundle, tmp_path_factory):
+    from ctr_platform.calibration import CalibrationMap
+    from ctr_platform.model import export_prefix_bundle
+
+    root = tmp_path_factory.mktemp("real-prefix-component")
+    parent = root / "parent"
+    shutil.copytree(real_bundle, parent)
+    original = load_bundle(parent)
+    records = fixture_splits(24)["fit"]
+    matrix = original.encoder.transform([r.features for r in records])
+    booster = xgb.train(
+        {
+            "objective": "binary:logistic",
+            "max_depth": 2,
+            "min_child_weight": 0.1,
+            "nthread": 1,
+            "seed": 7,
+        },
+        xgb.DMatrix(matrix, label=np.array([r.label for r in records])),
+        num_boost_round=4,
+    )
+    booster.save_model(parent / "xgboost.ubj")
+    _seal_test_bundle(parent)
+    coefficients = original.coefficients.copy()
+    coefficients[0] += 0.125
+    cases = {}
+    for rounds in (1, 4):
+        for method in ("raw", "sigmoid"):
+            name = f"prefix{rounds:03d}_{method}"
+            path = root / name
+            calibration = (
+                CalibrationMap("raw") if method == "raw" else CalibrationMap("sigmoid", (1.0, 0.0))
+            )
+            export_prefix_bundle(
+                parent,
+                rounds,
+                calibration,
+                coefficients,
+                original.intercept + 0.2,
+                path,
+                {"source": "synthetic correctness fixture", "lr_selection_sha256": "a" * 64},
+            )
+            cases[name] = path
+    cases["logistic_regression"] = cases["prefix004_raw"]
+    return parent, cases
+
+
+def _prefix_run(parent, cases, output, **kwargs):
+    return component.benchmark_calibration_bundles(
+        cases,
+        rows(),
+        output,
+        prefix_parent=parent,
+        predictors={"logistic_regression": "logistic_regression"},
+        repeats=1,
+        calls_per_case=2,
+        warmup_calls=0,
+        batch_sizes=(1, 2),
+        **kwargs,
+    )
+
+
+def test_explicit_prefix_mode_accepts_genuine_slices_and_new_common_lr(prefixes, context, tmp_path):
+    parent, cases = prefixes
+    assert file_sha256(parent / "linear.npz") != file_sha256(cases["prefix004_raw"] / "linear.npz")
+    with pytest.raises(ValueError, match="shared"):
+        component.benchmark_calibration_bundles(
+            cases,
+            rows(),
+            tmp_path / "default-rejects",
+            repeats=1,
+            calls_per_case=1,
+            warmup_calls=0,
+            batch_sizes=(1,),
+        )
+    result = _prefix_run(parent, cases, tmp_path / "prefix")
+    assert result["status"] == "completed"
+    assert result["measured_calls"] == 20
+    assert result["lineage_mode"] == "verified_frozen_parent_prefixes"
+    assert context.mask == [8, 9]
+    plan = json.loads((tmp_path / "prefix/plan.json").read_bytes())
+    assert plan["prefix_parent"]["bundle_id"] == load_bundle(parent).bundle_id
+    assert plan["cases"]["prefix001_raw"]["prefix_derivation"]["prefix_rounds"] == 1
+
+
+def test_prefix_mode_rejects_label_alias_to_the_wrong_map(prefixes, context, tmp_path):
+    parent, cases = prefixes
+    cases = {**cases, "prefix001_raw": cases["prefix001_sigmoid"]}
+    with pytest.raises(ValueError, match="prefix|method|case"):
+        _prefix_run(parent, cases, tmp_path / "result")
+
+
+def test_prefix_mode_rejects_wrong_lr_alias(prefixes, context, tmp_path):
+    parent, cases = prefixes
+    cases = {**cases, "logistic_regression": cases["prefix001_raw"]}
+    with pytest.raises(ValueError, match="LR|alias|parent"):
+        _prefix_run(parent, cases, tmp_path / "result")
+
+
+def test_prefix_mode_rejects_different_selected_lr_bytes(prefixes, context, tmp_path):
+    parent, cases = prefixes
+    changed = tmp_path / "changed"
+    shutil.copytree(cases["prefix001_raw"], changed)
+    with np.load(changed / "linear.npz", allow_pickle=False) as linear:
+        coefficients, intercept = linear["coefficients"].copy(), linear["intercept"].copy()
+    coefficients[0] += 1
+    np.savez_compressed(changed / "linear.npz", coefficients=coefficients, intercept=intercept)
+    _seal_test_bundle(changed)
+    with pytest.raises(ValueError, match="shared|LR|linear"):
+        _prefix_run(parent, {**cases, "prefix001_raw": changed}, tmp_path / "result")
+
+
+def test_prefix_mode_rejects_replaced_tree_even_when_checksums_are_updated(
+    prefixes, context, tmp_path
+):
+    parent, cases = prefixes
+    changed = tmp_path / "wrong-tree"
+    shutil.copytree(cases["prefix001_raw"], changed)
+    load_bundle(parent).booster[1:2].save_model(changed / "xgboost.ubj")
+    _seal_test_bundle(changed)
+    with pytest.raises(ValueError, match="prefix|native|tree"):
+        _prefix_run(parent, {**cases, "prefix001_raw": changed}, tmp_path / "result")
+
+
+def test_prefix_mode_rejects_raw_prediction_bypass(prefixes, context, tmp_path):
+    parent, cases = prefixes
+    with pytest.raises(ValueError, match="predictor|route"):
+        component.benchmark_calibration_bundles(
+            cases,
+            rows(),
+            tmp_path / "result",
+            prefix_parent=parent,
+            predictors={
+                "logistic_regression": "logistic_regression",
+                "prefix001_sigmoid": "xgboost_raw",
+            },
+            repeats=1,
+            calls_per_case=1,
+            warmup_calls=0,
+            batch_sizes=(1,),
+        )
+
+
+def test_prefix_mode_requires_complete_raw_sigmoid_pairs(prefixes, context, tmp_path):
+    parent, cases = prefixes
+    incomplete = {name: path for name, path in cases.items() if name != "prefix001_sigmoid"}
+    with pytest.raises(ValueError, match="raw and sigmoid"):
+        _prefix_run(parent, incomplete, tmp_path / "result")
+
+
+def test_prefix_mode_binds_exact_parent_identity(prefixes, context, tmp_path):
+    parent, cases = prefixes
+    other = tmp_path / "different-parent-identity"
+    shutil.copytree(parent, other)
+    report = other / "report.json"
+    report.write_bytes(report.read_bytes() + b" ")
+    _seal_test_bundle(other)
+    with pytest.raises(ValueError, match="parent|derivation"):
+        _prefix_run(other, cases, tmp_path / "result")
+
+
+def test_prefix_mode_rejects_actual_beta_map_despite_valid_manifest(prefixes, context, tmp_path):
+    from ctr_platform.calibration import CalibrationMap
+
+    parent, cases = prefixes
+    changed = tmp_path / "unsupported-map"
+    shutil.copytree(cases["prefix001_raw"], changed)
+    (changed / "calibrator.json").write_bytes(
+        canonical_json(CalibrationMap("beta", (1.0, 1.0, 0.0)).to_dict())
+    )
+    _seal_test_bundle(changed)
+    with pytest.raises(ValueError, match="method|parent|calibration"):
+        _prefix_run(parent, {**cases, "prefix001_raw": changed}, tmp_path / "result")
+
+
+def test_prefix_parent_cannot_change_during_component(prefixes, context, tmp_path, monkeypatch):
+    parent, cases = prefixes
+    local_parent = tmp_path / "local-parent"
+    shutil.copytree(parent, local_parent)
+    real_load = component.load_bundle
+
+    def observed_load(path):
+        actual = real_load(path)
+        if path == local_parent:
+            return actual
+
+        class ChangedParent:
+            encoder, bundle_id = actual.encoder, actual.bundle_id
+
+            def predict_encoded(self, *args, **kwargs):
+                result = actual.predict_encoded(*args, **kwargs)
+                report = local_parent / "report.json"
+                report.write_bytes(report.read_bytes() + b" ")
+                return result
+
+        return ChangedParent()
+
+    monkeypatch.setattr(component, "load_bundle", observed_load)
+    output = tmp_path / "result"
+    with pytest.raises(RuntimeError, match="parent changed"):
+        _prefix_run(local_parent, cases, output)
+    assert context.mask == [8, 9]
+    assert not (output / "report.json").exists()
+
+
+def test_prefix_output_cannot_be_created_inside_parent(prefixes, context):
+    parent, cases = prefixes
+    output = parent / "forbidden-cost-output"
+    with pytest.raises(ValueError, match="bundle"):
+        _prefix_run(parent, cases, output)
+    assert not output.exists()
+
+
+def test_loader_manifest_race_cannot_pair_old_identity_with_new_raw_seal(
+    real_bundle, context, tmp_path, monkeypatch
+):
+    local = tmp_path / "local-bundle"
+    shutil.copytree(real_bundle, local)
+    actual_load = component.load_bundle
+
+    def changed_after_load(path):
+        loaded = actual_load(path)
+        manifest_path = path / "manifest.json"
+        changed = json.loads(manifest_path.read_bytes())
+        changed["late_extra"] = "must not be trusted as loaded identity"
+        manifest_path.write_bytes(canonical_json(changed))
+        return loaded
+
+    monkeypatch.setattr(component, "load_bundle", changed_after_load)
+    output = tmp_path / "result"
+    with pytest.raises(ValueError, match="manifest|identity"):
+        run(local, output)
+    assert not (output / "plan.json").exists()
+    assert not (output / "report.json").exists()
+    assert not (output / "blocks").exists()
+    assert (output / "failure.json").exists()

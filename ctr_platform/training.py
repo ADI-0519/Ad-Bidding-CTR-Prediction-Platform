@@ -10,9 +10,11 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from importlib.metadata import version
 from pathlib import Path
+from types import MappingProxyType
 
 import numpy as np
 import xgboost as xgb
+from scipy.sparse import csr_matrix
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
@@ -21,6 +23,20 @@ from ctr_platform.artifacts import canonical_json, file_sha256
 from ctr_platform.data import Record, validate_development_splits, validate_splits
 from ctr_platform.features import FeatureEncoder
 from ctr_platform.model import ARTIFACT_FILES, ModelBundle
+
+LR_FIT_SETTINGS = MappingProxyType(
+    {
+        "solver": "liblinear",
+        "max_iter": 1000,
+        "tol": 1e-6,
+        "fit_intercept": True,
+        "intercept_scaling": 1,
+        "dual": False,
+        "class_weight": None,
+        "warm_start": False,
+        "l1_ratio": 0.0,
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -40,9 +56,24 @@ class TrainingConfig:
             raise ValueError("seed must be an integer within [0,2**32)")
 
 
+def _binary_labels(labels) -> np.ndarray:
+    if np.ma.isMaskedArray(labels):
+        raise ValueError("masked labels are not accepted")
+    labels_array = np.asarray(labels)
+    if labels_array.ndim != 1 or not labels_array.size:
+        raise ValueError("labels require a nonempty 1D vector")
+    if labels_array.dtype.kind not in "iu" or not np.isin(labels_array, [0, 1]).all():
+        raise ValueError("labels must be binary integers, not booleans or floats")
+    if not isinstance(labels, np.ndarray) and any(
+        isinstance(value, (bool, np.bool_)) for value in labels
+    ):
+        raise ValueError("boolean labels are not accepted")
+    return labels_array.astype(np.int32, copy=False)
+
+
 def validate_predictions(labels, probabilities) -> tuple[np.ndarray, np.ndarray]:
     """One metric boundary: strict binary labels and explicit float64 probabilities."""
-    labels_array, values = np.asarray(labels), np.asarray(probabilities)
+    labels_array, values = _binary_labels(labels), np.asarray(probabilities)
     if (
         labels_array.ndim != 1
         or values.ndim != 1
@@ -50,16 +81,13 @@ def validate_predictions(labels, probabilities) -> tuple[np.ndarray, np.ndarray]
         or labels_array.shape != values.shape
     ):
         raise ValueError("labels and probabilities require matching nonempty 1D shapes")
-    if labels_array.dtype.kind not in "iu" or not np.isin(labels_array, [0, 1]).all():
-        raise ValueError("labels must be binary integers, not booleans or floats")
     if values.dtype.kind not in "iuf":
         raise ValueError("probabilities must be numeric, not booleans")
     # Mixed Python lists otherwise silently coerce bools to int/float in NumPy.
-    for original in (labels, probabilities):
-        if not isinstance(original, np.ndarray) and any(
-            isinstance(value, (bool, np.bool_)) for value in original
-        ):
-            raise ValueError("boolean labels/probabilities are not accepted")
+    if not isinstance(probabilities, np.ndarray) and any(
+        isinstance(value, (bool, np.bool_)) for value in probabilities
+    ):
+        raise ValueError("boolean probabilities are not accepted")
     values = values.astype(np.float64, copy=False)
     if not np.isfinite(values).all() or not ((0 <= values) & (values <= 1)).all():
         raise ValueError("probabilities must be finite and within [0,1]")
@@ -195,19 +223,7 @@ def _base_parameters(config: TrainingConfig) -> dict:
     }
 
 
-def fit_development(
-    fit_records: list[Record],
-    tune_records: list[Record],
-    calibration_records: list[Record],
-    config: TrainingConfig = TrainingConfig(),
-    *,
-    lr_cs: Sequence[float] = (0.1, 1.0, 10.0),
-    xgboost_grid: Sequence[dict] | None = None,
-    cpu_budget_seconds: float = 7200,
-    progress_callback: Callable[[dict], None] | None = None,
-) -> FittedModels:
-    """Select from development roles only; this function cannot receive test rows."""
-    budget = _CpuBudget(cpu_budget_seconds)
+def _validate_lr_cs(lr_cs):
     if (
         not lr_cs
         or len(lr_cs) > 128
@@ -219,44 +235,10 @@ def fit_development(
         raise ValueError(
             "LR candidates must be a bounded nonempty list of positive finite C values"
         )
-    grid = (
-        [{"max_depth": 4, "min_child_weight": 5, "eta": 0.1}]
-        if xgboost_grid is None
-        else list(xgboost_grid)
-    )
-    if not grid or len(grid) > 12:
-        raise ValueError("XGBoost grid requires 1-12 declared candidates")
-    for item in grid:
-        if not isinstance(item, dict) or set(item) - {"max_depth", "min_child_weight", "eta"}:
-            raise ValueError("XGBoost grid may vary only depth, child weight and eta")
-        for name, value in item.items():
-            if (
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-                or not math.isfinite(value)
-            ):
-                raise ValueError(f"invalid XGBoost {name}")
-            if name == "max_depth" and (type(value) is not int or not 1 <= value <= 16):
-                raise ValueError("XGBoost max_depth must be an integer within [1,16]")
-            if name == "min_child_weight" and value < 0 or name == "eta" and not 0 < value <= 1:
-                raise ValueError(f"invalid XGBoost {name}")
-    if progress_callback is not None and not callable(progress_callback):
-        raise ValueError("progress_callback must be callable")
-    splits = {"fit": fit_records, "tune": tune_records, "calibrate": calibration_records}
-    validate_development_splits(splits)
-    for name, records in splits.items():
-        if {record.label for record in records} != {0, 1}:
-            raise ValueError(f"{name} requires both label classes")
-    features = {name: [record.features for record in rows] for name, rows in splits.items()}
-    encoder = FeatureEncoder.fit(features["fit"], n_features=config.n_features)
-    matrices = {name: encoder.transform(rows) for name, rows in features.items()}
-    labels = {
-        name: np.asarray([record.label for record in rows], dtype=np.int32)
-        for name, rows in splits.items()
-    }
-    prevalence = float(labels["fit"].mean())
-    trials = []
+    return tuple(float(value) for value in lr_cs)
 
+
+def _trial_runner(budget, trials, progress_callback):
     def run_trial(family: str, index: int, parameters: dict, operation):
         started = time.process_time()
         event = {
@@ -296,28 +278,155 @@ def fit_development(
             progress_callback(copy.deepcopy(event))
         return model, float(loss)
 
+    return run_trial
+
+
+def _select_logistic(
+    fit_matrix, fit_labels, tune_matrix, tune_labels, cs, seed, run_trial, settings
+):
     linear = None
     lr_loss, selected_c = math.inf, None
-    for index, strength in enumerate(lr_cs):
-        parameters = {
-            "C": float(strength),
-            "solver": "liblinear",
-            "max_iter": 500,
-            "random_state": config.seed,
-        }
+    for index, strength in enumerate(cs):
+        parameters = {"C": float(strength), **settings, "random_state": seed}
 
         def fit_linear(parameters=parameters):
-            model = LogisticRegression(**parameters).fit(matrices["fit"], labels["fit"])
+            model = LogisticRegression(**parameters).fit(fit_matrix, fit_labels)
             loss = float(
-                binary_log_losses(
-                    labels["tune"], model.predict_proba(matrices["tune"])[:, 1]
-                ).mean()
+                binary_log_losses(tune_labels, model.predict_proba(tune_matrix)[:, 1]).mean()
             )
             return model, loss, {}
 
         candidate, loss = run_trial("logistic_regression", index, parameters, fit_linear)
         if loss < lr_loss:
             linear, lr_loss, selected_c = candidate, loss, float(strength)
+
+    return linear, lr_loss, selected_c
+
+
+def fit_logistic_baseline(
+    fit_matrix: csr_matrix,
+    fit_labels,
+    tune_matrix: csr_matrix,
+    tune_labels,
+    cs: Sequence[float] = (0.001, 0.01, 0.1, 1, 10),
+    seed: int = 20261210,
+    cpu_budget_seconds: float = 1800,
+    *,
+    progress_callback: Callable[[dict], None] | None = None,
+) -> tuple[np.ndarray, float, float, list[dict]]:
+    """Select one fixed-grid LR comparator from development-only encoded roles."""
+    budget = _CpuBudget(cpu_budget_seconds)
+    cs = _validate_lr_cs(cs)
+    if type(seed) is not int or not 0 <= seed < 2**32:
+        raise ValueError("seed must be an integer within [0,2**32)")
+    if progress_callback is not None and not callable(progress_callback):
+        raise ValueError("progress_callback must be callable")
+    labels = []
+    for name, matrix, target in (
+        ("fit", fit_matrix, fit_labels),
+        ("tune", tune_matrix, tune_labels),
+    ):
+        if (
+            not isinstance(matrix, csr_matrix)
+            or min(matrix.shape) < 1
+            or matrix.data.dtype.kind not in "iuf"
+            or not np.isfinite(matrix.data).all()
+        ):
+            raise ValueError(f"{name} requires nonempty finite numeric CSR features")
+        checked = _binary_labels(target)
+        if checked.size != matrix.shape[0] or set(checked) != {0, 1}:
+            raise ValueError(f"{name} labels must match rows and contain both classes")
+        labels.append(checked)
+    if fit_matrix.shape[1] != tune_matrix.shape[1]:
+        raise ValueError("fit/tune feature dimensions differ")
+    trials = []
+    linear, _loss, selected = _select_logistic(
+        fit_matrix,
+        labels[0],
+        tune_matrix,
+        labels[1],
+        cs,
+        seed,
+        _trial_runner(budget, trials, progress_callback),
+        dict(LR_FIT_SETTINGS),
+    )
+    budget.check()
+    coefficients = np.array(linear.coef_[0], dtype=np.float64, copy=True)
+    intercept = float(linear.intercept_[0])
+    if (
+        coefficients.shape != (fit_matrix.shape[1],)
+        or not np.isfinite(coefficients).all()
+        or not math.isfinite(intercept)
+    ):
+        raise ValueError("LR selected invalid numeric parameters")
+    coefficients.flags.writeable = False
+    return coefficients, intercept, selected, trials
+
+
+def fit_development(
+    fit_records: list[Record],
+    tune_records: list[Record],
+    calibration_records: list[Record],
+    config: TrainingConfig = TrainingConfig(),
+    *,
+    lr_cs: Sequence[float] = (0.1, 1.0, 10.0),
+    xgboost_grid: Sequence[dict] | None = None,
+    cpu_budget_seconds: float = 7200,
+    progress_callback: Callable[[dict], None] | None = None,
+) -> FittedModels:
+    """Select from development roles only; this function cannot receive test rows."""
+    budget = _CpuBudget(cpu_budget_seconds)
+    lr_cs = _validate_lr_cs(lr_cs)
+    grid = (
+        [{"max_depth": 4, "min_child_weight": 5, "eta": 0.1}]
+        if xgboost_grid is None
+        else list(xgboost_grid)
+    )
+    if not grid or len(grid) > 12:
+        raise ValueError("XGBoost grid requires 1-12 declared candidates")
+    for item in grid:
+        if not isinstance(item, dict) or set(item) - {"max_depth", "min_child_weight", "eta"}:
+            raise ValueError("XGBoost grid may vary only depth, child weight and eta")
+        for name, value in item.items():
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+            ):
+                raise ValueError(f"invalid XGBoost {name}")
+            if name == "max_depth" and (type(value) is not int or not 1 <= value <= 16):
+                raise ValueError("XGBoost max_depth must be an integer within [1,16]")
+            if name == "min_child_weight" and value < 0 or name == "eta" and not 0 < value <= 1:
+                raise ValueError(f"invalid XGBoost {name}")
+    if progress_callback is not None and not callable(progress_callback):
+        raise ValueError("progress_callback must be callable")
+    splits = {"fit": fit_records, "tune": tune_records, "calibrate": calibration_records}
+    validate_development_splits(splits)
+    for name, records in splits.items():
+        if {record.label for record in records} != {0, 1}:
+            raise ValueError(f"{name} requires both label classes")
+    features = {name: [record.features for record in rows] for name, rows in splits.items()}
+    encoder = FeatureEncoder.fit(features["fit"], n_features=config.n_features)
+    matrices = {name: encoder.transform(rows) for name, rows in features.items()}
+    labels = {
+        name: np.asarray([record.label for record in rows], dtype=np.int32)
+        for name, rows in splits.items()
+    }
+    prevalence = float(labels["fit"].mean())
+    trials = []
+
+    run_trial = _trial_runner(budget, trials, progress_callback)
+
+    linear, lr_loss, selected_c = _select_logistic(
+        matrices["fit"],
+        labels["fit"],
+        matrices["tune"],
+        labels["tune"],
+        lr_cs,
+        config.seed,
+        run_trial,
+        {"solver": "liblinear", "max_iter": 500},
+    )
 
     fit_matrix = xgb.DMatrix(matrices["fit"], label=labels["fit"], nthread=config.threads)
     tune_matrix = xgb.DMatrix(matrices["tune"], label=labels["tune"], nthread=config.threads)

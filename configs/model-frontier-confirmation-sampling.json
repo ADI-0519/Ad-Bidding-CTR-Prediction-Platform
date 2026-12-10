@@ -1,0 +1,78 @@
+{
+  "intended_rows": 300000,
+  "protocol_version": 1,
+  "revision": "e11d69ae913b16cdd7387706a2133def0fdc6ced",
+  "seed": 20261210,
+  "selected_source_bytes": 283550477,
+  "selection": [
+    {
+      "candidate_shards": 252,
+      "day": "2015-02-28",
+      "listing_sha256": "186ea218fbb2d4dfe4521fa6c4780b27654fd8b72af9964f04b4f17ec9ca000c",
+      "listing_url": "https://huggingface.co/api/datasets/criteo/CriteoClickLogs/tree/e11d69ae913b16cdd7387706a2133def0fdc6ced/data/day=2015-02-28?limit=1000",
+      "shards": [
+        {
+          "bytes": 47929181,
+          "path": "data/day=2015-02-28/part-04589-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+          "row_seed_sha256": "a782e35d317b48a6dd405c83a9e142fd1fa1ba1876a2bb5878b8e73eb9c04bc4",
+          "rows_to_select": 50000,
+          "sha256": "58a4ca12dce8e72d3e86e39b392b1299d8533f899a3d72e03f0df53c4e858620"
+        },
+        {
+          "bytes": 47891833,
+          "path": "data/day=2015-02-28/part-05443-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+          "row_seed_sha256": "7ff41671ab20b7cccef78446a4e1a3615162b50c56da3d43c86da32facc8193e",
+          "rows_to_select": 50000,
+          "sha256": "ba217621252ab1a8e85ef5894b947f77291f8fb3bb818a9e7c4817b73e89ef61"
+        }
+      ]
+    },
+    {
+      "candidate_shards": 250,
+      "day": "2015-03-01",
+      "listing_sha256": "a7921e6583e86341ece41da00e96527a22c94ba6d1cb59d20aa6587bc27d0814",
+      "listing_url": "https://huggingface.co/api/datasets/criteo/CriteoClickLogs/tree/e11d69ae913b16cdd7387706a2133def0fdc6ced/data/day=2015-03-01?limit=1000",
+      "shards": [
+        {
+          "bytes": 47555438,
+          "path": "data/day=2015-03-01/part-02645-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+          "row_seed_sha256": "c47c2e98354ddd6931267d10f475daefb278f26f4a9203f1a9511eb39228bd11",
+          "rows_to_select": 50000,
+          "sha256": "ae45bb7bc6f871dd0a40a179b1b4e4823b4034af90f6ec9bd0207cec93a9c8d6"
+        },
+        {
+          "bytes": 47678048,
+          "path": "data/day=2015-03-01/part-00767-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+          "row_seed_sha256": "fb9a51104e73352cb98d71055c6a5979b67d869bc6df8d237331c76bbade9b6a",
+          "rows_to_select": 50000,
+          "sha256": "60c373a349d935aca1e60c256f8d8ee2882e54f700ad41228bc705ebadf62103"
+        }
+      ]
+    },
+    {
+      "candidate_shards": 250,
+      "day": "2015-03-02",
+      "listing_sha256": "b30a14c0e814ac6371b970fc3e713a22b6082bca40910f79de7c148418b0c483",
+      "listing_url": "https://huggingface.co/api/datasets/criteo/CriteoClickLogs/tree/e11d69ae913b16cdd7387706a2133def0fdc6ced/data/day=2015-03-02?limit=1000",
+      "shards": [
+        {
+          "bytes": 46236329,
+          "path": "data/day=2015-03-02/part-02333-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+          "row_seed_sha256": "4f148e04b10e61dfed87dfcae17ba9989a71dddf450e9d48ee57f51686df4410",
+          "rows_to_select": 50000,
+          "sha256": "f3cfa337ea4b272a3901446b35a13c4af1638c04aabb5997dc07fd9214f852ed"
+        },
+        {
+          "bytes": 46259648,
+          "path": "data/day=2015-03-02/part-02828-99c339d5-fbac-4110-9dcf-75453a61a5c1.c000.snappy.parquet",
+          "row_seed_sha256": "14dfe75e2049fc8e14786e10401e833adb763d76344436ed02e6be25dd7b0a93",
+          "rows_to_select": 50000,
+          "sha256": "2513808ec4e6da75124fd4cf31bc6b989f89433f33b1026588280283fe168d40"
+        }
+      ]
+    }
+  ],
+  "selection_rule": "Per label choose two paths by ascending SHA256 UTF-8 seed:path, then path tie-break; row seed SHA256 UTF-8 rows:seed:path; existing Python-random-sample-sorted-v1 sampler selects50000 distinct sorted row indices per shard. Never replace a shard based on labels.",
+  "source": "https://huggingface.co/datasets/criteo/CriteoClickLogs",
+  "status": "prospective_not_acquired_or_evaluated"
+}
