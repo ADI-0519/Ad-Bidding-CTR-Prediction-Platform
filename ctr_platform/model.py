@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import shutil
 import tempfile
 import time
@@ -188,49 +189,202 @@ def load_bundle(path: Path | str) -> ModelBundle:
     )
 
 
-def export_calibrated_bundle(
-    base_path: Path | str,
-    calibration: CalibrationMap,
-    output: Path | str,
-    report: dict,
-) -> dict:
-    """Publish a numeric-map derivative without rewriting the frozen model weights."""
+def _parent_artifacts(base_path: Path):
+    manifest_bytes = (base_path / "manifest.json").read_bytes()
+    manifest_hash = hashlib.sha256(manifest_bytes).hexdigest()
+    manifest = json.loads(manifest_bytes)
+    parent = load_bundle(base_path)
+    if parent.bundle_id != hashlib.sha256(canonical_json(manifest)).hexdigest():
+        raise ValueError("base identity changed during calibrated export")
+    return parent, manifest, manifest_hash
+
+
+def _verify_parent_artifacts(base_path: Path, manifest: dict, manifest_hash: str):
+    if file_sha256(base_path / "manifest.json") != manifest_hash or any(
+        file_sha256(base_path / name) != digest for name, digest in manifest["files"].items()
+    ):
+        raise ValueError("base artifacts or manifest changed during calibrated export")
+
+
+def _copy_parent_file(base_path: Path, staging: Path, name: str, manifest: dict):
+    shutil.copyfile(base_path / name, staging / name)
+    if file_sha256(staging / name) != manifest["files"][name]:
+        raise ValueError(f"base artifact changed during calibrated export: {name}")
+
+
+def _publish_calibrated_derivative(base_path, calibration, output, report, write_weights):
     base_path, output = Path(base_path), Path(output)
     if output.exists():
         raise FileExistsError(f"experiment already exists: {output}")
     if not isinstance(calibration, CalibrationMap):
         raise TypeError("calibration must be a validated CalibrationMap")
-    manifest_bytes = (base_path / "manifest.json").read_bytes()
-    manifest_hash = hashlib.sha256(manifest_bytes).hexdigest()
-    original = json.loads(manifest_bytes)
-    parent = load_bundle(base_path)
-    if parent.bundle_id != hashlib.sha256(canonical_json(original)).hexdigest():
-        raise ValueError("base identity changed during calibrated export")
+    parent, original, manifest_hash = _parent_artifacts(base_path)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".calibrated-bundle-", dir=output.parent) as temporary:
         staging = Path(temporary) / "content"
         staging.mkdir()
-        for name in ("encoder.json", "xgboost.ubj", "linear.npz"):
-            shutil.copyfile(base_path / name, staging / name)
-            if file_sha256(staging / name) != original["files"][name]:
-                raise ValueError(f"base artifact changed during calibrated export: {name}")
-        (staging / "calibrator.json").write_bytes(canonical_json(calibration.to_dict()))
-        (staging / "report.json").write_bytes(
-            canonical_json(
-                {
-                    **report,
-                    "parent_bundle_id": parent.bundle_id,
-                    "parent_manifest_sha256": manifest_hash,
-                }
-            )
+        _copy_parent_file(base_path, staging, "encoder.json", original)
+        derivation, weight_hashes = write_weights(parent, original, staging)
+        calibration_bytes = canonical_json(calibration.to_dict())
+        report_bytes = canonical_json(
+            {
+                **report,
+                "parent_bundle_id": parent.bundle_id,
+                "parent_manifest_sha256": manifest_hash,
+                **derivation,
+            }
         )
+        (staging / "calibrator.json").write_bytes(calibration_bytes)
+        (staging / "report.json").write_bytes(report_bytes)
         manifest = {
             "format_version": 2,
-            "files": {name: file_sha256(staging / name) for name in ARTIFACT_FILES},
+            "files": {
+                "encoder.json": original["files"]["encoder.json"],
+                **weight_hashes,
+                "calibrator.json": hashlib.sha256(calibration_bytes).hexdigest(),
+                "report.json": hashlib.sha256(report_bytes).hexdigest(),
+            },
         }
         (staging / "manifest.json").write_bytes(canonical_json(manifest))
-        load_bundle(staging)  # Validate the exact published schema and native dimensions.
-        if file_sha256(base_path / "manifest.json") != manifest_hash:
-            raise ValueError("base manifest changed during calibrated export")
+        load_bundle(staging)
+        _verify_parent_artifacts(base_path, original, manifest_hash)
         staging.rename(output)
     return manifest
+
+
+def export_calibrated_bundle(
+    base_path: Path | str, calibration: CalibrationMap, output: Path | str, report: dict
+) -> dict:
+    """Publish a numeric-map derivative without rewriting the frozen weights."""
+
+    def copy_weights(_parent, original, staging):
+        for name in ("xgboost.ubj", "linear.npz"):
+            _copy_parent_file(Path(base_path), staging, name, original)
+        return {}, {name: original["files"][name] for name in ("xgboost.ubj", "linear.npz")}
+
+    return _publish_calibrated_derivative(base_path, calibration, output, report, copy_weights)
+
+
+def _prefix_rounds(rounds, parent: ModelBundle) -> int:
+    total = parent.booster.num_boosted_rounds()
+    if type(rounds) is not int or not 1 <= rounds <= total:
+        raise ValueError("prefix rounds must be an integer within the parent boosting trajectory")
+    return total
+
+
+def _selection_digest(report: dict) -> str:
+    if not isinstance(report, dict):
+        raise ValueError("prefix derivation requires report metadata")
+    value = report.get("lr_selection_sha256")
+    if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None:
+        raise ValueError("prefix derivation requires the LR-selection SHA256")
+    return value
+
+
+def _linear_parameters(coefficients, intercept, width):
+    if np.ma.isMaskedArray(coefficients) or np.ma.isMaskedArray(intercept):
+        raise ValueError("masked prefix linear parameters are not accepted")
+    array = np.asarray(coefficients)
+    scalar = np.asarray(intercept)
+    if (
+        array.ndim != 1
+        or array.shape != (width,)
+        or array.dtype.kind not in "iuf"
+        or scalar.shape != ()
+        or scalar.dtype.kind not in "iuf"
+    ):
+        raise ValueError("invalid prefix linear parameter dimensions or numeric types")
+    if isinstance(coefficients, (tuple, list)) and any(
+        isinstance(v, (bool, np.bool_)) for v in coefficients
+    ):
+        raise ValueError("prefix linear coefficients cannot contain booleans")
+    with np.errstate(over="ignore", invalid="ignore"):
+        values = np.array(array, dtype=np.float64, copy=True)
+        offset = float(scalar)
+    if not np.isfinite(values).all() or not np.isfinite(offset):
+        raise ValueError("prefix linear parameters must be finite float64")
+    return values, offset
+
+
+def export_prefix_bundle(
+    base_path: Path | str,
+    rounds: int,
+    calibration: CalibrationMap,
+    coefficients: np.ndarray,
+    intercept: float,
+    output: Path | str,
+    report: dict,
+) -> dict:
+    """Materialize one frozen trajectory prefix, never a retrained tree model."""
+    _selection_digest(report)
+    if not isinstance(calibration, CalibrationMap) or calibration.method not in ("raw", "sigmoid"):
+        raise ValueError("prefix calibration must be raw or sigmoid")
+
+    def prefix_weights(parent, original, staging):
+        _prefix_rounds(rounds, parent)
+        values, offset = _linear_parameters(coefficients, intercept, parent.encoder.n_features)
+        prefix = parent.booster[:rounds]
+        prefix.save_model(staging / "xgboost.ubj")
+        expected = hashlib.sha256(bytes(prefix.save_raw(raw_format="ubj"))).hexdigest()
+        if file_sha256(staging / "xgboost.ubj") != expected:
+            raise ValueError("stored tree differs from its actual parent prefix")
+        # NumPy writes entries with ZipInfo's fixed epoch timestamp, preserving
+        # identical bytes for identical values/key order in the sealed runtime.
+        np.savez_compressed(
+            staging / "linear.npz", coefficients=values, intercept=np.asarray(offset)
+        )
+        linear_hash = file_sha256(staging / "linear.npz")
+        metadata = {
+            "derivation": "frozen_booster_prefix",
+            "parent_tree_sha256": original["files"]["xgboost.ubj"],
+            "prefix_rounds": rounds,
+            "linear_artifact_sha256": linear_hash,
+            "lr_selection_sha256": _selection_digest(report),
+        }
+        return metadata, {"xgboost.ubj": expected, "linear.npz": linear_hash}
+
+    return _publish_calibrated_derivative(base_path, calibration, output, report, prefix_weights)
+
+
+def verify_prefix_derivation(parent_path: Path | str, candidate_path: Path | str) -> dict:
+    """Verify actual serialized prefix/encoder bytes, not just descriptive labels."""
+    parent_path, candidate_path = Path(parent_path), Path(candidate_path)
+    parent, original, manifest_hash = _parent_artifacts(parent_path)
+    candidate = load_bundle(candidate_path)
+    report = json.loads((candidate_path / "report.json").read_bytes())
+    if not isinstance(report, dict):
+        raise ValueError("invalid prefix derivation report")
+    rounds = report.get("prefix_rounds")
+    total = _prefix_rounds(rounds, parent)
+    if (
+        report.get("derivation") != "frozen_booster_prefix"
+        or report.get("parent_bundle_id") != parent.bundle_id
+        or report.get("parent_manifest_sha256") != manifest_hash
+        or report.get("parent_tree_sha256") != original["files"]["xgboost.ubj"]
+        or candidate.calibrator is None
+        or candidate.calibrator.method not in ("raw", "sigmoid")
+    ):
+        raise ValueError("prefix derivation metadata does not bind the declared parent")
+    encoder_hash = file_sha256(candidate_path / "encoder.json")
+    linear_hash = file_sha256(candidate_path / "linear.npz")
+    expected_tree = hashlib.sha256(
+        bytes(parent.booster[:rounds].save_raw(raw_format="ubj"))
+    ).hexdigest()
+    if (
+        encoder_hash != original["files"]["encoder.json"]
+        or file_sha256(candidate_path / "xgboost.ubj") != expected_tree
+        or report.get("linear_artifact_sha256") != linear_hash
+    ):
+        raise ValueError("prefix artifact bytes differ from their declared derivation")
+    _verify_parent_artifacts(parent_path, original, manifest_hash)
+    return {
+        "prefix_rounds": rounds,
+        "parent_rounds": total,
+        "method": candidate.calibrator.method,
+        "parent_bundle_id": parent.bundle_id,
+        "parent_manifest_sha256": manifest_hash,
+        "parent_tree_sha256": original["files"]["xgboost.ubj"],
+        "encoder_sha256": encoder_hash,
+        "linear_artifact_sha256": linear_hash,
+        "lr_selection_sha256": _selection_digest(report),
+    }

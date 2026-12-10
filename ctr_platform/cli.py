@@ -74,6 +74,16 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--fitted", type=Path, required=True)
         if name == "calibration-confirm":
             command.add_argument("--selection", type=Path, required=True)
+    for name in ("frontier-fit", "frontier-confirm"):
+        command = commands.add_parser(name, help="sealed single-trajectory model-size study")
+        command.add_argument("--protocol", type=Path, required=True)
+        command.add_argument("--output", type=Path, required=True)
+        if name == "frontier-fit":
+            command.add_argument("--prepared", type=Path, required=True)
+            command.add_argument("--bundle", type=Path, required=True)
+        else:
+            command.add_argument("--fitted", type=Path, required=True)
+            command.add_argument("--data", type=Path)
     diagnose = commands.add_parser(
         "diagnose", help="attribute coarse failure stages in an audited trace"
     )
@@ -180,6 +190,21 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _role_acquisition(protocol_path: Path, role: str, output: Path):
+    """Return metadata-bound acquisition; only the staged controller invokes it."""
+    protocol = json.loads(protocol_path.read_bytes())
+    manifest = protocol_path.parent / protocol["role_manifests"][role]["path"]
+
+    def acquire():
+        from ctr_platform.sampling import sample_manifest
+
+        return sample_manifest(
+            manifest, output / "source", max_source_bytes=protocol["max_source_bytes"]
+        )
+
+    return acquire
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
@@ -232,6 +257,21 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             return 0 if report["capture_valid"] else 1
+        elif args.command.startswith("frontier-"):
+            from ctr_platform.model_frontier import confirm_frontier, fit_frontier
+
+            if args.command == "frontier-fit":
+                fit_frontier(args.protocol, args.prepared, args.bundle, args.output)
+            else:
+                acquire_data = (
+                    _role_acquisition(args.protocol, "confirmation", args.output)
+                    if args.data is None
+                    else None
+                )
+                confirm_frontier(
+                    args.protocol, args.data, args.fitted, args.output, acquire_data=acquire_data
+                )
+            print(json.dumps({"stage": args.command, "output": str(args.output)}))
         elif args.command.startswith("calibration-"):
             from ctr_platform.calibration_study import (
                 confirm_calibration_study,
@@ -245,21 +285,11 @@ def main(argv: list[str] | None = None) -> int:
                 )
             else:
                 role = "selection" if args.command == "calibration-select" else "confirmation"
-                acquire_data = None
-                if args.data is None:
-                    # Metadata only here. The controller verifies prior seals and
-                    # creates its claim before it invokes this acquisition callback.
-                    protocol = json.loads(args.protocol.read_bytes())
-                    manifest = args.protocol.parent / protocol["role_manifests"][role]["path"]
-
-                    def acquire_data():
-                        from ctr_platform.sampling import sample_manifest
-
-                        return sample_manifest(
-                            manifest,
-                            args.output / "source",
-                            max_source_bytes=protocol["max_source_bytes"],
-                        )
+                acquire_data = (
+                    _role_acquisition(args.protocol, role, args.output)
+                    if args.data is None
+                    else None
+                )
 
                 if role == "selection":
                     select_calibration_study(

@@ -203,6 +203,48 @@ class KafkaIntegrationTests(unittest.TestCase):
                 )
                 self.assert_committed(self.input, messages)
 
+    def test_saved_tree_prefix_scores_through_real_kafka(self) -> None:
+        from ctr_platform.calibration import CalibrationMap
+        from ctr_platform.model import export_prefix_bundle
+
+        rounds = min(2, self.bundle.booster.num_boosted_rounds())
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "prefix"
+            export_prefix_bundle(
+                self.bundle_path,
+                rounds,
+                CalibrationMap("sigmoid", (0.9, -0.1)),
+                self.bundle.coefficients,
+                self.bundle.intercept,
+                path,
+                {"scope": "software fixture only", "lr_selection_sha256": "f" * 64},
+            )
+            bundle = load_bundle(path)
+            self.assertEqual(bundle.booster.num_boosted_rounds(), rounds)
+            jobs = [
+                self.job("prefix-0", bundle=bundle.bundle_id),
+                self.job(
+                    "prefix-1", bundle=bundle.bundle_id, features={"site": "shop", "count": None}
+                ),
+            ]
+            self.publish([job.to_bytes() for job in jobs])
+            messages = consume_count(self.input, len(jobs))
+            stats = process_batch(messages, bundle, self.input, self.output, self.config)
+            self.assertEqual(stats.scored, len(jobs))
+            results = {
+                result.identity.event_id: result
+                for result in (
+                    decode_result(m.value()) for m in consume_count(self.results, len(jobs))
+                )
+            }
+            np.testing.assert_allclose(
+                [results[job.identity.event_id].probability for job in jobs],
+                bundle.predict([job.features for job in jobs]),
+                atol=1e-7,
+                rtol=0,
+            )
+            self.assert_committed(self.input, messages)
+
     def test_crash_after_output_before_commit_replays_and_materializes_once(self) -> None:
         job = self.job("replayed")
         self.publish([job.to_bytes()])
