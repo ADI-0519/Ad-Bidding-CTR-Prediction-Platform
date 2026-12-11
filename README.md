@@ -1,6 +1,6 @@
 ﻿# Ad Bidding & CTR Prediction Platform
 
-A reproducible study of **CTR calibration and CPU inference cost**, backed by a
+A reproducible study of **CTR prediction quality, CPU cost and bounded serving**, backed by a
 **Kafka, XGBoost, logistic regression and FastAPI** serving platform with bounded
 inference and simulated value-based bidding.
 
@@ -8,19 +8,20 @@ inference and simulated value-based bidding.
 
 | Experiment | Observed result | Scope |
 |---|---|---|
-| Fixed-parent model-size study | **300,000 new confirmation records**, nine estimators, expanded five-setting LR search; 100-tree sigmoid log loss **0.131056**, versus **0.130132** for 400 trees | Smaller-model primary loss increase **0.000923**; paired encoded-CPU ratios did **not** establish a saving. One frozen trajectory, not independently optimized tree budgets. [All quality/cost results](docs/results/MODEL_SIZE_FRONTIER.md). |
-| Frozen-base recalibration study | **500,000 fresh records**, six matched-budget fits, seven candidates; preselected pooled beta confirmation log loss **0.137078**, versus raw **0.137124** on 300,000 untouched records | Small primary improvement with a conditional six-shard interval; selected Brier worsened slightly, and historical/recent alternatives had lower test loss. [All results and limitations](docs/results/CALIBRATION_STUDY.md). |
-| Matched model-size inference component | Nine fixed estimators, five blocks at batches one/64; **180,000 measured calls** | Primary paired 100/400 CPU ratios: medians **1.000 / 1.015**, with wide block variation. Encoded API only, excluding transforms, transport and deadlines. [Complete measurements](docs/results/MODEL_SIZE_FRONTIER.md). |
-| Selected-model formal study | Three control-valid W4 runs each scored **1.5 million measured requests** at 2,500 offered/s, with **58.41–64.62 ms p99** | The campaign was interrupted after 16 closed cases and includes integrity failures. Fifteen available recounts match; **no qualified full-study optimisation gain** is claimed. [Interrupted study and postmortem](docs/results/SELECTED_MODEL_ABLATION.md). |
-| Fixed-prefix HTTP attempt | Five cells met their instrumented accounting/SLO gates at 500/s; the sixth had **64 dropped arrivals**, **93.69%** useful-timely outcomes and **121.261 ms p99** | Campaign stopped with two cells unstarted and forced server cleanup. Concurrent metadata-check deviations are disclosed; **no completed isolated serving comparison**. [All attempted/unstarted cells](docs/results/PREFIX_HTTP_STUDY.md). |
+| Budget-specific model selection | **12 trained trajectories / 48 tune candidates / 300,000 fresh confirmation records**; calibrated 100 versus 400 trees: log loss **0.138033 / 0.137257** | Smaller model has **0.565% higher loss**; paired CPU-ratio medians **0.789 / 0.893** at batches one/64. Fixed-grid selection, conditional six-shard uncertainty, five cost blocks; not equivalent quality or globally optimal models. [Full study and figures](docs/results/BUDGET_SELECTION_STUDY.md). |
+| Matched Linux HTTP deployment | Both selected models passed all **eight paired cells at 500 requests/s**. Separate 400-tree ten-minute soak: **300,000 requests**, **99.7063% useful-timely**, **8.613 ms p99**, zero dropped/unaccounted work | One Linux CPU ceiling, 2 GiB, eight bounded slots, shared-host Windows generator; original **100 ms / 99%** client SLO. Includes busy/transport/late outcomes; not maximum capacity or a Windows repair. [All ten cells and independent audit](docs/results/LINUX_BUDGET_HTTP.md). |
+| Historical 400-tree Kafka operating points | Three control-valid W4 runs each scored **1.5 million measured requests** at 2,500 offered/s, with **58.41–64.62 ms p99** | Distinct original bundle/checkpoint and output-observation boundary. The factorial campaign was interrupted; **no qualified full-study optimisation gain** or new-bundle Kafka capacity is inferred. [Historical study and postmortem](docs/results/SELECTED_MODEL_ABLATION.md). |
 
-Earlier results remain separate: the [800k-record baseline evaluation](docs/results/EXPANDED_ML.md),
-[original 25-tree ten-minute Kafka reference](docs/results/NATIVE_REFERENCE.md),
-[400-tree two-minute diagnostic](docs/specs/058-instrumented-coupled-pipeline-diagnostic.md)
-and [calibration-only cost component](docs/results/CALIBRATION_STUDY.md). These have
+Retained studies include the [500k-record recalibration study](docs/results/CALIBRATION_STUDY.md),
+[single-parent prefix study](docs/results/MODEL_SIZE_FRONTIER.md),
+[failed Windows HTTP attempt](docs/results/PREFIX_HTTP_STUDY.md),
+[zero-load Linux preflight failure](docs/results/LINUX_BUDGET_HTTP_PREFLIGHT.md),
+[800k-record baseline evaluation](docs/results/EXPANDED_ML.md),
+[original 25-tree ten-minute Kafka reference](docs/results/NATIVE_REFERENCE.md) and
+[400-tree two-minute diagnostic](docs/specs/058-instrumented-coupled-pipeline-diagnostic.md). These have
 distinct executable checkpoints and completion boundaries; results are not pooled.
 
-Latest correctness validation: **809 tests, 90.66% combined line/branch coverage**,
+Latest full local validation: **879 tests, 90.36% combined line/branch coverage**,
 including all nine real-Kafka tests. The serving reports retain their separate
 historical executable checkpoints. Tests establish behaviour, not throughput.
 The [runtime-hardening report](docs/results/RUNTIME_HARDENING.md) records the
@@ -28,13 +29,17 @@ closure/placement fixes, probe overhead, interrupted execution and a later audit
 writer timeout. Fault-time stack diagnostics do not fix or identify that stall;
 no complete new confirmation or qualified optimisation gain is claimed.
 
-The [calibration research extension](docs/results/CALIBRATION_STUDY.md) is now
-implemented and evaluated, with separate fit/selection/one-shot confirmation
-stages and shared numeric map deployment. The
-[fixed-parent model-size extension](docs/results/MODEL_SIZE_FRONTIER.md) now adds
-a wider LR search, actual saved tree prefixes and a fresh one-shot comparison.
-Independently optimizing each tree budget and completing a sustained paired
-serving campaign remain separate work; encoded cost does not certify throughput.
+The current study selects depth/learning-rate settings separately at each exact
+tree budget, calibrates on disjoint historical data and consumes new final
+partitions once. Its frozen serving identities were published **before final-label
+access**. The [Linux runtime diagnosis](docs/results/HTTP_RUNTIME_DIAGNOSIS.md)
+distinguishes a reproduced Windows cleanup defect from unproved overload causes.
+The repaired Linux generation preserves its failed preflight and original model
+bindings. Encoded cost, synchronous HTTP and Kafka output observation remain
+different completion boundaries; their measurements are not pooled.
+The [new Linux Kafka clock gate](docs/results/LINUX_KAFKA_CLOCK_GATE.md) observed
+anomalies in both role probes and blocked load; the successful monotonic HTTP
+study does not certify cross-process epoch deadlines.
 
 The native reference uses prepared replay, queued audit capture, an
 [owned observer process](docs/RESOURCE_OBSERVER.md) and an explicit

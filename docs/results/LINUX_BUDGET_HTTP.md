@@ -1,10 +1,10 @@
-**Failed preflight, not a serving measurement.** The pilot reached health/runtime validation but the stats observer failed before the k6 prediction source was started. All nine higher-load slots remained unstarted. No prediction latency, throughput or model-size effect was measured. The original exit-143 classification is retained; later diagnosis of normal SIGTERM completion does not make this preflight valid.
+**Separately declared control-repair generation.** Exact model identities and the profile are inherited from the public pre-confirmation binding (ancestor plan `56035bc9…ad502`, public freeze commit `6f16f06`). The first generation failed before prediction load; this generation changes the stats-stream/normal-shutdown control implementation only. No model reselection, retraining or prediction-quality reevaluation occurred. The [failed preflight](LINUX_BUDGET_HTTP_PREFLIGHT.md) remains separate.
 
 # Linux HTTP validation of independently selected budgets
 
 ## Execution and qualification
 
-Outer execution closed: **True**. Eight-cell paired comparison complete: **False**. Entire pilot/paired/eligible-soak profile passed: **False**. Stop/skip reason: `first cell integrity/resource/source/closure failure`.
+Outer execution closed: **True**. Eight-cell paired comparison complete: **True**. Entire pilot/paired/eligible-soak profile passed: **True**. Stop/skip reason: `None`.
 
 Root's no-concurrent-project-work barrier was recorded: **True**. This is an explicit operator/agent pause record, not proof of an idle host, physical CPU separation or absence of ancestor limits.
 
@@ -12,20 +12,22 @@ Models were bound after development and before the confirmation access claim. Pr
 
 The pilot must pass integrity and SLO before higher load. Paired SLO misses remain outcomes; integrity failures stop the schedule. The single ten-minute soak is eligible only if the pilot and all eight paired cells pass. No replacement cell or automatic retry.
 
+**Ten-minute operating point:** 300,000 started and 300,000 completed requests at 500 offered/s; 299,119 useful within the 100 ms full-client budget (**99.7063%**), p99 **8.613 ms**. Dropped/unfinished/unaccounted requests and clock errors: **0 / 0 / 0 / 0**. Retained outcomes include **780 busy (503), 89 transport failures and 101 late responses**; categories overlap and must not be added. This is one conditional soak, not maximum capacity or an independent retraining replicate.
+
 ## Every planned cell
 
 | Index | Stage | Model | State | Useful / intended | Dropped | p50 ms | p95 ms | p99 ms | Integrity | SLO |
 |---:|---|---|---|---|---:|---:|---:|---:|---|---|
-| 0 | pilot | budget400_sigmoid | failed | unknown | unknown | unknown | unknown | unknown | False | None |
-| 1 | paired | budget100_sigmoid | unstarted / conditional not released | unknown | unknown | unknown | unknown | unknown | None | None |
-| 2 | paired | budget400_sigmoid | unstarted / conditional not released | unknown | unknown | unknown | unknown | unknown | None | None |
-| 3 | paired | budget400_sigmoid | unstarted / conditional not released | unknown | unknown | unknown | unknown | unknown | None | None |
-| 4 | paired | budget100_sigmoid | unstarted / conditional not released | unknown | unknown | unknown | unknown | unknown | None | None |
-| 5 | paired | budget400_sigmoid | unstarted / conditional not released | unknown | unknown | unknown | unknown | unknown | None | None |
-| 6 | paired | budget100_sigmoid | unstarted / conditional not released | unknown | unknown | unknown | unknown | unknown | None | None |
-| 7 | paired | budget100_sigmoid | unstarted / conditional not released | unknown | unknown | unknown | unknown | unknown | None | None |
-| 8 | paired | budget400_sigmoid | unstarted / conditional not released | unknown | unknown | unknown | unknown | unknown | None | None |
-| 9 | soak | budget400_sigmoid | unstarted / conditional not released | unknown | unknown | unknown | unknown | unknown | None | None |
+| 0 | pilot | budget400_sigmoid | completed | 100/100 | 0 | 6.259 | 8.282 | 21.222 | True | True |
+| 1 | paired | budget100_sigmoid | completed | 29923/30000 | 0 | 4.000 | 5.000 | 8.003 | True | True |
+| 2 | paired | budget400_sigmoid | completed | 29922/30000 | 0 | 4.001 | 5.000 | 7.001 | True | True |
+| 3 | paired | budget400_sigmoid | completed | 29937/30000 | 0 | 4.000 | 5.000 | 7.999 | True | True |
+| 4 | paired | budget100_sigmoid | completed | 29928/30000 | 0 | 4.000 | 5.000 | 8.500 | True | True |
+| 5 | paired | budget400_sigmoid | completed | 29916/30000 | 0 | 4.000 | 5.001 | 15.649 | True | True |
+| 6 | paired | budget100_sigmoid | completed | 29927/30000 | 0 | 4.001 | 5.001 | 8.510 | True | True |
+| 7 | paired | budget100_sigmoid | completed | 29907/30000 | 0 | 4.000 | 5.000 | 8.506 | True | True |
+| 8 | paired | budget400_sigmoid | completed | 29919/30000 | 0 | 4.000 | 5.000 | 7.388 | True | True |
+| 9 | soak | budget400_sigmoid | completed | 299119/300000 | 0 | 4.000 | 5.001 | 8.613 | True | True |
 
 ## Four predeclared paired blocks
 
@@ -33,14 +35,26 @@ Effects are 100 minus 400. These are descriptive paired-block observations, not 
 
 | Pair | Both locally valid | p99 difference ms | p99 ratio | Useful fraction difference |
 |---:|---|---:|---:|---:|
-| 1 | False | unknown | unknown | unknown |
-| 2 | False | unknown | unknown | unknown |
-| 3 | False | unknown | unknown | unknown |
-| 4 | False | unknown | unknown | unknown |
+| 1 | True | 1.003 | 1.143 | +0.000033 |
+| 2 | True | 0.501 | 1.063 | -0.000300 |
+| 3 | True | -7.139 | 0.544 | +0.000367 |
+| 4 | True | 1.118 | 1.151 | -0.000400 |
+
+Available paired differences: n=4, median **0.752 ms**, range **[-7.139, 1.118] ms**. No pooled request percentile or confidence interval is inferred.
 
 ## Accounting, resources and limits
 
-The fixed 100 ms full-client/request deadline and 99% useful-timely denominator cover all intended starts. HTTP 503/504, transport failures, late replies and dropped work remain failures. Raw k6 percentiles include finished error attempts; absent work has no invented latency. All counters, closure, resource summaries and byte seals are in [the JSON audit](linux-budget-http-v1.json).
+Each request is one candidate sent to `/predict`. The same first 64 historical
+calibration-19 feature rows are replayed throughout; no labels or fresh
+confirmation features are transmitted. These repeated requests are serving
+observations, not unique ML examples or an additional prediction-quality test.
+
+The fixed 100 ms full-client/request deadline and 99% useful-timely denominator cover all intended starts. HTTP 503/504, transport failures, late replies and dropped work remain failures. Raw k6 percentiles include finished error attempts; absent work has no invented latency. All counters, closure, resource summaries and byte seals are in [the JSON audit](linux-budget-http-v2.json).
+
+The full-client clock starts inside the k6 JavaScript iteration before request
+construction and ends after response validation. It excludes pre-iteration
+scheduling lag. Full starts and zero drops do not certify fine-grained arrival
+jitter or hard-real-time scheduling.
 
 The soak is a separate observed operating point, never pooled into the paired cells. Parent/source affinities are Windows [0,2]/[0]; the Linux container has a one-CPU ceiling, cpuset 2 and 2 GiB memory. Eight inference slots, unchanged numeric predictions and five-second HTTP drain are declared changes from the older Windows attempt, not an identified OS-only or queue-only causal improvement.
 
