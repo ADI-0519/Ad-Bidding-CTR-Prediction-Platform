@@ -314,7 +314,7 @@ class LinuxHttpLifecycleTests(unittest.TestCase):
 
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        root = Path(temporary.name)
+        root = Path(temporary.name).resolve()
         (root / "scripts").mkdir()
         (root / "ctr_platform").mkdir()
         for name in (
@@ -474,7 +474,7 @@ class LinuxHttpLifecycleTests(unittest.TestCase):
         ):
             result = runner.run_cell(data, bundle, output, k6=k6, rate=5, warmup=2, measure=2)
         self.assertEqual(mask, [0, 1, 2, 3])
-        self.assertTrue(self.stopped)
+        self.assertTrue(self.stopped, result)
         self.assertFalse(state["State"]["Running"])
         return result, stats
 
@@ -483,6 +483,18 @@ class LinuxHttpLifecycleTests(unittest.TestCase):
         self.assertTrue(result["integrity_valid"])
         self.assertTrue(result["container_retained"])
         stats.close.assert_called_once()
+
+    def test_lifecycle_fixture_handles_noncanonical_temporary_directory_names(self):
+        # Windows hosted runners may expose an 8.3 temp alias. A portable
+        # dot-dot alias reproduces the same resolved-input/lexical-root mismatch.
+        with TemporaryDirectory() as directory:
+            alias = Path(directory) / "alias"
+            alias.mkdir()
+            temporary = Mock()
+            temporary.name = str(alias / "..")
+            with patch(f"{__name__}.TemporaryDirectory", return_value=temporary):
+                result, _stats = self.run_fake_cell()
+            self.assertTrue(result["integrity_valid"], result)
 
     def test_partial_start_failure_and_load_failure_both_stop_owned_container(self):
         for phase in ("create", "proof", "load"):
