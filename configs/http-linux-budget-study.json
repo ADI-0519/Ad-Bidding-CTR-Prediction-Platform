@@ -1,0 +1,114 @@
+{
+  "budget_study_protocol": "configs/budget-study-protocol.json",
+  "data": "artifacts/ml-expanded-v1/prepared-v2/calibrate.jsonl",
+  "data_sha256": "d2a8e2cb92d16852909ece3e329a242dafac922bde4fc16af35ac80f65a52c80",
+  "fit_generation": "artifacts/budget-study-v1/fit",
+  "format_version": 1,
+  "gates": {
+    "clock_errors": 0,
+    "deadline_ms": 100,
+    "dropped": 0,
+    "non503504_semantic_failures": 0,
+    "p99_ms": 100,
+    "unaccounted": 0,
+    "unfinished": 0,
+    "useful_timely_fraction": 0.99
+  },
+  "generator": {
+    "GOMAXPROCS": "1",
+    "k6_sha256": "6b68dbae8de12ae761da8722f1a182ee3ff47fe68e829b89e74a2796ded83fcb",
+    "max_vus": 512,
+    "parent_cpu": [
+      0,
+      2
+    ],
+    "preallocated_vus": 256,
+    "windows_cpu": [
+      0
+    ]
+  },
+  "image": "sha256:cf74ac6620c19d105be5db3fef4ff1db05750693f6f0527edebf04222091c725",
+  "models": {
+    "budget100_sigmoid": {
+      "method": "sigmoid",
+      "round_budget": 100
+    },
+    "budget400_sigmoid": {
+      "method": "sigmoid",
+      "round_budget": 400
+    }
+  },
+  "paired_profile": {
+    "measure": 60,
+    "rate": 500,
+    "warmup": 20
+  },
+  "pilot": {
+    "case_id": "budget400_sigmoid",
+    "measure": 5,
+    "rate": 20,
+    "warmup": 2
+  },
+  "policy": "One predeclared generation; no replacement cells. Stop on first identity/resource/source/accounting/closure failure; retain SLO misses and unstarted slots. No other project training/tests/rendering/helper validation during timed work. All helper checks must finish and every agent acknowledge pause before GO.",
+  "rationale": "Eight bounded slots chosen from previous two-slot burst-rejection observations. The model pair and offered rate were fixed before this generation; these changes do not identify an OS-only or queue-only causal effect. New model family logical pair declared before fitting or fresh confirmation access; actual selected configurations use only old tuning data.",
+  "resource_scope": "Docker Linux cpuset and Windows CPU indices are not proven physically disjoint. Quotas are ceilings, not exclusive physical reservations; Docker Desktop/host ancestors may impose other limits. CLI stats receive times are not kernel sample times.",
+  "rows": "first64 old19 feature rows; no labels or confirmation features transmitted",
+  "schedule": [
+    {
+      "case_id": "budget100_sigmoid",
+      "repeat": 0
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "repeat": 0
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "repeat": 1
+    },
+    {
+      "case_id": "budget100_sigmoid",
+      "repeat": 1
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "repeat": 2
+    },
+    {
+      "case_id": "budget100_sigmoid",
+      "repeat": 2
+    },
+    {
+      "case_id": "budget100_sigmoid",
+      "repeat": 3
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "repeat": 3
+    }
+  ],
+  "scope": "Prospective Linux serving of independently tune-selected budget100/budget400 sigmoid models; artifact identities bound after development and before timing; never selected by confirmation outcomes.",
+  "server": {
+    "access_log": false,
+    "docker_stop_seconds": 10,
+    "graceful_shutdown_seconds": 5,
+    "linux_cpuset": [
+      2
+    ],
+    "max_in_flight": 8,
+    "memory_bytes": 2147483648,
+    "native_threads": 1,
+    "processes": 1,
+    "quota_cpu": 1,
+    "read_only": true,
+    "timeout_ms": 100
+  },
+  "soak": {
+    "case_id": "budget400_sigmoid",
+    "measure": 600,
+    "only_if": "pilot and all8pairedcells pass integrity and SLO",
+    "rate": 500,
+    "warmup": 20
+  },
+  "status": "prospective_no_linux_http_requests_run"
+}

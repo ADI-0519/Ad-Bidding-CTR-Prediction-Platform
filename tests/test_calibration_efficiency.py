@@ -2,7 +2,9 @@
 
 import json
 import shutil
+import sys
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -10,6 +12,7 @@ import xgboost as xgb
 
 import ctr_platform.calibration_efficiency as component
 from ctr_platform.artifacts import canonical_json, file_sha256
+from ctr_platform.calibration import CalibrationMap
 from ctr_platform.model import load_bundle
 from ctr_platform.training import TrainingConfig, train
 from tests.support import fixture_splits
@@ -692,3 +695,285 @@ def test_loader_manifest_race_cannot_pair_old_identity_with_new_raw_seal(
     assert not (output / "report.json").exists()
     assert not (output / "blocks").exists()
     assert (output / "failure.json").exists()
+
+
+@pytest.fixture(scope="module")
+def independently_trained_budgets(real_bundle, tmp_path_factory):
+    """Real native models; selection proof belongs to the controlled verifier."""
+    from ctr_platform.model import export_calibrated_bundle
+
+    root = tmp_path_factory.mktemp("independent-budget-family")
+    fitted = root / "fit"
+    candidates = {}
+    parent = load_bundle(real_bundle)
+    records = fixture_splits(24)["fit"]
+    matrix = parent.encoder.transform([record.features for record in records])
+    data = xgb.DMatrix(matrix, label=[record.label for record in records])
+    for count in (25, 100, 200, 400):
+        source = root / f"source-{count}"
+        shutil.copytree(real_bundle, source)
+        booster = xgb.train(
+            {
+                "objective": "binary:logistic",
+                "max_depth": 1,
+                "eta": count / 1000,
+                "nthread": 1,
+                "seed": count,
+            },
+            data,
+            num_boost_round=count,
+        )
+        booster.save_model(source / "xgboost.ubj")
+        manifest = json.loads((source / "manifest.json").read_bytes())
+        manifest["files"]["xgboost.ubj"] = file_sha256(source / "xgboost.ubj")
+        (source / "manifest.json").write_bytes(canonical_json(manifest))
+        for method in ("raw", "sigmoid"):
+            name = f"budget{count:03d}_{method}"
+            path = fitted / "bundles" / name
+            mapping = (
+                CalibrationMap("raw") if method == "raw" else CalibrationMap("sigmoid", (0.9, -0.1))
+            )
+            export_calibrated_bundle(source, mapping, path, {"scope": "software fixture only"})
+            candidates[name] = {
+                "path": f"bundles/{name}",
+                "predictor": "xgboost",
+                "bundle_id": load_bundle(path).bundle_id,
+            }
+    candidates["logistic_regression"] = {
+        **candidates["budget400_raw"],
+        "predictor": "logistic_regression",
+    }
+    protocol = root / "protocol.json"
+    protocol.write_bytes(canonical_json({"scope": "synthetic controlled-verifier fixture"}))
+    (fitted / "selection.json").write_bytes(canonical_json({"selected": "fixture only"}))
+    files = {
+        p.relative_to(fitted).as_posix(): {"bytes": p.stat().st_size, "sha256": file_sha256(p)}
+        for p in fitted.rglob("*")
+        if p.is_file()
+    }
+    report = {"candidates": candidates, "files": files, "protocol_sha256": file_sha256(protocol)}
+    (fitted / "fit.json").write_bytes(canonical_json(report))
+    (fitted / "fit-complete.json").write_bytes(
+        canonical_json({"stage_sha256": file_sha256(fitted / "fit.json")})
+    )
+    return root
+
+
+@pytest.fixture
+def budget_context(independently_trained_budgets, context, tmp_path, monkeypatch):
+    root = tmp_path / "selection"
+    shutil.copytree(independently_trained_budgets, root)
+    fitted, protocol = root / "fit", root / "protocol.json"
+    report = json.loads((fitted / "fit.json").read_bytes())
+    verified = Mock(return_value=({}, {}, report, file_sha256(fitted / "fit.json"), {}, {}))
+    monkeypatch.setitem(
+        sys.modules, "ctr_platform.budget_study", SimpleNamespace(_verify_fit=verified)
+    )
+    return SimpleNamespace(
+        root=root,
+        fitted=fitted,
+        protocol=protocol,
+        report=report,
+        verified=verified,
+        paths={name: fitted / entry["path"] for name, entry in report["candidates"].items()},
+        predictors={name: entry["predictor"] for name, entry in report["candidates"].items()},
+        process=context,
+    )
+
+
+def _budget_run(setup, output, *, paths=None, **kwargs):
+    options = {
+        "predictors": setup.predictors,
+        "budget_fit": (setup.protocol, setup.fitted),
+        "repeats": 1,
+        "calls_per_case": 1,
+        "warmup_calls": 0,
+        "batch_sizes": (1,),
+    }
+    options.update(kwargs)
+    return component.benchmark_calibration_bundles(
+        setup.paths if paths is None else paths, rows(), output, **options
+    )
+
+
+def test_independent_budget_mode_delegates_selection_proof_and_preserves_nine_routes(
+    budget_context, tmp_path
+):
+    setup = budget_context
+    result = _budget_run(setup, tmp_path / "cost")
+    assert setup.verified.call_count == 2
+    setup.verified.assert_any_call(setup.protocol.resolve(), setup.fitted.resolve())
+    setup.verified.assert_called_with(
+        setup.protocol.resolve(), setup.fitted.resolve(), load_assets=False
+    )
+    assert result["lineage_mode"] == "independent_budget_selection"
+    assert result["measured_calls"] == 9
+    assert result["budget_fit"]["fit_sha256"] == file_sha256(setup.fitted / "fit.json")
+    assert len({entry["files"]["xgboost.ubj"] for entry in result["cases"].values()}) == 4
+    assert setup.process.assignments == [[8], [8, 9]]
+    assert (
+        result["cases"]["logistic_regression"]["bundle_id"]
+        == result["cases"]["budget400_raw"]["bundle_id"]
+    )
+
+
+@pytest.mark.parametrize("mismatch", ["missing", "path", "predictor", "identity"])
+def test_independent_budget_mode_rejects_family_mismatches_before_timing(
+    budget_context, tmp_path, mismatch
+):
+    setup = budget_context
+    paths, predictors = dict(setup.paths), dict(setup.predictors)
+    if mismatch == "missing":
+        del paths["budget025_raw"]
+        del predictors["budget025_raw"]
+    elif mismatch == "path":
+        alternative = tmp_path / "alternate"
+        shutil.copytree(paths["budget025_raw"], alternative)
+        paths["budget025_raw"] = alternative
+    elif mismatch == "predictor":
+        predictors["budget025_sigmoid"] = "xgboost_raw"
+    else:
+        setup.report["candidates"]["budget025_raw"]["bundle_id"] = "a" * 64
+    output = tmp_path / "cost"
+    with pytest.raises(ValueError, match="budget|candidate|identity|family"):
+        _budget_run(setup, output, paths=paths, predictors=predictors)
+    assert not (output / "blocks").exists()
+    assert setup.process.assignments == []
+
+
+def test_independent_budget_selection_failure_prevents_timing(budget_context, tmp_path):
+    setup = budget_context
+    setup.verified.side_effect = ValueError("budget selection receipt invalid")
+    output = tmp_path / "cost"
+    with pytest.raises(ValueError, match="selection"):
+        _budget_run(setup, output)
+    assert not (output / "blocks").exists()
+    assert setup.process.assignments == []
+
+
+def test_budget_and_prefix_modes_are_exclusive_before_creating_output(
+    budget_context, tmp_path, real_bundle
+):
+    output = tmp_path / "cost"
+    with pytest.raises(ValueError, match="exclusive"):
+        _budget_run(budget_context, output, prefix_parent=real_bundle)
+    assert not output.exists()
+    budget_context.verified.assert_not_called()
+
+
+def test_budget_fit_output_and_invalid_mode_shape_are_protected(budget_context):
+    setup = budget_context
+    output = setup.fitted / "cost"
+    with pytest.raises(ValueError, match="bundle|generation|fit"):
+        _budget_run(setup, output)
+    assert not output.exists()
+    for invalid in ([], (), (setup.protocol,), (setup.protocol, setup.fitted, setup.root)):
+        with pytest.raises((ValueError, TypeError), match="budget|tuple"):
+            _budget_run(setup, output, budget_fit=invalid)
+    assert not output.exists()
+
+
+def test_budget_completion_receipt_cannot_be_rebound_during_verification(budget_context, tmp_path):
+    setup = budget_context
+    returned = setup.verified.return_value
+
+    def mutate(*_args):
+        path = setup.fitted / "fit-complete.json"
+        path.write_bytes(path.read_bytes() + b" ")
+        return returned
+
+    setup.verified.side_effect = mutate
+    output = tmp_path / "cost"
+    with pytest.raises(ValueError, match="budget|selection|seal"):
+        _budget_run(setup, output)
+    assert not (output / "blocks").exists()
+
+
+@pytest.mark.parametrize("when", ["timing", "publication"])
+def test_budget_receipt_changes_fail_with_restored_affinity(
+    budget_context, tmp_path, monkeypatch, when
+):
+    setup = budget_context
+    path = setup.fitted / "selection.json"
+    operation = component._measure if when == "timing" else component._summarize
+
+    def mutate(*args, **kwargs):
+        result = operation(*args, **kwargs)
+        path.write_bytes(path.read_bytes() + b" ")
+        return result
+
+    monkeypatch.setattr(component, "_measure" if when == "timing" else "_summarize", mutate)
+    output = tmp_path / "cost"
+    with pytest.raises(RuntimeError, match="budget|selection|seal"):
+        _budget_run(setup, output)
+    assert setup.process.mask == [8, 9]
+    assert (output / "failure.json").exists()
+    assert not (output / "report.json").exists()
+
+
+@pytest.mark.parametrize("name", ["encoder.json", "linear.npz"])
+def test_budget_mode_keeps_exact_shared_encoder_and_lr_contract(budget_context, tmp_path, name):
+    setup = budget_context
+    bundle = setup.paths["budget025_raw"]
+    path = bundle / name
+    path.write_bytes(path.read_bytes() + b" ")
+    manifest = json.loads((bundle / "manifest.json").read_bytes())
+    manifest["files"][name] = file_sha256(path)
+    (bundle / "manifest.json").write_bytes(canonical_json(manifest))
+    output = tmp_path / "cost"
+    with pytest.raises(ValueError, match="shared"):
+        _budget_run(setup, output)
+    setup.verified.assert_not_called()
+    assert not (output / "blocks").exists()
+
+
+def test_budget_receipt_change_during_affinity_restore_blocks_publication(
+    budget_context, tmp_path, monkeypatch
+):
+    setup = budget_context
+    original = setup.process.cpu_affinity
+
+    def mutate_on_restore(mask=None):
+        result = original(mask)
+        if mask == [8, 9]:
+            path = setup.fitted / "selection.json"
+            path.write_bytes(path.read_bytes() + b" ")
+        return result
+
+    monkeypatch.setattr(setup.process, "cpu_affinity", mutate_on_restore)
+    output = tmp_path / "cost"
+    with pytest.raises(RuntimeError, match="budget|selection|seal"):
+        _budget_run(setup, output)
+    assert setup.process.mask == [8, 9]
+    assert not (output / "report.json").exists()
+
+
+def test_budget_rechecks_complete_inventory_before_publication(
+    budget_context, tmp_path, monkeypatch
+):
+    setup = budget_context
+    returned = setup.verified.return_value
+    extra = setup.fitted / "trials" / "unexpected.json"
+
+    def verify(_protocol, _fitted, *, load_assets=True):
+        if extra.exists():
+            raise ValueError("budget selection inventory contains an unexpected trial")
+        return returned
+
+    setup.verified.side_effect = verify
+    original = component._summarize
+
+    def append_trial(*args, **kwargs):
+        result = original(*args, **kwargs)
+        extra.parent.mkdir()
+        extra.write_bytes(canonical_json({"unplanned": True}))
+        return result
+
+    monkeypatch.setattr(component, "_summarize", append_trial)
+    output = tmp_path / "cost"
+    with pytest.raises(ValueError, match="unexpected trial"):
+        _budget_run(setup, output)
+    assert setup.verified.call_count == 2
+    assert setup.process.mask == [8, 9]
+    assert (output / "failure.json").exists()
+    assert not (output / "report.json").exists()

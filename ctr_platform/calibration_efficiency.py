@@ -170,6 +170,81 @@ def _prefix_contract(parent_path, paths, metadata):
     return parent
 
 
+def _budget_contract(protocol_path, fitted_dir, paths, metadata):
+    from ctr_platform.budget_study import _verify_fit
+
+    anchors = (protocol_path, fitted_dir / "fit.json", fitted_dir / "fit-complete.json")
+    original = {str(path): file_sha256(path) for path in anchors}
+    _protocol, _manifest, fitted, fitted_sha, _models, _maps = _verify_fit(
+        protocol_path, fitted_dir
+    )
+    if (
+        fitted_sha != original[str(fitted_dir / "fit.json")]
+        or fitted["protocol_sha256"] != original[str(protocol_path)]
+        or any(file_sha256(Path(path)) != digest for path, digest in original.items())
+    ):
+        raise ValueError("budget selection anchors changed during verification")
+    expected = {
+        f"budget{count:03d}_{method}"
+        for count in (25, 100, 200, 400)
+        for method in ("raw", "sigmoid")
+    } | {"logistic_regression"}
+    if set(paths) != expected or set(fitted["candidates"]) != expected:
+        raise ValueError("budget cost requires the exact nine verified candidates")
+    for name, candidate in fitted["candidates"].items():
+        declared = (fitted_dir / candidate["path"]).resolve()
+        predictor = "logistic_regression" if name == "logistic_regression" else "xgboost"
+        if (
+            not declared.is_relative_to(fitted_dir)
+            or declared != paths[name]
+            or metadata[name]["bundle_id"] != candidate["bundle_id"]
+            or candidate["predictor"] != predictor
+            or metadata[name]["predictor"] != predictor
+        ):
+            raise ValueError("budget candidate path, predictor or identity differs from selection")
+    if paths["logistic_regression"] != paths["budget400_raw"]:
+        raise ValueError("budget LR alias differs from the selected full-budget raw bundle")
+    files = dict(original)
+    for relative, entry in fitted["files"].items():
+        path = (fitted_dir / relative).resolve()
+        if not path.is_relative_to(fitted_dir):
+            raise ValueError("budget selection artifact escapes fitted generation")
+        files[str(path)] = entry["sha256"]
+    reference = {
+        "protocol_path": str(protocol_path),
+        "protocol_sha256": fitted["protocol_sha256"],
+        "fit_dir": str(fitted_dir),
+        "fit_sha256": fitted_sha,
+        "files": files,
+    }
+    _verify_budget_reference(reference)
+    return reference
+
+
+def _verify_budget_reference(reference):
+    if reference is not None and any(
+        file_sha256(Path(path)) != digest for path, digest in reference["files"].items()
+    ):
+        raise RuntimeError("budget selection file seal changed")
+
+
+def _verify_budget_selection(reference):
+    if reference is None:
+        return
+    from ctr_platform.budget_study import _verify_fit
+
+    _verify_budget_reference(reference)
+    _protocol, _manifest, fitted, fitted_sha, _models, _maps = _verify_fit(
+        Path(reference["protocol_path"]), Path(reference["fit_dir"]), load_assets=False
+    )
+    if (
+        fitted_sha != reference["fit_sha256"]
+        or fitted["protocol_sha256"] != reference["protocol_sha256"]
+    ):
+        raise RuntimeError("budget selection identity changed before publication")
+    _verify_budget_reference(reference)
+
+
 def benchmark_calibration_bundles(
     bundle_paths: dict[str, Path],
     rows: list[dict],
@@ -177,6 +252,7 @@ def benchmark_calibration_bundles(
     *,
     predictors: dict[str, str] | None = None,
     prefix_parent: Path | None = None,
+    budget_fit: tuple[Path, Path] | None = None,
     seed: int = 20261209,
     repeats: int = 5,
     calls_per_case: int = 200,
@@ -185,6 +261,13 @@ def benchmark_calibration_bundles(
     cpu_id: int = 8,
 ) -> dict:
     """Measure fixed candidate identities; caller owns calibration-row provenance."""
+    if prefix_parent is not None and budget_fit is not None:
+        raise ValueError("prefix-parent and independent-budget modes are mutually exclusive")
+    if budget_fit is not None and (not isinstance(budget_fit, tuple) or len(budget_fit) != 2):
+        raise ValueError("budget_fit must be a (protocol path, fitted generation) tuple")
+    budget_paths = (
+        tuple(Path(path).resolve() for path in budget_fit) if budget_fit is not None else None
+    )
     if (
         not isinstance(bundle_paths, dict)
         or not 1 <= len(bundle_paths) <= 16
@@ -226,7 +309,11 @@ def benchmark_calibration_bundles(
     paths = {name: Path(path).resolve() for name, path in bundle_paths.items()}
     parent_path = Path(prefix_parent).resolve() if prefix_parent is not None else None
     output = Path(output).resolve()
-    protected = [*paths.values(), *([parent_path] if parent_path is not None else [])]
+    protected = [
+        *paths.values(),
+        *([parent_path] if parent_path is not None else []),
+        *(budget_paths or ()),
+    ]
     if any(output.is_relative_to(path) or path.is_relative_to(output) for path in protected):
         raise ValueError("component output must not be inside or contain a bundle")
     if output.exists():
@@ -243,7 +330,11 @@ def benchmark_calibration_bundles(
         for name in sorted(paths):
             bundles[name], metadata[name] = _load_case(paths[name], predictors.get(name, "xgboost"))
         first = sorted(bundles)[0]
-        shared = _SHARED_FILES if parent_path is None else ("encoder.json", "linear.npz")
+        shared = (
+            _SHARED_FILES
+            if parent_path is None and budget_paths is None
+            else ("encoder.json", "linear.npz")
+        )
         common = {name: metadata[first]["files"][name] for name in shared}
         if any(
             any(item["files"][f] != digest for f, digest in common.items())
@@ -251,12 +342,21 @@ def benchmark_calibration_bundles(
         ):
             raise ValueError(
                 "cases require shared encoder, native-tree and LR coefficient bytes"
-                if parent_path is None
+                if parent_path is None and budget_paths is None
                 else "prefix cases require shared encoder and selected LR coefficient bytes"
+                if parent_path is not None
+                else "budget cases require shared encoder and selected LR coefficient bytes"
             )
         parent = _prefix_contract(parent_path, paths, metadata) if parent_path is not None else None
+        budget_reference = (
+            _budget_contract(*budget_paths, paths, metadata) if budget_paths is not None else None
+        )
         lineage_mode = (
-            "identical_native_weights" if parent is None else "verified_frozen_parent_prefixes"
+            "independent_budget_selection"
+            if budget_reference is not None
+            else "identical_native_weights"
+            if parent is None
+            else "verified_frozen_parent_prefixes"
         )
         matrix = bundles[first].encoder.transform(rows)
         inputs = {size: matrix[:size] for size in batch_sizes}
@@ -298,6 +398,8 @@ def benchmark_calibration_bundles(
             },
             "clock_caveat": "advertised clock resolution is not effective process-CPU accounting granularity; do not interpret zero call CPU as zero work",
         }
+        if budget_reference is not None:
+            plan["budget_fit"] = budget_reference
         plan_seal = hashlib.sha256(canonical_json(plan) + b"\n").hexdigest()
         write_json(output / "plan.json", plan)
         _verify_plan(output, plan_seal)
@@ -347,6 +449,7 @@ def benchmark_calibration_bundles(
             file_sha256(parent_path / f) != h for f, h in parent["files"].items()
         ):
             raise RuntimeError("component prefix parent changed during timing")
+        _verify_budget_reference(budget_reference)
         if any(
             _encoded_sha256(value) != encoded_seals[str(size)] for size, value in inputs.items()
         ):
@@ -371,15 +474,20 @@ def benchmark_calibration_bundles(
         raise primary
     try:
         _verify_plan(output, plan_seal)
+        _verify_budget_reference(budget_reference)
         report = _summarize(
             output, metadata, blocks, schedule, batch_sizes, calls_per_case, plan_seal
         )
         report["lineage_mode"] = lineage_mode
         report["prefix_parent"] = parent
+        if budget_reference is not None:
+            report["budget_fit"] = budget_reference
         _verify_plan(output, plan_seal)
         pending = output / "report.pending.json"
         write_json(pending, report)
         _verify_plan(output, plan_seal)
+        _verify_budget_reference(budget_reference)
+        _verify_budget_selection(budget_reference)
         pending.rename(output / "report.json")
     except BaseException as error:
         _record_failure(output, error, "summary publication", blocks, cleanup_errors)

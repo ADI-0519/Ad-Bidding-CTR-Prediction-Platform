@@ -494,8 +494,13 @@ def fit_frontier(
         raise
 
 
-def _predictions(models, maps, records):
-    predictions = {name: np.empty(len(records), dtype=np.float64) for name in CANDIDATES}
+def _predictions(models, maps, records, *, case_prefix="prefix"):
+    if case_prefix not in ("prefix", "budget"):
+        raise ValueError("unsupported estimator family prefix")
+    names = [f"{case_prefix}{n:03d}_{method}" for n in ROUNDS for method in METHODS]
+    predictions = {
+        name: np.empty(len(records), dtype=np.float64) for name in (*names, "logistic_regression")
+    }
     raw = CalibrationMap("raw")
     encoder = models[400].encoder
     for start in range(0, len(records), 8192):
@@ -503,8 +508,10 @@ def _predictions(models, maps, records):
         matrix = encoder.transform([r.features for r in rows])
         for rounds in ROUNDS:
             margins = models[rounds].predict_margins_encoded(matrix)
-            predictions[f"prefix{rounds:03d}_raw"][start : start + len(rows)] = raw.predict(margins)
-            predictions[f"prefix{rounds:03d}_sigmoid"][start : start + len(rows)] = maps[
+            predictions[f"{case_prefix}{rounds:03d}_raw"][start : start + len(rows)] = raw.predict(
+                margins
+            )
+            predictions[f"{case_prefix}{rounds:03d}_sigmoid"][start : start + len(rows)] = maps[
                 rounds
             ].predict(margins)
         predictions["logistic_regression"][start : start + len(rows)] = models[400].predict_encoded(

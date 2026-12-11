@@ -8,17 +8,27 @@ from pathlib import Path
 from types import ModuleType
 from unittest.mock import Mock, patch
 
+import pytest
+
 from ctr_platform.cli import main
 
 
-def controller_stub():
-    module = ModuleType("ctr_platform.model_frontier")
-    module.fit_frontier, module.confirm_frontier = Mock(), Mock()
-    return module
+def controller_stub(kind):
+    names = {
+        "frontier": ("model_frontier", "fit_frontier", "confirm_frontier"),
+        "budget": ("budget_study", "fit_budget_study", "confirm_budget_study"),
+    }
+    module_name, fit_name, confirm_name = names[kind]
+    module = ModuleType(f"ctr_platform.{module_name}")
+    fit, confirm = Mock(), Mock()
+    setattr(module, fit_name, fit)
+    setattr(module, confirm_name, confirm)
+    return module, fit, confirm
 
 
-def test_fit_frontier_cli_forwards_declared_prepared_parent_inputs():
-    module = controller_stub()
+@pytest.mark.parametrize("kind", ["frontier", "budget"])
+def test_fit_cli_forwards_declared_prepared_reference_inputs(kind):
+    module, fit, _ = controller_stub(kind)
     with (
         patch.dict(sys.modules, {module.__name__: module}),
         contextlib.redirect_stdout(io.StringIO()),
@@ -26,32 +36,35 @@ def test_fit_frontier_cli_forwards_declared_prepared_parent_inputs():
         assert (
             main(
                 [
-                    "frontier-fit",
+                    f"{kind}-fit",
                     "--protocol",
                     "p.json",
                     "--prepared",
                     "prepared",
                     "--bundle",
                     "parent",
+                    *(["--linear-bundle", "linear"] if kind == "budget" else []),
                     "--output",
                     "fit",
                 ]
             )
             == 0
         )
-    module.fit_frontier.assert_called_once_with(
-        Path("p.json"), Path("prepared"), Path("parent"), Path("fit")
-    )
+    inputs = [Path("p.json"), Path("prepared"), Path("parent")]
+    if kind == "budget":
+        inputs.append(Path("linear"))
+    fit.assert_called_once_with(*inputs, Path("fit"))
 
 
-def test_frontier_confirmation_acquisition_waits_for_controller(tmp_path):
+@pytest.mark.parametrize("kind", ["frontier", "budget"])
+def test_confirmation_acquisition_waits_for_controller(tmp_path, kind):
     protocol = tmp_path / "p.json"
     protocol.write_text(
         json.dumps(
             {"role_manifests": {"confirmation": {"path": "fresh.json"}}, "max_source_bytes": 1000}
         )
     )
-    module = controller_stub()
+    module, _, confirm = controller_stub(kind)
     with (
         patch.dict(sys.modules, {module.__name__: module}),
         patch("ctr_platform.sampling.sample_manifest") as acquire,
@@ -60,7 +73,7 @@ def test_frontier_confirmation_acquisition_waits_for_controller(tmp_path):
         assert (
             main(
                 [
-                    "frontier-confirm",
+                    f"{kind}-confirm",
                     "--protocol",
                     str(protocol),
                     "--fitted",
@@ -72,22 +85,23 @@ def test_frontier_confirmation_acquisition_waits_for_controller(tmp_path):
             == 0
         )
         acquire.assert_not_called()
-        callback = module.confirm_frontier.call_args.kwargs["acquire_data"]
+        callback = confirm.call_args.kwargs["acquire_data"]
         callback()
         acquire.assert_called_once_with(
             tmp_path / "fresh.json", Path("final/source"), max_source_bytes=1000
         )
 
 
-def test_frontier_confirmation_rejection_does_not_acquire(tmp_path):
+@pytest.mark.parametrize("kind", ["frontier", "budget"])
+def test_confirmation_rejection_does_not_acquire(tmp_path, kind):
     protocol = tmp_path / "p.json"
     protocol.write_text(
         json.dumps(
             {"role_manifests": {"confirmation": {"path": "fresh.json"}}, "max_source_bytes": 1000}
         )
     )
-    module = controller_stub()
-    module.confirm_frontier.side_effect = ValueError("consumed or invalid prior seal")
+    module, _, confirm = controller_stub(kind)
+    confirm.side_effect = ValueError("consumed or invalid prior seal")
     with (
         patch.dict(sys.modules, {module.__name__: module}),
         patch("ctr_platform.sampling.sample_manifest") as acquire,
@@ -96,7 +110,7 @@ def test_frontier_confirmation_rejection_does_not_acquire(tmp_path):
         assert (
             main(
                 [
-                    "frontier-confirm",
+                    f"{kind}-confirm",
                     "--protocol",
                     str(protocol),
                     "--fitted",

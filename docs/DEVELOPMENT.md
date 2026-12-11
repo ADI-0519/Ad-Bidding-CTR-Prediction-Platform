@@ -1,5 +1,61 @@
 # Development progress
 
+## 2026-12-10/11: independently selected budgets and matched Linux serving
+
+Final full local validation passed **879 tests**, including all nine real-Kafka
+cases, with **90.36% combined line/branch coverage** and unchanged source
+manifests. The fresh correctness broker was stopped. A hosted-Windows path-alias
+fixture failure was reproduced and corrected without changing serving behavior;
+Windows and Linux CI then passed.
+
+[Spec 069](specs/069-budget-specific-model-selection.md) now trains twelve fresh
+400-round trajectories, evaluates all 48 configuration/budget candidates on old
+tuning data and selects separately at 25/100/200/400 rounds. Actual native-prefix
+equivalence to standalone low-round training is tested. The encoder and prior
+selected LR coefficients are frozen; no new LR fit or duplicated inference path
+was added. One-shot confirmation used **300,000 new records**, six shards labelled
+3-5 March. The [full study](results/BUDGET_SELECTION_STUDY.md) retains all nine
+estimators, 48 tune scores, selected configurations and structural complexity.
+
+The calibrated 100-model had **0.565% higher held-out log loss** than the
+400-model, with conditional paired difference **+0.000775976** and interval
+**[+0.000665641, +0.000903193]**. In five matched component blocks, primary
+100/400 CPU-ratio medians were **0.789 / 0.893** at batches one/64. These are
+descriptive cost observations, not equivalent quality or a globally optimal
+search. The older single-parent study used a different holdout and is not a
+before/after baseline.
+
+Exact serving identities were [publicly frozen before final-label access](results/budget-serving-protocol-freeze.json).
+All 90 cost blocks, 180,000 measured calls and 5.85 million encoded row
+occurrences completed. Source/model/input seals and actual interpreter closure
+passed; every stage restored its original parent affinity.
+
+[Specs 068](specs/068-bounded-http-shutdown.md) and
+[070](specs/070-linux-http-reference.md) add bounded HTTP drain and a reusable
+Linux operator. A deterministic diagnostic reproduces the installed Windows
+Proactor cleanup defect without patching the standard library. The first Linux
+preflight reached health but failed before load on ANSI-decorated Docker stats;
+normal SIGTERM exit 143 was also initially misclassified. Actual sleep-only
+format reproduction, regression tests and two independent reviews preceded the
+separate [spec 073 repair](specs/073-linux-observer-and-exit-repair.md).
+
+The [repaired Linux campaign](results/LINUX_BUDGET_HTTP.md) completed its pilot,
+all eight paired cells and the conditional ten-minute soak. At **500/s** the
+soak started/completed **300,000** requests, with **99.7063% useful-timely**,
+**8.613 ms full-client p99**, zero dropped/unknown/unfinished work and verified
+normal shutdown. Busy/transport/late outcomes remain counted. One CPU ceiling,
+2 GiB, eight slots and a shared-host generator are not physical reservations or
+maximum-capacity certification. All three agents acknowledged a no-tool/no-job
+barrier before timed work; original preflight/Windows failures remain separate.
+
+The next Linux Kafka comparison was gated by [spec 074](specs/074-linux-kafka-clock-precondition.md).
+Both 120-second role probes completed 60,000 samples and reported clock
+anomalies. Detailed output export also failed, so unavailable anomaly details
+remain unknown. **No new Kafka load was released.** The
+[clock-gate record](results/LINUX_KAFKA_CLOCK_GATE.md) distinguishes that blocked
+epoch-deadline comparison from valid monotonic HTTP observations and historical
+Windows Kafka checkpoints. No host clock or governor changes were made.
+
 ## 2026-12-10: fixed-parent model-size and baseline comparison
 
 [Specs 064](specs/064-model-prefixes-and-lr.md),

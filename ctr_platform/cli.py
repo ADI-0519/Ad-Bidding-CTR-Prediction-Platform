@@ -74,13 +74,15 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--fitted", type=Path, required=True)
         if name == "calibration-confirm":
             command.add_argument("--selection", type=Path, required=True)
-    for name in ("frontier-fit", "frontier-confirm"):
-        command = commands.add_parser(name, help="sealed single-trajectory model-size study")
+    for name in ("frontier-fit", "frontier-confirm", "budget-fit", "budget-confirm"):
+        command = commands.add_parser(name, help="sealed model-size research stage")
         command.add_argument("--protocol", type=Path, required=True)
         command.add_argument("--output", type=Path, required=True)
-        if name == "frontier-fit":
+        if name.endswith("-fit"):
             command.add_argument("--prepared", type=Path, required=True)
             command.add_argument("--bundle", type=Path, required=True)
+            if name == "budget-fit":
+                command.add_argument("--linear-bundle", type=Path, required=True)
         else:
             command.add_argument("--fitted", type=Path, required=True)
             command.add_argument("--data", type=Path)
@@ -123,6 +125,12 @@ def _parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=int, default=8000)
     serve.add_argument("--max-in-flight", type=int, default=2)
     serve.add_argument("--timeout-ms", type=float, default=100)
+    serve.add_argument(
+        "--graceful-shutdown-seconds",
+        type=int,
+        default=5,
+        help="Positive whole-second HTTP drain budget; not a native-work exit guarantee",
+    )
     serve.add_argument("--access-log", action=argparse.BooleanOptionalAction, default=True)
     for name in ("kafka-init", "worker", "replay", "collect", "experiment"):
         command = commands.add_parser(name)
@@ -257,18 +265,26 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             return 0 if report["capture_valid"] else 1
-        elif args.command.startswith("frontier-"):
-            from ctr_platform.model_frontier import confirm_frontier, fit_frontier
+        elif args.command.startswith(("frontier-", "budget-")):
+            if args.command.startswith("frontier-"):
+                from ctr_platform.model_frontier import confirm_frontier as confirm_stage
+                from ctr_platform.model_frontier import fit_frontier as fit_stage
+            else:
+                from ctr_platform.budget_study import confirm_budget_study as confirm_stage
+                from ctr_platform.budget_study import fit_budget_study as fit_stage
 
-            if args.command == "frontier-fit":
-                fit_frontier(args.protocol, args.prepared, args.bundle, args.output)
+            if args.command.endswith("-fit"):
+                references = [args.protocol, args.prepared, args.bundle]
+                if args.command == "budget-fit":
+                    references.append(args.linear_bundle)
+                fit_stage(*references, args.output)
             else:
                 acquire_data = (
                     _role_acquisition(args.protocol, "confirmation", args.output)
                     if args.data is None
                     else None
                 )
-                confirm_frontier(
+                confirm_stage(
                     args.protocol, args.data, args.fitted, args.output, acquire_data=acquire_data
                 )
             print(json.dumps({"stage": args.command, "output": str(args.output)}))
@@ -515,6 +531,8 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
         elif args.command == "serve":
+            if args.graceful_shutdown_seconds <= 0:
+                raise ValueError("graceful shutdown seconds must be positive")
             import uvicorn
 
             from ctr_platform.api import create_app
@@ -522,7 +540,13 @@ def main(argv: list[str] | None = None) -> int:
             app = create_app(
                 args.bundle, max_in_flight=args.max_in_flight, timeout_ms=args.timeout_ms
             )
-            uvicorn.run(app, host=args.host, port=args.port, access_log=args.access_log)
+            uvicorn.run(
+                app,
+                host=args.host,
+                port=args.port,
+                access_log=args.access_log,
+                timeout_graceful_shutdown=args.graceful_shutdown_seconds,
+            )
     except (ValueError, TypeError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

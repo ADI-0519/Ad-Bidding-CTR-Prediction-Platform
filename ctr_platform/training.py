@@ -303,24 +303,7 @@ def _select_logistic(
     return linear, lr_loss, selected_c
 
 
-def fit_logistic_baseline(
-    fit_matrix: csr_matrix,
-    fit_labels,
-    tune_matrix: csr_matrix,
-    tune_labels,
-    cs: Sequence[float] = (0.001, 0.01, 0.1, 1, 10),
-    seed: int = 20261210,
-    cpu_budget_seconds: float = 1800,
-    *,
-    progress_callback: Callable[[dict], None] | None = None,
-) -> tuple[np.ndarray, float, float, list[dict]]:
-    """Select one fixed-grid LR comparator from development-only encoded roles."""
-    budget = _CpuBudget(cpu_budget_seconds)
-    cs = _validate_lr_cs(cs)
-    if type(seed) is not int or not 0 <= seed < 2**32:
-        raise ValueError("seed must be an integer within [0,2**32)")
-    if progress_callback is not None and not callable(progress_callback):
-        raise ValueError("progress_callback must be callable")
+def _encoded_labels(fit_matrix, fit_labels, tune_matrix, tune_labels):
     labels = []
     for name, matrix, target in (
         ("fit", fit_matrix, fit_labels),
@@ -339,6 +322,28 @@ def fit_logistic_baseline(
         labels.append(checked)
     if fit_matrix.shape[1] != tune_matrix.shape[1]:
         raise ValueError("fit/tune feature dimensions differ")
+    return labels
+
+
+def fit_logistic_baseline(
+    fit_matrix: csr_matrix,
+    fit_labels,
+    tune_matrix: csr_matrix,
+    tune_labels,
+    cs: Sequence[float] = (0.001, 0.01, 0.1, 1, 10),
+    seed: int = 20261210,
+    cpu_budget_seconds: float = 1800,
+    *,
+    progress_callback: Callable[[dict], None] | None = None,
+) -> tuple[np.ndarray, float, float, list[dict]]:
+    """Select one fixed-grid LR comparator from development-only encoded roles."""
+    budget = _CpuBudget(cpu_budget_seconds)
+    cs = _validate_lr_cs(cs)
+    if type(seed) is not int or not 0 <= seed < 2**32:
+        raise ValueError("seed must be an integer within [0,2**32)")
+    if progress_callback is not None and not callable(progress_callback):
+        raise ValueError("progress_callback must be callable")
+    labels = _encoded_labels(fit_matrix, fit_labels, tune_matrix, tune_labels)
     trials = []
     linear, _loss, selected = _select_logistic(
         fit_matrix,
@@ -363,20 +368,7 @@ def fit_logistic_baseline(
     return coefficients, intercept, selected, trials
 
 
-def fit_development(
-    fit_records: list[Record],
-    tune_records: list[Record],
-    calibration_records: list[Record],
-    config: TrainingConfig = TrainingConfig(),
-    *,
-    lr_cs: Sequence[float] = (0.1, 1.0, 10.0),
-    xgboost_grid: Sequence[dict] | None = None,
-    cpu_budget_seconds: float = 7200,
-    progress_callback: Callable[[dict], None] | None = None,
-) -> FittedModels:
-    """Select from development roles only; this function cannot receive test rows."""
-    budget = _CpuBudget(cpu_budget_seconds)
-    lr_cs = _validate_lr_cs(lr_cs)
+def _xgboost_grid(xgboost_grid):
     grid = (
         [{"max_depth": 4, "min_child_weight": 5, "eta": 0.1}]
         if xgboost_grid is None
@@ -398,6 +390,117 @@ def fit_development(
                 raise ValueError("XGBoost max_depth must be an integer within [1,16]")
             if name == "min_child_weight" and value < 0 or name == "eta" and not 0 < value <= 1:
                 raise ValueError(f"invalid XGBoost {name}")
+    return [dict(item) for item in grid]
+
+
+@dataclass(frozen=True)
+class BudgetSelection:
+    budgets: tuple[int, ...]
+    trajectories: tuple[xgb.Booster, ...]
+    selected_indices: dict[int, int]
+    trials: list[dict]
+
+
+def fit_budget_boosters(
+    fit_matrix: csr_matrix,
+    fit_labels,
+    tune_matrix: csr_matrix,
+    tune_labels,
+    config: TrainingConfig = TrainingConfig(max_rounds=400, seed=20261206),
+    *,
+    budgets: Sequence[int] = (25, 100, 200, 400),
+    xgboost_grid: Sequence[dict] | None = None,
+    cpu_budget_seconds: float = 1800,
+    progress_callback: Callable[[dict], None] | None = None,
+) -> BudgetSelection:
+    """Tune each exact round count across shared fresh training trajectories."""
+    from ctr_platform.calibration import CalibrationMap
+
+    budget = _CpuBudget(cpu_budget_seconds)
+    if (
+        not isinstance(budgets, (tuple, list))
+        or not 1 <= len(budgets) <= 8
+        or any(type(n) is not int or not 1 <= n <= 400 for n in budgets)
+        or list(budgets) != sorted(set(budgets))
+        or budgets[-1] != config.max_rounds
+    ):
+        raise ValueError(
+            "budgets must be distinct increasing positive integers ending at max_rounds, at most 400"
+        )
+    budgets = tuple(budgets)
+    if progress_callback is not None and not callable(progress_callback):
+        raise ValueError("progress_callback must be callable")
+    labels = _encoded_labels(fit_matrix, fit_labels, tune_matrix, tune_labels)
+    if config.threads != 1 or config.n_features != fit_matrix.shape[1]:
+        raise ValueError("budget selection requires one native thread and matching encoded width")
+    default = [
+        {"max_depth": depth, "eta": eta, "min_child_weight": 5}
+        for depth in (2, 4, 6)
+        for eta in (0.05, 0.1, 0.2, 0.3)
+    ]
+    grid = _xgboost_grid(default if xgboost_grid is None else xgboost_grid)
+    dfit = xgb.DMatrix(fit_matrix, label=labels[0], nthread=1)
+    trials, trajectories = [], []
+    run_trial = _trial_runner(budget, trials, progress_callback)
+    raw = CalibrationMap("raw")
+    for index, overrides in enumerate(grid):
+        parameters = {**_base_parameters(config), **overrides}
+
+        def fit_trajectory(parameters=parameters):
+            full = xgb.train(
+                parameters,
+                dfit,
+                num_boost_round=config.max_rounds,
+                callbacks=[_BudgetCallback(budget)],
+                verbose_eval=False,
+            )
+            if full.num_boosted_rounds() != config.max_rounds:
+                raise ValueError("training did not return the exact full trajectory")
+            losses = {}
+            for rounds in budgets:
+                probabilities = raw.predict(
+                    full[:rounds].inplace_predict(tune_matrix, predict_type="margin")
+                )
+                loss = float(binary_log_losses(labels[1], probabilities).mean())
+                if not math.isfinite(loss):
+                    raise ValueError("nonfinite budget tune log loss")
+                losses[str(rounds)] = loss
+                budget.check()
+            return (
+                full,
+                losses[str(config.max_rounds)],
+                {
+                    "budget_tune_log_loss": losses,
+                    "boosting_rounds": config.max_rounds,
+                    "training_scope": "fresh_fixed_parameter_trajectory_shared_across_budgets",
+                },
+            )
+
+        full, _loss = run_trial("xgboost", index, parameters, fit_trajectory)
+        trajectories.append(full)
+    budget.check()
+    winners = {
+        n: min(range(len(trials)), key=lambda i: trials[i]["budget_tune_log_loss"][str(n)])
+        for n in budgets
+    }
+    return BudgetSelection(budgets, tuple(trajectories), winners, trials)
+
+
+def fit_development(
+    fit_records: list[Record],
+    tune_records: list[Record],
+    calibration_records: list[Record],
+    config: TrainingConfig = TrainingConfig(),
+    *,
+    lr_cs: Sequence[float] = (0.1, 1.0, 10.0),
+    xgboost_grid: Sequence[dict] | None = None,
+    cpu_budget_seconds: float = 7200,
+    progress_callback: Callable[[dict], None] | None = None,
+) -> FittedModels:
+    """Select from development roles only; this function cannot receive test rows."""
+    budget = _CpuBudget(cpu_budget_seconds)
+    lr_cs = _validate_lr_cs(lr_cs)
+    grid = _xgboost_grid(xgboost_grid)
     if progress_callback is not None and not callable(progress_callback):
         raise ValueError("progress_callback must be callable")
     splits = {"fit": fit_records, "tune": tune_records, "calibrate": calibration_records}

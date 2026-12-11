@@ -1,0 +1,128 @@
+{
+  "confirmation_claim_absent_at_binding": true,
+  "fit_sha256": "962b9406bca4b722f58948f74f6aa0dd522502836c727309da1b99a940137193",
+  "linux_config_sha256": "64c3de86c391abbac07373dd7456586faa164856ef4bae193803ff5d66336fbe",
+  "linux_plan_sha256": "56035bc9d92505386e947a072996f86b95f2e5c0c8527dec20a665c9603ad502",
+  "meaning": "Models selected only using old development roles; pair and serving profile fixed before new final labels.",
+  "model_protocol_sha256": "bb898a1e87f7f6c4f7ccfe4ff9f5bd2c930d665d81f5beed93675b7d2b090d6b",
+  "models": {
+    "budget100_sigmoid": {
+      "bundle_id": "0add89644654c9c8fd018ac9be9df17b5723bafef609b421ec3ea6c8681894fa",
+      "path": "artifacts/budget-study-v1/fit/bundles/budget100_sigmoid"
+    },
+    "budget400_sigmoid": {
+      "bundle_id": "2e3a933e82998508551dd7ff282fb7dec90eb11e776c25f46a665d6186751ced",
+      "path": "artifacts/budget-study-v1/fit/bundles/budget400_sigmoid"
+    }
+  },
+  "selected_indices": {
+    "100": 9,
+    "200": 9,
+    "25": 11,
+    "400": 5
+  },
+  "slots": [
+    {
+      "case_id": "budget400_sigmoid",
+      "index": 0,
+      "kind": "pilot",
+      "measure": 5,
+      "output": "cells/00-pilot-budget400_sigmoid",
+      "rate": 20,
+      "warmup": 2
+    },
+    {
+      "case_id": "budget100_sigmoid",
+      "index": 1,
+      "kind": "paired",
+      "measure": 60,
+      "output": "cells/01-paired-budget100_sigmoid",
+      "rate": 500,
+      "repeat": 0,
+      "warmup": 20
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "index": 2,
+      "kind": "paired",
+      "measure": 60,
+      "output": "cells/02-paired-budget400_sigmoid",
+      "rate": 500,
+      "repeat": 0,
+      "warmup": 20
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "index": 3,
+      "kind": "paired",
+      "measure": 60,
+      "output": "cells/03-paired-budget400_sigmoid",
+      "rate": 500,
+      "repeat": 1,
+      "warmup": 20
+    },
+    {
+      "case_id": "budget100_sigmoid",
+      "index": 4,
+      "kind": "paired",
+      "measure": 60,
+      "output": "cells/04-paired-budget100_sigmoid",
+      "rate": 500,
+      "repeat": 1,
+      "warmup": 20
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "index": 5,
+      "kind": "paired",
+      "measure": 60,
+      "output": "cells/05-paired-budget400_sigmoid",
+      "rate": 500,
+      "repeat": 2,
+      "warmup": 20
+    },
+    {
+      "case_id": "budget100_sigmoid",
+      "index": 6,
+      "kind": "paired",
+      "measure": 60,
+      "output": "cells/06-paired-budget100_sigmoid",
+      "rate": 500,
+      "repeat": 2,
+      "warmup": 20
+    },
+    {
+      "case_id": "budget100_sigmoid",
+      "index": 7,
+      "kind": "paired",
+      "measure": 60,
+      "output": "cells/07-paired-budget100_sigmoid",
+      "rate": 500,
+      "repeat": 3,
+      "warmup": 20
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "index": 8,
+      "kind": "paired",
+      "measure": 60,
+      "output": "cells/08-paired-budget400_sigmoid",
+      "rate": 500,
+      "repeat": 3,
+      "warmup": 20
+    },
+    {
+      "case_id": "budget400_sigmoid",
+      "index": 9,
+      "kind": "soak",
+      "measure": 600,
+      "only_if": "pilot and all8pairedcells pass integrity and SLO",
+      "output": "cells/09-soak-budget400_sigmoid",
+      "rate": 500,
+      "warmup": 20
+    }
+  ],
+  "source_public_commit": "562d915aa25699125451907d880a3f88fe094677",
+  "source_tree_sha256": "66f04e6a60745650f75ec560469f64ac07ea532ff70fcbf242ef8e79a4c048a0",
+  "status": "prospective_no_confirmation_access_or_timed_requests"
+}

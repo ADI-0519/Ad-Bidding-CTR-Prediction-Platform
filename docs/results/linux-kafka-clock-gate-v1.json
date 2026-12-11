@@ -1,0 +1,96 @@
+{
+  "actor_stopped": true,
+  "container_cpu_quota": 8000000000,
+  "container_cpuset": "0,2,4,6,8,10,12,14",
+  "container_memory_bytes": 17179869184,
+  "detailed_anomaly_categories_and_counts": null,
+  "image_id": "sha256:cf74ac6620c19d105be5db3fef4ff1db05750693f6f0527edebf04222091c725",
+  "kafka_requests": 0,
+  "operator_errors": [
+    "worker: CalledProcessError: Command '['docker', 'cp', 'db6bdf7ebe0f7529947484d80e63cee7e238b981553b7c12434322c7bc6d41f3:/output/worker.json', 'C:\\\\Users\\\\adirj\\\\GitHub\\\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\\\we-need-to-make-this-project-since-we\\\\artifacts\\\\kafka-clock-precondition-v1\\\\worker.json']' returned non-zero exit status 1.",
+    "source: CalledProcessError: Command '['docker', 'cp', 'db6bdf7ebe0f7529947484d80e63cee7e238b981553b7c12434322c7bc6d41f3:/output/source.json', 'C:\\\\Users\\\\adirj\\\\GitHub\\\\Ad-Bidding-CTR-Prediction-Platform.worktrees\\\\we-need-to-make-this-project-since-we\\\\artifacts\\\\kafka-clock-precondition-v1\\\\source.json']' returned non-zero exit status 1."
+  ],
+  "probes": {
+    "source": {
+      "cli_summary": {
+        "clock_stability_certified": false,
+        "completed": true,
+        "output": "/output/source.json",
+        "samples": 60000,
+        "status": "anomalies_observed"
+      },
+      "command": {
+        "argv": [
+          "docker",
+          "exec",
+          "db6bdf7ebe0f7529947484d80e63cee7e238b981553b7c12434322c7bc6d41f3",
+          "taskset",
+          "--cpu-list",
+          "8,10,12,14",
+          "/opt/venv/bin/python",
+          "-m",
+          "ctr_platform",
+          "clock-doctor",
+          "--output",
+          "/output/source.json",
+          "--duration-seconds",
+          "120",
+          "--sample-rate",
+          "500",
+          "--max-samples",
+          "60001",
+          "--max-events",
+          "64",
+          "--offset-drop-threshold-ns",
+          "100000"
+        ],
+        "exit_code": 1,
+        "stderr": "",
+        "stdout": "{\"output\": \"/output/source.json\", \"status\": \"anomalies_observed\", \"samples\": 60000, \"completed\": true, \"clock_stability_certified\": false}\n"
+      },
+      "full_report_exported": false
+    },
+    "worker": {
+      "cli_summary": {
+        "clock_stability_certified": false,
+        "completed": true,
+        "output": "/output/worker.json",
+        "samples": 60000,
+        "status": "anomalies_observed"
+      },
+      "command": {
+        "argv": [
+          "docker",
+          "exec",
+          "db6bdf7ebe0f7529947484d80e63cee7e238b981553b7c12434322c7bc6d41f3",
+          "taskset",
+          "--cpu-list",
+          "0,2,4,6",
+          "/opt/venv/bin/python",
+          "-m",
+          "ctr_platform",
+          "clock-doctor",
+          "--output",
+          "/output/worker.json",
+          "--duration-seconds",
+          "120",
+          "--sample-rate",
+          "500",
+          "--max-samples",
+          "60001",
+          "--max-events",
+          "64",
+          "--offset-drop-threshold-ns",
+          "100000"
+        ],
+        "exit_code": 1,
+        "stderr": "",
+        "stdout": "{\"output\": \"/output/worker.json\", \"status\": \"anomalies_observed\", \"samples\": 60000, \"completed\": true, \"clock_stability_certified\": false}\n"
+      },
+      "full_report_exported": false
+    }
+  },
+  "reason": "Both completed clock probes reported anomalies; detailed report export also failed. No repeat probe or clock adjustment performed.",
+  "source_scope": "Only CLI summaries and retained container/operator receipts are available; unavailable diagnostic details remain unknown.",
+  "status": "blocked_before_kafka_load"
+}
