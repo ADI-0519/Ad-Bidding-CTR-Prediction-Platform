@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from scipy.sparse import vstack
 
-from ctr_platform.artifacts import canonical_json, file_sha256, write_json
+from ctr_platform.artifacts import canonical_json, file_sha256, seal_artifact_inventory, write_json
 from ctr_platform.calibration import FIT_SETTINGS, CalibrationMap, fit_calibrator
 from ctr_platform.calibration_study import (
     _acquired_role,
@@ -164,22 +164,12 @@ def _inventory(directory):
         for suffix in ("", "-started")
     }
     expected.add("lr-selection.json")
-    actual = {
-        p.relative_to(directory).as_posix()
-        for folder in (directory / "bundles", directory / "trials")
-        for p in folder.rglob("*")
-        if p.is_file()
-    }
-    if (directory / "lr-selection.json").is_file():
-        actual.add("lr-selection.json")
-    if actual != expected:
-        raise ValueError("frontier artifact/trial inventory mismatch")
-    seals = {}
-    for relative in sorted(expected):
-        path = directory / relative
-        if not path.resolve().is_relative_to(directory.resolve()):
-            raise ValueError("frontier artifact escapes its generation")
-        seals[relative] = {"bytes": path.stat().st_size, "sha256": file_sha256(path)}
+    seals = seal_artifact_inventory(
+        directory,
+        expected,
+        ("bundles", "trials", "lr-selection.json"),
+        label="frontier artifact/trial",
+    )
     for name in BUNDLES:
         prefix = f"bundles/{name}/"
         manifest = _checked_metadata(

@@ -25,6 +25,7 @@ from ctr_platform.experiment import (
     run_experiment,
 )
 from ctr_platform.telemetry import PredictionTiming, WorkerDiagnostics
+from tests.support import ledger
 
 
 class Process:
@@ -241,8 +242,6 @@ class ExperimentTests(unittest.TestCase):
         self.spawn.assert_not_called()
 
     def native_environment(self):
-        from tests.test_environment_ledger import ledger
-
         evidence = ledger()
         evidence["bootstrap_servers"] = "127.0.0.1:9092"
         runner = evidence["resources"]["runner"]

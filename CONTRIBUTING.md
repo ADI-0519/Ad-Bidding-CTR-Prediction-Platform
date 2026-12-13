@@ -1,31 +1,58 @@
-# Development workflow
+# Contributing
 
-Build one useful, reviewable increment at a time. Avoid empty service scaffolding and speculative abstractions.
+Keep changes small and cohesive. Share feature transforms, artifact hashing,
+inference and admission logic rather than introducing parallel implementations.
+Comments should explain constraints or trade-offs, not narrate each line.
 
-1. **Specify:** write a numbered behaviour contract under [the specification directory](docs/specs/001-result-accounting.md), including scope, edge cases and non-goals.
-2. **Test first:** add acceptance cases and run them before implementation. Record why they fail. Prefer deterministic supplied values to sleeps or network tests for pure rules.
-3. **Implement:** use explicit types and small cohesive functions. Comments should explain a constraint or trade-off, not narrate each line. Add dependencies only for an implemented requirement.
-4. **Verify:** execute the focused tests using the selected environment. Use integration tests when a guarantee depends on the actual transport, database, model or process boundary.
-5. **Review:** independently compare the code with its spec. Add a regression case for any concrete issue, then rerun affected tests.
-6. **Record:** update [development progress](docs/DEVELOPMENT.md), clearly separating implemented behaviour from planned functionality and unmeasured objectives.
+## Development workflow
 
-## Current environment and checks
+1. Define observable behaviour, edge cases and non-goals. Substantial new contracts belong in the [specification index](docs/specs/README.md).
+2. Add focused acceptance or regression tests. Prefer deterministic inputs over sleeps for pure rules; exercise actual models, processes, storage or Kafka where the guarantee crosses that boundary.
+3. Implement the smallest cohesive change, then run its focused tests and static checks. Add dependencies only for an implemented requirement.
+4. Review the diff against the contract. Record actual checks and limitations; do not treat a test pass as a throughput result.
 
-From the repository root, use the pinned Python 3.12 environment and dependency lock:
+Tests should check meaningful behaviour, not mirror private helper calls. Useful
+cases include exact deadline boundaries, malformed input, duplicate/conflicting
+identities, replay and capacity-slot lifetime after timeout. An independent
+trace recount checks accounting, not whether a run's resource/SLO controls passed.
+
+AI-assisted tooling was used during development. Contributors remain responsible
+for understanding the code, reviewing changes and validating experimental claims.
+
+## Local checks
+
+Use Python 3.12 and the committed dependency lock from the repository root:
 
 ```shell
-uv --system-certs sync --locked --group dev
-uv run --no-sync ruff check ctr_platform tests
-uv run --no-sync ruff format --check ctr_platform tests
-uv run --no-sync pytest --cov=ctr_platform --cov-branch --cov-report=term-missing
+uv --system-certs sync --locked --group dev --group research
+uv run --no-sync ruff check ctr_platform tests scripts
+uv run --no-sync ruff format --check ctr_platform tests scripts
+uv run --no-sync pytest -m "not kafka"
 ```
 
-The accounting module alone still needs only the Python standard library. The full suite uses real tiny trained models and local fixture files; it does not download Criteo, require Kafka or use cloud services. Shared fixtures, transforms, hashing and executor admission must stay single-sourced. Tests do not replace independent review or establish research novelty.
+The broker-free subset uses local fixtures and real tiny trained models, without
+downloading Criteo or contacting cloud services. Node-based auditor tests skip
+when Node is unavailable. The research dependency group supplies figure tooling.
 
-Configured CI has Windows/Python 3.12 unit/static checks and a Linux real-Kafka job enforcing the 90% combined line/branch coverage floor. Record each remote check's exact commit and conclusion separately from local Windows validation; a local pass is not a remote CI result. Use the `CTR_KAFKA_BOOTSTRAP` environment variable for the opt-in real-broker suite, as described in the [streaming guide](docs/STREAMING.md). Passing the default broker-free subset is not the same as passing the full integration coverage gate.
+## Real-Kafka checks and coverage
 
-Tests should encode acceptance behaviour and meaningful invariants, not reproduce private implementation details. Check invalid input, boundary equality, conflicting outcomes, duplicate identity and original deadline preservation. Actual retry/delivery guarantees require later fault-injection integration tests; passing a pure function test cannot establish broker durability.
+The full suite additionally includes nine opt-in real-broker tests. Start the
+pinned local broker and set `CTR_KAFKA_BOOTSTRAP` as described in the
+[streaming guide](docs/STREAMING.md), then run:
 
-Use the [benchmark protocol](docs/BENCHMARK_PROTOCOL.md) for performance work. Shared CI timings, broker intake and synthetic stub throughput are not measured XGBoost capacity. Do not change the metric definition after seeing results to obtain a desired percentage.
+```shell
+uv run --no-sync pytest --cov=ctr_platform --cov-branch --cov-report=term-missing --cov-fail-under=90
+```
 
-An optional Node-based [independent trace auditor](scripts/audit-trace.mjs) verifies normal benchmark counters and safe-integer monotonic timings without calling the Python aggregator. Its focused subprocess tests skip when Node is unavailable. It is intentionally independent verification, not another implementation of model scoring or fault reconciliation; a matching recount does not override monitoring or SLO failures.
+Without a configured broker, Kafka tests skip; that is not a full integration
+pass. CI runs broker-free checks on Windows/Python 3.12 and the full suite with
+Kafka on Linux, enforcing 90% combined line/branch coverage. Report remote CI
+results separately from local validation and identify the tested commit.
+
+## Experimental changes
+
+Use the [benchmark protocol](docs/BENCHMARK_PROTOCOL.md) and the relevant frozen
+study contract. Preserve unsuccessful runs, model/data/config identities and
+original completion rules. A published holdout is not a fresh confirmation;
+changing a design requires new prospective controls. Shared CI timing, broker
+intake and stub throughput do not establish XGBoost serving capacity.

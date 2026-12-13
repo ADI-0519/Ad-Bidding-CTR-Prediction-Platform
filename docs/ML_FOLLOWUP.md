@@ -1,5 +1,11 @@
 # Bounded ML follow-up: frozen protocol and completed execution
 
+> **Historical 800k-record study protocol, December 2026.** The once-untouched
+> final partitions below are now published observations. The selected 400-tree
+> model subsequently received [serving measurements](results/SELECTED_MODEL_ABLATION.md);
+> the [results index](results/README.md) distinguishes later model families and
+> held-out partitions. Historical remaining-work statements are not current status.
+
 **Executed:** the expanded 800k-row study and one 300k-row future evaluation are
 complete. See [results and limitations](results/EXPANDED_ML.md). The user explicitly
 advanced offline evaluation before serving certification; this changed sequencing,

@@ -1,5 +1,11 @@
 # Native Windows study: one reusable launch path
 
+> **Historical native-runner recipe.** Selected-model qualification and three
+> ten-minute operating points were subsequently recorded in the
+> [selected-model study](results/SELECTED_MODEL_ABLATION.md). Those executions do
+> not certify every configuration below; use the [results index](results/README.md)
+> to identify each measured checkpoint and its completion boundary.
+
 The [launcher](../ctr_platform/native_study.py) wraps the existing study harness;
 it does not implement another benchmark or start/stop Docker. Its focused tests
 use process/harness doubles. The manual recipe below is not a claim that this
