@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ctr_platform.artifacts import canonical_json, file_sha256, write_json
+from ctr_platform.artifacts import canonical_json, file_sha256, seal_artifact_inventory, write_json
 from ctr_platform.calibration import FIT_SETTINGS, CalibrationMap, fit_calibrator
 from ctr_platform.calibration_study import (
     _acquired_role,
@@ -147,23 +147,12 @@ def _inventory(directory):
     expected |= {f"trials/xgboost-{i:04d}.json" for i in range(12)}
     expected |= {f"trials/sigmoid-{n:03d}.json" for n in ROUNDS}
     expected.add("linear-reference.json")
-    actual = {
-        p.relative_to(directory).as_posix()
-        for name in ("bundles", "trajectories", "trials")
-        for p in (directory / name).rglob("*")
-        if p.is_file()
-    }
-    if (directory / "linear-reference.json").is_file():
-        actual.add("linear-reference.json")
-    if actual != expected:
-        raise ValueError("budget artifact/trial inventory differs")
-    seals = {}
-    for name in sorted(expected):
-        path = directory / name
-        if not path.resolve().is_relative_to(directory.resolve()):
-            raise ValueError("budget artifact escapes its generation")
-        seals[name] = {"sha256": file_sha256(path), "bytes": path.stat().st_size}
-    return seals
+    return seal_artifact_inventory(
+        directory,
+        expected,
+        ("bundles", "trajectories", "trials", "linear-reference.json"),
+        label="budget artifact/trial",
+    )
 
 
 def _selections(directory, protocol):

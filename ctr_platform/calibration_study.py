@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ctr_platform.artifacts import canonical_json, file_sha256, write_json
+from ctr_platform.artifacts import canonical_json, file_sha256, seal_artifact_inventory, write_json
 from ctr_platform.calibration import FIT_SETTINGS, CalibrationMap, fit_calibrator
 from ctr_platform.data import parse_record
 from ctr_platform.evaluation import (
@@ -257,20 +257,9 @@ def _artifact_seals(directory: Path):
         for name in CANDIDATES
         for filename in (*ARTIFACT_FILES, "manifest.json")
     } | {f"trials/{name}{suffix}.json" for name in CANDIDATES[1:] for suffix in ("", "-started")}
-    actual = {
-        path.relative_to(directory).as_posix()
-        for folder in (directory / "bundles", directory / "trials")
-        for path in folder.rglob("*")
-        if path.is_file()
-    }
-    if actual != expected:
-        raise ValueError("candidate/trial artifact inventory mismatch")
-    seals = {}
-    for relative in sorted(expected):
-        path = directory / relative
-        if not path.resolve().is_relative_to(directory.resolve()):
-            raise ValueError("candidate artifact escapes its generation")
-        seals[relative] = {"bytes": path.stat().st_size, "sha256": file_sha256(path)}
+    seals = seal_artifact_inventory(
+        directory, expected, ("bundles", "trials"), label="candidate/trial artifact"
+    )
     for name in CANDIDATES:
         prefix = f"bundles/{name}/"
         manifest = _checked_metadata(

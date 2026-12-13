@@ -1,118 +1,55 @@
-﻿# Ad Bidding & CTR Prediction Platform
+# Ad Bidding & CTR Prediction Platform
 
-A reproducible study of **CTR prediction quality, CPU cost and bounded serving**, backed by a
-**Kafka, XGBoost, logistic regression and FastAPI** serving platform with bounded
-inference and simulated value-based bidding.
+A reproducible study of **click-through-rate prediction quality, inference cost
+and deadline-bounded serving**. XGBoost and logistic regression share one feature
+pipeline; FastAPI serves synchronous predictions and simulated bids, while Kafka
+workers score replayed events in batches.
 
-## Results at a glance
+## Main findings
 
-| Experiment | Observed result | Scope |
+| Study | Measured result | Interpretation |
 |---|---|---|
-| Budget-specific model selection | **12 trained trajectories / 48 tune candidates / 300,000 fresh confirmation records**; calibrated 100 versus 400 trees: log loss **0.138033 / 0.137257** | Smaller model has **0.565% higher loss**; paired CPU-ratio medians **0.789 / 0.893** at batches one/64. Fixed-grid selection, conditional six-shard uncertainty, five cost blocks; not equivalent quality or globally optimal models. [Full study and figures](docs/results/BUDGET_SELECTION_STUDY.md). |
-| Matched Linux HTTP deployment | Both selected models passed all **eight paired cells at 500 requests/s**. Separate 400-tree ten-minute soak: **300,000 requests**, **99.7063% useful-timely**, **8.613 ms p99**, zero dropped/unaccounted work | One Linux CPU ceiling, 2 GiB, eight bounded slots, shared-host Windows generator; original **100 ms / 99%** client SLO. Includes busy/transport/late outcomes; not maximum capacity or a Windows repair. [All ten cells and independent audit](docs/results/LINUX_BUDGET_HTTP.md). |
-| Historical 400-tree Kafka operating points | Three control-valid W4 runs each scored **1.5 million measured requests** at 2,500 offered/s, with **58.41–64.62 ms p99** | Distinct original bundle/checkpoint and output-observation boundary. The factorial campaign was interrupted; **no qualified full-study optimisation gain** or new-bundle Kafka capacity is inferred. [Historical study and postmortem](docs/results/SELECTED_MODEL_ABLATION.md). |
+| [Budget-specific model selection](docs/results/BUDGET_SELECTION_STUDY.md) | 12 training trajectories, 48 tuning candidates and 300,000 fresh confirmation records. Calibrated 100/400-tree log loss: **0.138033 / 0.137257**; paired CPU-ratio medians: **0.789 / 0.893** at batches one/64. | The smaller model had **0.565% higher loss** with lower observed component CPU cost. Fixed-grid selection, six-shard conditional uncertainty and five cost blocks do not establish equivalent quality or globally optimal models. |
+| [Matched Linux HTTP deployment](docs/results/LINUX_BUDGET_HTTP.md) | Both models passed eight paired cells at **500 requests/s**. A separate 400-tree ten-minute soak completed **300,000 requests**, **99.7063% useful-timely**, **8.613 ms p99**, with zero dropped or unaccounted requests. | One CPU ceiling, 2 GiB, eight slots and a shared-host Windows generator; **100 ms / 99%** client SLO. Busy, transport and late outcomes remain counted. This is an operating point, not maximum capacity. |
+| [Historical 400-tree Kafka runs](docs/results/SELECTED_MODEL_ABLATION.md) | Three control-valid runs each scored **1.5 million measured requests** at **2,500 offered/s**, with **58.41–64.62 ms p99**. | Different original model/checkpoint and output-observation boundary. The factorial campaign was interrupted: no completed optimisation gain or new-budget-model Kafka capacity is inferred. |
 
-Retained studies include the [500k-record recalibration study](docs/results/CALIBRATION_STUDY.md),
-[single-parent prefix study](docs/results/MODEL_SIZE_FRONTIER.md),
-[failed Windows HTTP attempt](docs/results/PREFIX_HTTP_STUDY.md),
-[zero-load Linux preflight failure](docs/results/LINUX_BUDGET_HTTP_PREFLIGHT.md),
-[800k-record baseline evaluation](docs/results/EXPANDED_ML.md),
-[original 25-tree ten-minute Kafka reference](docs/results/NATIVE_REFERENCE.md) and
-[400-tree two-minute diagnostic](docs/specs/058-instrumented-coupled-pipeline-diagnostic.md). These have
-distinct executable checkpoints and completion boundaries; results are not pooled.
-
-Latest full local validation: **879 tests, 90.36% combined line/branch coverage**,
-including all nine real-Kafka tests. The serving reports retain their separate
-historical executable checkpoints. Tests establish behaviour, not throughput.
-The [runtime-hardening report](docs/results/RUNTIME_HARDENING.md) records the
-closure/placement fixes, probe overhead, interrupted execution and a later audit
-writer timeout. Fault-time stack diagnostics do not fix or identify that stall;
-no complete new confirmation or qualified optimisation gain is claimed.
-
-The current study selects depth/learning-rate settings separately at each exact
-tree budget, calibrates on disjoint historical data and consumes new final
-partitions once. Its frozen serving identities were published **before final-label
-access**. The [Linux runtime diagnosis](docs/results/HTTP_RUNTIME_DIAGNOSIS.md)
-distinguishes a reproduced Windows cleanup defect from unproved overload causes.
-The repaired Linux generation preserves its failed preflight and original model
-bindings. Encoded cost, synchronous HTTP and Kafka output observation remain
-different completion boundaries; their measurements are not pooled.
-The [new Linux Kafka clock gate](docs/results/LINUX_KAFKA_CLOCK_GATE.md) observed
-anomalies in both role probes and blocked load; the successful monotonic HTTP
-study does not certify cross-process epoch deadlines.
-
-The native reference uses prepared replay, queued audit capture, an
-[owned observer process](docs/RESOURCE_OBSERVER.md) and an explicit
-[500 microsecond polling tail](docs/results/NATIVE_POLL_TAIL.md). That tail can
-occupy roughly one source CPU core. Source/observer and workers use separate
-four-logical-CPU allowances, not exclusive reservations; native quota/ancestor-job
-limits remain unverified. The Docker Desktop broker is RF=1 with a two-CPU quota.
-This is a measured operating point, **not maximum capacity**, synchronous HTTP
-bidding throughput, SQLite persistence throughput or production resilience.
-
-The [selected-model study protocol](docs/specs/048-selected-model-paired-study.md)
-separates model qualification from paired batching/vectorisation/parallelism
-experiments. Its [formal configuration](configs/kafka-selected400-paired-study.json)
-and [prospective freeze](docs/results/selected-model-protocol-freeze.json) retain
-the control-valid but all-expired B8 comparator. The
-[interrupted formal report](docs/results/SELECTED_MODEL_ABLATION.md) retains every
-failed, partial and unstarted slot; its paired summaries are descriptive, not
-qualified causal effects. No new fitting or held-out evaluation is part of these systems experiments. The
-[native-runner guide](docs/NATIVE_STUDY.md) uses the same study harness with a
-single reusable launcher, frozen environment binding and owned affinity restoration.
-
-## Implementation and retained evidence
-
-Pinned real-data acquisition, chronological audits, baseline training/calibration,
-versioned bundles and shared feature transforms feed FastAPI prediction/simulated
-bidding and batched Kafka workers. The project includes original-deadline/result
-accounting, a durable SQLite collector, process supervision, resource monitoring,
-block-randomized studies and an independent trace auditor.
-
-Earlier failures remain available; they are not pooled into the successful run:
-
-- [Original repeated study and failed soak](docs/results/KAFKA_STUDY.md),
-  [failure attribution](docs/results/FAILURE_ATTRIBUTION.md), and
-  [instrumented source-control failures](docs/results/INSTRUMENTED_DIAGNOSTIC.md).
-- [Linux reference](docs/LINUX_REFERENCE.md) and its
-  [failed timed pilot](docs/results/LINUX_REFERENCE_PILOT.md); functional preflight
-  and cross-platform prediction parity did not establish timed capacity.
-- [Prepared-source component evidence](docs/results/SOURCE_ENCODING.md),
-  [failed prepared/split pipeline](docs/results/PREPARED_SOURCE_DIAGNOSTIC.md),
-  [readiness-latched diagnostic](docs/results/LATCHED_SOURCE_DIAGNOSTIC.md) and
-  [capture/native attribution](docs/results/CAPTURE_ATTRIBUTION.md).
-- [Observer pilot](docs/results/PROCESS_MONITOR_PILOT.md) and the subsequent
-  [source-invalid reference/queued follow-up](docs/results/PROCESS_MONITOR_REFERENCE.md).
-- [Separate HTTP exploration](docs/results/HTTP_EXPLORATORY.md) and
-  [failed queued-capture variants](docs/results/QUEUED_CAPTURE_FAILURES.md).
-
-No clear ML superiority, 12% reliability gain, real exchange integration,
-distributed budget guarantee or commercial uplift is claimed.
+Encoded inference, HTTP response completion and Kafka output observation are
+different measurement boundaries; their results are not pooled. The
+[results index](docs/results/README.md) includes earlier studies, failed controls
+and unstarted work. A later [Linux Kafka clock preflight](docs/results/LINUX_KAFKA_CLOCK_GATE.md)
+observed anomalies and blocked new load; it does not invalidate the separate
+monotonic-clock HTTP observations.
 
 ## Architecture
 
 ```text
-Pinned Criteo shards -> canonical records + provenance -> chronological audit
-    -> fit / tune / calibrate / test -> native + numeric model bundle
+Pinned Criteo shards -> canonical records + provenance -> source-partition audit
+    -> fit / tune / calibrate / confirm -> native + numeric model bundle
     -> shared feature transform and inference
-        -> CLI predictions
-        -> FastAPI /predict and /bid (one bounded executor/admission pool)
+        -> FastAPI /predict and /bid -> bounded admission + inference
         -> Kafka requests -> batched scoring workers -> Kafka results
             -> benchmark observation / optional durable SQLite collector
 ```
 
-Both serving paths use the same bundle and feature transform. Kafka scoring is asynchronous; its output-observation throughput is not synchronous HTTP bidding capacity or SQLite write throughput.
+The implementation includes immutable model identities, output-before-input-commit
+ordering, replay/fault tests, process supervision, resource observation and an
+independent trace auditor. Bidding is a simulated value-based policy, not an
+exchange integration. The local Kafka broker has replication factor one; it
+does not demonstrate replicated host/AZ resilience or commercial revenue uplift.
+See [project scope](docs/SCOPE.md) for the research questions and boundaries.
 
 ## Quickstart
 
-Requires Python 3.12 and uv. Dependency versions are locked in [uv.lock](uv.lock). Commands below run from the repository root.
+Requires Python 3.12 and [uv](https://docs.astral.sh/uv/). Run from the repository
+root; dependency versions are pinned in [uv.lock](uv.lock).
 
 ```shell
-uv --system-certs sync --locked --group dev
-uv run --no-sync pytest -q
+uv --system-certs sync --locked --group dev --group research
+uv run --no-sync pytest -m "not kafka" -q
 ```
 
-Download a bounded real-data pilot (about **180 MiB** of four official Criteo Parquet shards, then 10,000 selected rows per day):
+Download a bounded pilot: about **180 MiB** of four official Criteo Parquet
+shards, then 10,000 selected records per source partition.
 
 ```shell
 uv run --no-sync ctr-platform acquire --output data/criteo-pilot --rows-per-day 10000
@@ -122,77 +59,40 @@ uv run --no-sync ctr-platform predict --bundle artifacts/criteo-model --input ex
 uv run --no-sync ctr-platform serve --bundle artifacts/criteo-model --port 8000
 ```
 
-Browse `http://127.0.0.1:8000/docs` for the API. Use a new output path for a new experiment; training/audit commands refuse to overwrite existing results. Acquisition reuses a completed generation only after verifying configuration and checksums. Downloaded data/models are ignored by Git.
+Open `http://127.0.0.1:8000/docs` for the API. The [API guide](docs/API.md)
+describes request formats, validation, admission and timeout semantics.
+Training and audit commands refuse to overwrite results; use fresh output paths.
+Acquisition reuses a completed generation only after verifying its configuration
+and checksums. Downloaded data, model bundles and raw run artifacts are Git-ignored.
 
-The official source data is **CC-BY-NC-SA-4.0**, separate from this repository's code. Source revision, shard hashes, selection rule and limitations are captured in provenance. This convenience pilot is day-separated, not a representative full-dataset evaluation; actual within-day arrival timing is unknown.
+The source data is **CC-BY-NC-SA-4.0**, separate from the repository's code.
+Acquisition retains source revision, shard hashes and selection provenance.
+This pilot is not representative of the full dataset; release partition labels
+do not independently establish original timestamps or within-partition arrivals.
+The larger studies report their own disjoint selection and confirmation roles.
 
-## Kafka streaming
+## Kafka workflow
 
-Follow the [streaming guide](docs/STREAMING.md) for the pinned local broker, manual worker/replay/collector commands, supervised experiments and study plots. The local broker is RF=1: it demonstrates replay and process-failure handling, not replicated host/AZ resilience.
-
-For a short supervised smoke run after broker startup and model training:
+Follow the [streaming guide](docs/STREAMING.md) to start the pinned local broker
+and run workers, replay or the optional durable collector. After broker startup
+and the model quickstart, a short supervised example is:
 
 ```shell
 uv run --no-sync ctr-platform experiment --data data/criteo-pilot/records.jsonl --bundle artifacts/criteo-model --output artifacts/kafka-smoke-001 --workers 2 --batch-size 64 --rate 500 --measure-seconds 10
 ```
 
-Here `500` is the requested source rate, not an achieved result. The harness starts separate workers, checks actual scoring PIDs/readiness, records CPU/RSS/lag and retains exact source/result audit data. `claim_valid` concerns evidence integrity and controls; it is not a statement that a latency/throughput target passed.
+Here 500 is the **requested** source rate. The harness retains actual starts,
+result identities, deadlines and resource observations. `claim_valid` records
+evidence/control validity, not whether a throughput or latency target passed.
 
-New runs additionally require faithful constant-rate source starts, complete fresh
-lag queries and structurally valid worker diagnostics. See the
-[prospective control contract](docs/specs/024-arrival-and-observer-controls.md).
-The [diagnostic profile](configs/kafka-diagnostic-study.json) has 120 s warm-up,
-120 s measurement and 15 s drain at 2,500/s. Run the longer
-[reference profile](configs/kafka-reference-study.json) only after its controls
-and the unchanged 99% / 250 ms SLO pass; a diagnostic offered point is not peak capacity.
+## Read further
 
-## API
+- [Documentation guide](docs/README.md): results, operations and historical plans.
+- [Results index](docs/results/README.md): scientific comparisons and diagnostic history.
+- [Specifications](docs/specs/README.md): contracts grouped by subsystem.
+- [Contributing](CONTRIBUTING.md): focused tests, real-Kafka checks and review workflow.
 
-- `GET /health`: readiness and loaded bundle ID.
-- `POST /predict`: one to 256 feature dictionaries; returns ordered CTR probabilities and prediction count.
-- `POST /bid`: one feature dictionary, assumed click value, CPM cap and floor; returns CTR and a simulated USD bid/no-bid.
-
-Example prediction:
-
-```json
-{
-  "request_id": "example-1",
-  "features": [{"I1": 1.0, "C1": "example-category"}]
-}
-```
-
-Example simulated bid:
-
-```json
-{
-  "request_id": "example-bid",
-  "features": {"I1": 1.0, "C1": "example-category"},
-  "value_per_click_micros": 1000000,
-  "max_bid_cpm_micros": 5000000,
-  "floor_cpm_micros": 1000000,
-  "currency": "USD"
-}
-```
-
-Missing declared fields use explicit missing indicators. Unknown fields, type drift, booleans and non-finite values fail validation. The tiny synthetic examples are not representative traffic or auction observations.
-
-Each process loads/warms once. Saturation returns 503; local inference-budget expiry returns 504. Timed-out native work retains its capacity slot until it actually finishes. The server budget excludes parsing/network/response-delivery time and is **not** a client-observed latency SLO. The current API is a local research service, not an authenticated Internet-facing production deployment.
-
-## Evidence and development
-
-The first 40,000-record pilot found LR ahead of XGBoost on held-out log loss. Both results are retained: no test-driven search for a favourable percentage. See the [pilot report](docs/results/CRITEO_PILOT.md) for actual values and boundaries.
-
-The [expanded evaluation](docs/results/EXPANDED_ML.md) supersedes that convenience
-pilot for the declared larger sample, not for serving capacity. Its immutable
-protocol, selection seals, all candidate outcomes, per-day/shard metrics and
-paired conditional uncertainty are published alongside the figures.
-
-- [Development progress](docs/DEVELOPMENT.md) and [spec-driven workflow](CONTRIBUTING.md).
-- [Streaming operations and evidence boundaries](docs/STREAMING.md).
-- [Streaming results, failed controls and reproducibility](docs/results/KAFKA_STUDY.md), with [machine-readable evidence](docs/results/KAFKA_STUDY.json).
-- [Failure-cohort attribution](docs/results/FAILURE_ATTRIBUTION.md), [HTTP protocol](docs/HTTP_BENCHMARK.md) and [bounded held-out ML plan](docs/ML_FOLLOWUP.md).
-- [Specifications](docs/specs/001-result-accounting.md): explicit contracts before implementation, with acceptance tests and review.
-- [Research plan](docs/RESEARCH_PLAN.md), [benchmark protocol](docs/BENCHMARK_PROTOCOL.md), and [primary-source register](docs/RESEARCH_SOURCES.md).
-- [Programme/portfolio fit](docs/ADMISSIONS_FIT.md): scope alongside the existing KCL AI portfolio, for Imperial Computing AI/ML and UCL ML.
-
-No broker intake, synthetic test throughput or functional API check is presented as measured XGBoost requests per second. Real auction revenue and causal business uplift are outside the current evidence.
+The last published full local checkpoint passed **879 tests**, including nine
+real-Kafka cases, with **90.36% combined line/branch coverage**. Reports retain
+their own executable checkpoints. Tests verify behaviour; they do not measure
+capacity or establish research novelty.

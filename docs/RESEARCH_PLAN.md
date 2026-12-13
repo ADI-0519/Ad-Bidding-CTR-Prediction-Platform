@@ -1,5 +1,10 @@
 # Research and implementation plan
 
+> **Historical design, 5–6 December 2026.** Status statements and proposed work
+> below describe that checkpoint, not the current project. For completed model
+> selection and serving studies, use the [results index](results/README.md);
+> [project scope](SCOPE.md) describes the implemented research questions.
+
 Date: 2026-12-05; evidence update 2026-12-06. Status: **real-data modelling, HTTP prediction/bidding, Kafka scoring, durable collection and repeated/soak experiments implemented. The measured contention run failed its deadline/control gates; clean SLO-capacity validation remains unachieved.** See [development progress](DEVELOPMENT.md) and [streaming results](results/KAFKA_STUDY.md).
 
 Companion documents: [benchmark protocol](BENCHMARK_PROTOCOL.md), [primary sources](RESEARCH_SOURCES.md).
@@ -14,15 +19,17 @@ The ML contribution is independently credible evaluation: leakage-safe temporal 
 
 This is an empirical research project, **not a claim of a new serving algorithm**. Batching and latency-aware serving already have substantial literature, including Clipper, Clockwork, and InferLine [R1–R3]. Their published hardware/workloads do not predict this project's XGBoost performance.
 
-The admissions value is a question the author can defend with experiments: why throughput increased, when it did not, which bottleneck moved, and what guarantee survives a crash. A dashboard and a large headline RPS are supporting material, not the contribution.
+The empirical contribution is a question the author can defend with experiments: why throughput increased, when it did not, which bottleneck moved, and what guarantee survives a crash. A dashboard and a large headline RPS are supporting material, not the contribution.
 
-After clarification, target programmes are Imperial Computing (AI and ML) and UCL Machine Learning. The applicant already studies AI at KCL and has substantial research/engineering evidence. The [programme and portfolio assessment](ADMISSIONS_FIT.md) therefore prioritises a bounded reproducible ML-systems experiment; adaptive scheduling and other extensions below are optional, not the core delivery scope.
+The [project scope](SCOPE.md) prioritises a bounded reproducible ML-systems experiment. Adaptive scheduling and other extensions below are optional, not the core delivery scope.
 
 ## 2. Existing evidence and claim policy
 
 At inspection, the repository contained only a short README describing intended features. No services, models, tests, load traces, or measured results existed.
 
-The CV's completed-project wording gets ahead of the available evidence. Do not retain “12% reliability” as a fact or design experiments until some metric improves by 12%. Choose the endpoint and baseline first; publish the outcome even if it is smaller or negative.
+Choose the endpoint and baseline before running a comparison. Publish the measured
+outcome, including small or negative effects; do not select metrics or redesign
+the experiment after seeing final outcomes.
 
 Keep three quantities distinct:
 
@@ -272,7 +279,7 @@ Assume **4–6 focused weeks**, pending actual availability. Order by dependenci
 | 3: throughput | Batching, worker/thread controls, bounded backpressure, profiling | Stable-lag curves, stage timings and controlled ablations |
 | 4: reliability | Safe offsets/dedup, rebalance, sink stall, poison/fault tests | Reconciled fault traces and documented guarantee scope |
 | 5: focused extension | Deadline-aware batching OR model-complexity frontier | Held-out comparison to tuned baselines, including negative outcomes |
-| 6: evidence package | Repeated confirmatory runs, soak, plots, report/demo | Reproduction bundle and result-dependent CV wording |
+| 6: evidence package | Repeated confirmatory runs, soak, plots, report/demo | Reproduction bundle and scope-qualified numerical findings |
 
 For 2–3 weeks, omit adaptive scheduling, stateful features, extra datasets and replicated-broker experiments. Keep the complete baseline, temporal ML evaluation, batching/parallelism ablations and fault accounting. With more time, extend one coherent axis, not every deferred technology.
 
@@ -300,7 +307,7 @@ artifacts/          # small reports/manifests; large blobs external
 
 Add installation/build commands only when they work. CI covers small-fixture parity, contracts and Kafka integration; shared-runner performance is not headline evidence. Lock the supported Python/package environment during implementation.
 
-## 13. Final deliverables and admissions presentation
+## 13. Final deliverables and scientific reporting
 
 - Reproducible vertical slice and short architecture/demo video.
 - Paper-style report: hypotheses, related work, controls, results and threats to validity.
@@ -309,10 +316,10 @@ Add installation/build commands only when they work. CI covers small-fixture par
 - Exact commit/config/model/data hashes and raw per-run outputs; not screenshots alone.
 - A detailed failure analysis, such as low-rate batch-fill delay or unsafe offset advancement.
 
-Result-dependent CV template:
+Report serving results with their model, hardware, completion boundary and
+deadline denominator. Report prediction-quality differences separately, naming
+the metric, baseline, holdout and uncertainty procedure. Calibration diagnostics,
+delivery correctness and throughput answer different questions; one must not be
+relabelled as another.
 
-> Built a Kafka/FastAPI/XGBoost CTR serving and simulated bidding platform sustaining **[measured] unique predictions/s at p99 [measured] ms on [hardware]**; quantified batching and parallel-worker trade-offs under burst and fault tests.
-
-If measured, separately state **[relative reduction] in held-out log loss versus [baseline] on [future split]**. Name calibration improvements by their actual diagnostics. Never relabel one endpoint generic “reliability.”
-
-The research-grade standard is reproducible evidence that another person can interrogate. Neither an impressive stack nor this plan establishes an admissions outcome.
+The standard is reproducible evidence that another person can interrogate.

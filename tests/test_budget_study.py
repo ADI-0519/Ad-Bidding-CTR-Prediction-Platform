@@ -10,8 +10,11 @@ import pytest
 from ctr_platform.artifacts import canonical_json, file_sha256, write_json
 from ctr_platform.budget_study import _verify_fit, confirm_budget_study, fit_budget_study
 from ctr_platform.model_frontier import fit_frontier
-from tests.test_calibration_study import encoded_records
-from tests.test_model_frontier import frontier_input  # noqa: F401 -- shared pytest fixture
+from tests.study_support import (
+    encoded_records,
+    sealed_frontier_input,  # noqa: F401 -- registers shared fixture
+)
+from tests.support import FakeProcess
 
 
 @pytest.fixture(autouse=True)
@@ -26,7 +29,7 @@ def budget_runtime(monkeypatch):
 
 
 @pytest.fixture
-def budget_input(frontier_input, tmp_path):  # noqa: F811 -- shared pytest fixture dependency
+def budget_input(frontier_input, tmp_path):
     old_protocol, prepared, parent, old_final = frontier_input
     old = json.loads(old_protocol.read_bytes())
     linear_fit = tmp_path / "linear-fit"
@@ -210,7 +213,6 @@ def test_preload_role_edit_is_not_adopted_as_a_new_input_seal(budget_input, tmp_
 def test_actual_cost_mode_accepts_real_budget_fit_schema(budget_input, tmp_path, monkeypatch):
     import ctr_platform.calibration_efficiency as component
     from ctr_platform.data import parse_record
-    from tests.test_calibration_efficiency import FakeProcess
 
     fitted, fit = fit_fixture(budget_input, tmp_path)
     protocol, prepared = budget_input[:2]

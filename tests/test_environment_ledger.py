@@ -9,36 +9,7 @@ from ctr_platform.environment_ledger import (
     validate_native_actual,
     validate_native_declared,
 )
-
-
-def ledger(version=2):
-    cgroup = {"cpuset_cpus": "0,2", "cpu_max": "200000 100000", "memory_max": "2147483648"}
-    result = {
-        "format_version": version,
-        "bootstrap_servers": "127.0.0.1:9094",
-        "image_digest": "apache/kafka@sha256:" + "a" * 64,
-        "compose_configuration": {"services": {"kafka": {"image": "pinned"}}},
-        "resources": {"broker": copy.deepcopy(cgroup), "runner": copy.deepcopy(cgroup)},
-        "inspect": {"actual": "preserved, not trusted as a schema substitute"},
-    }
-    if version == 2:
-        result["resources"]["broker"]["kind"] = "cgroup_v2"
-        result["resources"]["runner"] = {
-            "kind": "native_host_affinity",
-            "source_cpu_ids": [0, 2],
-            "worker_cpu_ids": [4, 6],
-            "cpu_max": None,
-            "memory_max": None,
-            "limits_status": "unverified",
-            "host": {
-                "platform": "Windows-observed",
-                "processor": "",
-                "logical_cpus": 8,
-                "physical_cpus_reported": 4,
-                "ram_bytes": 16_000_000_000,
-            },
-        }
-    return result
+from tests.support import ledger
 
 
 class CpuListTests(unittest.TestCase):

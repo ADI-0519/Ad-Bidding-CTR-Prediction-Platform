@@ -1,7 +1,9 @@
 """Small shared deterministic fixtures; deliberately separate from real datasets."""
 
+import copy
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from ctr_platform.data import Record, parse_timestamp
 
@@ -50,3 +52,51 @@ def write_fixture(directory: Path) -> tuple[Path, Path]:
         encoding="utf-8",
     )
     return dataset, config
+
+
+class FakeProcess:
+    def __init__(self):
+        self.mask = [8, 9]
+        self.assignments = []
+        self.fail_restore = False
+
+    def cpu_affinity(self, mask=None):
+        if mask is None:
+            return list(self.mask)
+        if self.fail_restore and mask == [8, 9]:
+            raise OSError("restore failed")
+        self.assignments.append(list(mask))
+        self.mask = list(mask)
+
+    def memory_info(self):
+        return SimpleNamespace(rss=4096)
+
+
+def ledger(version=2):
+    cgroup = {"cpuset_cpus": "0,2", "cpu_max": "200000 100000", "memory_max": "2147483648"}
+    result = {
+        "format_version": version,
+        "bootstrap_servers": "127.0.0.1:9094",
+        "image_digest": "apache/kafka@sha256:" + "a" * 64,
+        "compose_configuration": {"services": {"kafka": {"image": "pinned"}}},
+        "resources": {"broker": copy.deepcopy(cgroup), "runner": copy.deepcopy(cgroup)},
+        "inspect": {"actual": "preserved, not trusted as a schema substitute"},
+    }
+    if version == 2:
+        result["resources"]["broker"]["kind"] = "cgroup_v2"
+        result["resources"]["runner"] = {
+            "kind": "native_host_affinity",
+            "source_cpu_ids": [0, 2],
+            "worker_cpu_ids": [4, 6],
+            "cpu_max": None,
+            "memory_max": None,
+            "limits_status": "unverified",
+            "host": {
+                "platform": "Windows-observed",
+                "processor": "",
+                "logical_cpus": 8,
+                "physical_cpus_reported": 4,
+                "ram_bytes": 16_000_000_000,
+            },
+        }
+    return result

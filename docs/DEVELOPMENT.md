@@ -753,7 +753,7 @@ Next: specify and implement Kafka scoring around the existing shared bundle, ver
 
 The following records the earlier increment's state, before the working slice above.
 
-Confirmed target courses: Imperial Computing (AI and ML) and UCL Machine Learning; applicant already studies BSc AI at KCL. [Portfolio assessment](ADMISSIONS_FIT.md) records why this is a focused complement to the existing CV, not another broad ML research project.
+The [project scope](SCOPE.md) distinguishes the reproducible ML-systems study from optional infrastructure extensions and production deployment.
 
 ### Spec 001: result-accounting foundation
 

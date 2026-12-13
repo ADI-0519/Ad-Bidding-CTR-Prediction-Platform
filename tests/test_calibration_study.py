@@ -17,6 +17,7 @@ from ctr_platform.calibration_study import (
 )
 from ctr_platform.model import load_bundle
 from ctr_platform.training import TrainingConfig, train
+from tests.study_support import encoded_records
 from tests.support import fixture_splits
 
 
@@ -24,30 +25,10 @@ from tests.support import fixture_splits
 def declared_threads(monkeypatch):
     for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
         monkeypatch.setenv(name, "1")
-    # Other delegated work may edit unrelated source files while fixtures run.
-    # A dedicated test below checks changed-source rejection explicitly.
+    # Keep fixture source identity fixed; changed-source rejection is tested separately.
     monkeypatch.setattr(
         "ctr_platform.calibration_study._source_snapshot", lambda: {"fixture": "frozen"}
     )
-
-
-def encoded_records(manifest):
-    records = []
-    for entry in manifest["selection"]:
-        for shard in entry["shards"]:
-            for index in range(shard["rows_to_select"]):
-                records.append(
-                    {
-                        "event_id": f"criteo/{entry['day']}/{Path(shard['path']).name}/{index}",
-                        "event_time": entry["day"] + "T00:00:00Z",
-                        "label": int((index % 2) != (index % 5 == 0)),
-                        "features": {
-                            "site": "news" if index % 2 else "shop",
-                            "count": float(index % 7),
-                        },
-                    }
-                )
-    return b"".join(canonical_json(item) + b"\n" for item in records)
 
 
 @pytest.fixture

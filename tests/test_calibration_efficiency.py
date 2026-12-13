@@ -15,25 +15,7 @@ from ctr_platform.artifacts import canonical_json, file_sha256
 from ctr_platform.calibration import CalibrationMap
 from ctr_platform.model import load_bundle
 from ctr_platform.training import TrainingConfig, train
-from tests.support import fixture_splits
-
-
-class FakeProcess:
-    def __init__(self):
-        self.mask = [8, 9]
-        self.assignments = []
-        self.fail_restore = False
-
-    def cpu_affinity(self, mask=None):
-        if mask is None:
-            return list(self.mask)
-        if self.fail_restore and mask == [8, 9]:
-            raise OSError("restore failed")
-        self.assignments.append(list(mask))
-        self.mask = list(mask)
-
-    def memory_info(self):
-        return SimpleNamespace(rss=4096)
+from tests.support import FakeProcess, fixture_splits
 
 
 @pytest.fixture(scope="module")
